@@ -1,0 +1,57 @@
+{
+ "session_key": 11377,
+ "session": "2026 Baku Race",
+ "car_data": {
+  "drivers": [
+   3,
+   63
+  ],
+  "laps": [
+   28,
+   32
+  ],
+  "window_start": "2026-09-26T11:52:25.352000+00:00",
+  "window_end_exclusive": "2026-09-26T12:03:17.938000+00:00"
+ },
+ "files": {
+  "sessions.json": {
+   "query": "sessions?session_key=11377",
+   "rows": 1
+  },
+  "drivers.json": {
+   "query": "drivers?session_key=11377",
+   "rows": 22
+  },
+  "laps.json": {
+   "query": "laps?session_key=11377",
+   "rows": 983
+  },
+  "stints.json": {
+   "query": "stints?session_key=11377",
+   "rows": 58
+  },
+  "pit.json": {
+   "query": "pit?session_key=11377",
+   "rows": 36
+  },
+  "race_control.json": {
+   "query": "race_control?session_key=11377",
+   "rows": 141
+  },
+  "weather.json": {
+   "query": "weather?session_key=11377",
+   "rows": 168
+  },
+  "car_data_3.json": {
+   "query": "car_data?session_key=11377&driver_number=3&date>=2026-09-26T11:52:25.352000&date<2026-09-26T12:03:17.938000",
+   "rows": 2446
+  },
+  "car_data_63.json": {
+   "query": "car_data?session_key=11377&driver_number=63&date>=2026-09-26T11:52:25.352000&date<2026-09-26T12:03:17.938000",
+   "rows": 2446
+  }
+ },
+ "fetched_at": "2026-11-29T14:59:31+00:00",
+ "source": "OpenF1 (https://openf1.org), an unofficial community-run source; records saved unchanged, one per line.",
+ "regenerate": "python scripts/record_fixtures.py --session 11377 --drivers 3,63 --laps 28-32"
+}

@@ -33,7 +33,7 @@ This version settles the decisions that v1 left open. Where it states a decision
 
 **Questions the platform answers**
 - Why is driver A slower than driver B on comparable laps, and where on the lap is the time lost?
-- In which braking zones and straights does A lose or gain time? Zones are detected from telemetry and located by distance from the start line (§9.4), not by named corners.
+- In which braking zones and straights does A lose or gain time? Zones are detected from telemetry and located by distance from the start line (§9.4), and carry official turn numbers only where verified circuit data supports them.
 - Does A start braking earlier, or brake for longer, than B? OpenF1's brake channel is on/off, so "brakes harder" cannot be answered, and the assistant says so.
 - How does throttle application differ: share of the lap at full throttle, pick-up point after each zone?
 - Which laps are unusual for a driver, and what is the evidence?
@@ -41,11 +41,12 @@ This version settles the decisions that v1 left open. Where it states a decision
 - Which laps show pace degradation within a stint?
 
 **MVP**
-- One race session, chosen in Phase 0: a dry 2024 or 2025 race (no rainfall in OpenF1 weather data) with at least one Safety Car or VSC period (confirmed from race-control data) and complete car data for all drivers. Record its `session_key` in the docs.
+- One race session, chosen in Phase 0: the **2026 Azerbaijan Grand Prix race, `session_key` 11377** (Baku, 51 laps, 22 drivers). It is dry (no rainfall in OpenF1 weather data), has two Safety Car periods (laps 31–35 and 36–38) and complete car data for every running car. The user asked for a 2026 race; the 2026 Bahrain GP was cancelled. Details in `docs/verification-notes.md`.
+- The 2026 rules removed DRS, so `drs` is null throughout this session (§5, §13).
 - All drivers ingested; every analysis works for any pair of drivers.
 - More sessions later, within the storage budget (§8.3).
 
-**Out of scope:** live in-session data, location data and track maps, named-corner mapping, fuel-load modelling, ML models, predictive maintenance, multi-user accounts.
+**Out of scope:** live in-session data, location data and track maps, corner names beyond verified turn numbers (§9.4), fuel-load modelling, ML models, predictive maintenance, multi-user accounts.
 
 ---
 
@@ -53,11 +54,11 @@ This version settles the decisions that v1 left open. Where it states a decision
 
 | Service | Facts | Design consequence |
 |---|---|---|
-| OpenF1 | Historical data (2023 onward) is free without authentication. Free limits: 3 requests/s and 30 requests/min. `car_data` is sampled at about 3.7 Hz; fields: `brake` (0 or 100), `date`, `driver_number`, `drs` (code), `meeting_key`, `n_gear` (0 = neutral), `rpm`, `session_key`, `speed` (km/h), `throttle` (%). Filters use operators on field names (e.g. `date>=…&date<…`). Intended for personal, educational and non-commercial use; unofficial. Third-party reports say unauthenticated requests may be rejected while a live F1 session is running. | Client-side rate limiter; windowed fetching; treat 401/403/429 as "pause and retry later". README credits OpenF1 as an unofficial source. |
+| OpenF1 | Historical data (2023 onward) is free without authentication. Free limits: 3 requests/s and 30 requests/min. Data counts as live from 30 min before a session until 30 min after it, and live data needs a paid sponsor tier; avoid fetching during F1 sessions. `car_data` is sampled at about 3.7 Hz (measured 3.72 samples/s, all cars on shared timestamps); fields: `brake` (0 or 100; 104 is a no-data placeholder), `date`, `driver_number`, `drs` (code; null in 2026), `meeting_key`, `n_gear` (0 = neutral), `rpm`, `session_key`, `speed` (km/h), `throttle` (%; 104 is a placeholder). A query by `session_key` returns car data from outside the session too (from the previous day for 11377). Filters use operators on field names (e.g. `date>=…&date<…`). `pit.pit_duration` is deprecated (removed after the 2026 season); use `lane_duration` and `stop_duration`. Intended for personal, educational and non-commercial use; unofficial; the site states CC BY-NC-SA 4.0. | Client-side rate limiter; windowed fetching inside the session window; treat 401/403/429 as "pause and retry later"; placeholder handling (§5). README and fixtures credit OpenF1 as an unofficial source. |
 | Aiven Kafka (free) | No card required. About 250 KiB/s (docs list ingress and egress limits separately; verify current numbers). Up to 5 topics, 2 partitions each. Retention up to 3 days. Only a region group can be chosen. Powers off after 24 h with nothing produced or consumed; topic data is lost on power-off (configuration kept). SASL/SCRAM is enabled by default for new services and needs the project CA certificate. SASL/SCRAM with Kafka 4.x needs librdkafka ≥ 2.6.1. | 3 topics × 2 partitions; publish-rate cap; compression; power on before demos; never keep it awake by looping replays. |
 | Render (free web service) | 0.1 CPU, 512 MB. Spins down after 15 min without inbound traffic; about 1 min to wake. 750 free instance hours per workspace per month (one always-awake service uses about 744). Background workers and cron jobs are not free. Ephemeral filesystem; may restart at any time. 5 GB outbound bandwidth per month on the Hobby workspace; may suspend free services that send unusually high traffic. No outbound IPv6. A payment method is optional; without one, Render suspends free services at a limit instead of billing. | API, consumer and producer run as three processes in one web service (§16). Nothing stored on local disk. Only one free Render service. Never add a payment method. |
 | Supabase (free) | 500 MB database quota (measured on average daily size; physical disk 2 GB, read-only at 95 %). 5 GB egress per month (+5 GB cached). 2 active projects. Pauses after about 7 days of low database activity (a few queries a day is usually enough). Free projects are never billed; over a quota they are restricted. Direct connections are IPv6-only; the shared pooler (session mode, port 5432) is IPv4. | Connect through the session pooler. Storage budget (§8.3). Health check runs `SELECT 1`. |
-| Gemini API (free tier) | No card or billing account. Free tier is set per model; free as of 2026-11-28: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and others. Gemini 4 Carbon, Argon and Neon and 3.1 Pro are paid only. Limits (requests/min, input tokens/min, requests/day) apply per project, not per API key; Google doesn't publish them per model (see the project's rate-limit page in Google AI Studio) and doesn't guarantee them. The daily quota resets at midnight Pacific time (about 12:30–1:30 PM IST). Free-tier prompts and responses are used to improve Google's products. Linking a billing account moves the project to the paid tier. Context caching, Batch and Search grounding are not part of the free tier. | Free-tier key from a project with no billing; few model calls per question; answer cache; daily cap; free-tier notice in the UI. |
+| Gemini API (free tier) | No card or billing account. Free tier is set per model; free as of 2026-11-29: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and others. Gemini 4 Carbon, Argon and Neon and 3.1 Pro are paid only. Limits apply per project and per model, not per API key; Google doesn't publish them (see the project's rate-limit page in Google AI Studio) and doesn't guarantee them. Readings from Oct–Nov 2026: flash-class models (3.8 Flash, 3.6 Flash, 4 Hydrogen) 5 requests/min, 250k input tokens/min and **20 requests/day** each; Flash-Lite 10–15 requests/min and **500 requests/day**. The daily quota resets at midnight Pacific time (about 12:30–1:30 PM IST). Free-tier prompts and responses are used to improve Google's products. Linking a billing account moves the project to the paid tier. Context caching, Batch and Search grounding are not part of the free tier. | Free-tier key from a project with no billing; few model calls per question; primary model plus automatic fallback to Flash-Lite (§11.2); per-model daily caps; answer cache; free-tier notice in the UI. |
 | Google AI Pro subscription | Its AI Studio benefits apply only inside the AI Studio web interface; API calls made with an API key are billed and managed separately. Its $10/month Google Cloud credits need Cloud Billing with a $5 minimum prepayment. | Not used by this project. |
 
 ---
@@ -72,7 +73,7 @@ This version settles the decisions that v1 left open. Where it states a decision
 | Database | Supabase PostgreSQL (cloud); a `postgres` container of the same major version for local work and CI |
 | Frontend | React, TypeScript, Vite, Tailwind CSS, Recharts, React Router, TanStack Query. Node.js and npm are build tools only (the Vite dev server and the Vercel build); no Node code runs in production |
 | Testing | pytest (producer and backend); Vitest + React Testing Library (frontend) |
-| AI | Gemini API free tier with function calling; the loop runs in FastAPI (§11) |
+| AI | Gemini API free tier with function calling (primary `gemini-3.8-flash`, fallback `gemini-3.5-flash-lite`); the loop runs in FastAPI (§11). Domain knowledge is a small set of curated Markdown files read through a tool (§11.4a); no vector database |
 | Infrastructure | Docker, Docker Compose, GitHub Actions, Vercel, Render, Aiven, Supabase, cron-job.org (keep-alive pings). All free, no card |
 
 ---
@@ -131,6 +132,7 @@ In the cloud, the three Render processes are separate OS processes with their ow
 - 401/403: treat the source as temporarily unavailable. Pause the replay with a clear error; don't crash or spin.
 
 **Windowed fetching of `car_data`**
+- Fetch only inside the session window [`sessions.date_start`, `sessions.date_end`). A query by `session_key` alone also returns data from before and after the session (for 11377 it starts the previous day).
 - Fetch per driver and per time window (default 300 s, `FETCH_WINDOW_SECONDS`): `session_key`, `driver_number`, `date>=window_start`, `date<window_end`. Half-open windows prevent duplicates and gaps at boundaries.
 - Prefetch the next window while publishing the current one; hold at most two windows in memory. In the cloud the producer shares 512 MB with the API and the consumer, and a whole race does not fit.
 - A full race needs about 480 requests at the default window, so fetching alone takes about 20 minutes at 25 requests/min. That bounds backfill speed; raise the window only after measuring memory use.
@@ -140,10 +142,12 @@ In the cloud, the three Render processes are separate OS processes with their ow
 - Missing values become `None`/NULL, never 0.
 - Keep raw codes (for example `drs`) as stored values; map them to meanings in analytics only, using the table in the OpenF1 docs.
 - Flag out-of-range values (speed, rpm, throttle, gear, brake not in {0, 100}) in logs and counters; don't silently clamp or drop them.
+- Placeholders verified in Phase 0: `brake` and `throttle` = 104 mean "no valid reading" (retired cars after they stop, before and after the session, and short bursts while running); `n_gear` > 8 is impossible; weather `track_temperature` 0.0 is a placeholder. Keep raw values in the event payload and in storage. Analytics, anomaly detection and chart endpoints treat them as missing, and the consumer counts them per replay. Charts never show them as real values.
+- Race-control text can differ between fetches (an en dash once came back as U+FFFD), so race-control event IDs use normalised text (§6.2).
 
-**Phase 0 verification on the MVP session** (record in `docs/verification-notes.md`): field names per endpoint; the observed distribution of sampling intervals; whether exact-duplicate or same-timestamp rows exist; value ranges; DRS codes present; the exact race-control message texts that start and end SC, VSC and red-flag periods; which lap number the `pit` endpoint assigns to a stop; `laps` fields (`date_start`, `lap_duration`, sector durations, `is_pit_out_lap`); `stints` fields.
+**Phase 0 verification on the MVP session** is done (2026-11-29) and recorded in `docs/verification-notes.md`: field names per endpoint, sampling intervals, duplicates, value ranges and placeholders, DRS codes, the exact race-control texts per season, the pit lap-number convention, and the `laps` and `stints` fields. Re-run the same checks before adding another session.
 
-**Fixtures:** save trimmed real responses under `fixtures/openf1/<session_key>/` (small endpoints in full; `car_data` for 2 drivers × about 5 laps), plus `scripts/record_fixtures.py` to regenerate them. Tests never call OpenF1.
+**Fixtures:** trimmed real responses under `fixtures/openf1/<session_key>/` (small endpoints in full; `car_data` for 2 drivers × about 5 laps), regenerated by `scripts/record_fixtures.py`. Recorded for 11377: VER and RUS, laps 28–32 (clean laps, the first Safety Car, both drivers' pit in- and out-laps). Tests never call OpenF1.
 
 ---
 
@@ -157,7 +161,7 @@ In the cloud, the three Render processes are separate OS processes with their ow
 | `f1.session.reference` | session, driver, lap, stint, pit, race-control and weather events | `"{session_key}"` | 2 |
 | `f1.dlq` | events that failed validation or persistence, plus error metadata | original key | 2 |
 
-- Two partitions everywhere (Aiven's free cap), so local and cloud behave the same. The key keeps each driver's events in order within a session; the 20 drivers hash onto the 2 partitions. Parallelism is capped at 2 consumers, which is fine for one consumer instance.
+- Two partitions everywhere (Aiven's free cap), so local and cloud behave the same. The key keeps each driver's events in order within a session; the 22 drivers hash onto the 2 partitions. Parallelism is capped at 2 consumers, which is fine for one consumer instance.
 - Retention: 3 days locally, matching Aiven's free tier.
 - Topic creation: locally by a `kafka-init` container (`--if-not-exists`); on Aiven in the console (steps in `infrastructure/kafka/topics.md`). The producer and consumer check at startup that their topics exist and fail fast with a clear message if not.
 
@@ -165,7 +169,7 @@ In the cloud, the three Render processes are separate OS processes with their ow
 
 | Field | Type | Notes |
 |---|---|---|
-| `event_id` | UUID string | UUIDv5 of `event_type` + canonical JSON of the raw source record (sorted keys, no whitespace), using a fixed namespace UUID committed in code |
+| `event_id` | UUID string | UUIDv5 of `event_type` + canonical JSON of the raw source record (sorted keys, no whitespace), using a fixed namespace UUID committed in code. Exception: `race_control` uses `session_key`, `date`, `category`, `flag`, `scope`, `sector`, `driver_number`, `lap_number` and the message with non-ASCII characters normalised, because OpenF1 has returned the same message with different characters |
 | `schema_version` | int | `1` |
 | `event_type` | enum | `car_data`, `session`, `driver`, `lap`, `stint`, `pit`, `race_control`, `weather` |
 | `session_key`, `meeting_key` | int | |
@@ -184,7 +188,7 @@ In the cloud, the three Render processes are separate OS processes with their ow
 - `confluent-kafka` settings: `acks=all`, `enable.idempotence=true`, `compression.type=zstd` (fall back to `lz4` if the broker rejects it), `linger.ms` 50–100, bounded `delivery.timeout.ms` (about 120 s), and `queue.buffering.max.messages` 10,000 to cap librdkafka's queue memory (the default allows about 100,000 messages).
 - Asynchronous `produce()` with delivery callbacks. Never flush after every message: per-message waits on a remote broker cap throughput at a few messages per second.
 - At the end of each window: `flush()` with a timeout, confirm zero delivery failures, then write the checkpoint. On any failure the run becomes FAILED with the error, and the checkpoint does not move.
-- Publish-rate cap `MAX_PUBLISH_MSGS_PER_S` (default 250; at about 400 bytes per message, that is about 100 KiB/s before compression). A full 20-driver grid at 1× is about 74 messages/s, so the cap allows roughly 3× for a full grid and much more for a driver subset. The requested speed is clamped, and the API reports the effective speed. Log broker throttling (librdkafka throttle callback) and lower the cap if it appears.
+- Publish-rate cap `MAX_PUBLISH_MSGS_PER_S` (default 250; at about 400 bytes per message, that is about 100 KiB/s before compression). A full 22-car grid at 1× is about 82 messages/s (22 × 3.72 Hz), so the cap allows roughly 3× for a full grid and much more for a driver subset. The requested speed is clamped, and the API reports the effective speed. Log broker throttling (librdkafka throttle callback) and lower the cap if it appears.
 
 ### 6.4 Consumer processing
 
@@ -282,11 +286,11 @@ A confirmed publish does not mean the event is in the database. The replay page 
 |---|---|---|
 | `sessions` | `session_key` | All other columns nullable, so a stub row can exist before the full event |
 | `session_drivers` | `(session_key, driver_number)` | Name, acronym, team and team colour are per session in OpenF1 |
-| `telemetry` | `event_id` (uuid) | `session_key`, `driver_number`, `date` (timestamptz), smallint `speed`, `rpm`, `throttle`, `brake`, `n_gear`, `drs`; `replay_id`; `ingested_at`. Index `(session_key, driver_number, date)`. FK to `session_drivers`. Inserted with `ON CONFLICT DO NOTHING` |
+| `telemetry` | `event_id` (uuid) | `session_key`, `driver_number`, `date` (timestamptz), smallint `speed`, `rpm`, `throttle`, `brake`, `n_gear`, `drs` (all nullable; `drs` is null for 2026 sessions; raw placeholder values kept, §5); `replay_id`; `ingested_at`. Index `(session_key, driver_number, date)`. FK to `session_drivers`. Inserted with `ON CONFLICT DO NOTHING` |
 | `laps` | `(session_key, driver_number, lap_number)` | `date_start`, `lap_duration`, sector durations, speed traps, `is_pit_out_lap`; upsert |
 | `stints` | `(session_key, driver_number, stint_number)` | Compound, `lap_start`, `lap_end`, `tyre_age_at_start`; upsert |
-| `pit_stops` | `(session_key, driver_number, date)` | `lap_number`, `pit_duration` (verify fields in Phase 0) |
-| `race_control_messages` | `event_id` | `date`, `lap_number`, `category`, `flag`, `scope`, `sector`, `driver_number`, `message`. No natural key: messages can share a timestamp |
+| `pit_stops` | `(session_key, driver_number, date)` | `lap_number` (the in-lap; the next lap is the out-lap), `lane_duration`, `stop_duration` (nullable), `is_stop` (true if `stop_duration` is set or car data shows the car stationary in its lane window; false for pit-lane passes such as "ALL CARS THROUGH THE PIT LANE"). `date` is on the pit-exit side, not the entry. `pit_duration` is deprecated and not stored |
+| `race_control_messages` | `event_id` | `date`, `lap_number`, `category`, `flag`, `scope`, `sector`, `driver_number`, `message`. No natural key: messages can share a timestamp; the ID uses normalised text (§6.2) |
 | `weather` | `(session_key, date)` | Temperatures, humidity, pressure, rainfall, wind |
 | `race_periods` | `(session_key, period_type, start_date)` | Derived SC/VSC/RED intervals (§9.2); recomputable |
 | `anomaly_runs` | `detection_run_id` | Session, method version, status, start/end time, error |
@@ -297,12 +301,12 @@ A confirmed publish does not mean the event is in the database. The replay page 
 | `replay_checkpoints` | `replay_id` | Phase, `window_end`, windows completed, events published, `updated_at` |
 | `replay_progress` | `replay_id` | Per-partition latest processed `source_timestamp`; processed, inserted and duplicate counts; updated inside the consumer's batch transaction |
 | `consumer_status` | `consumer_id` | Heartbeat fields (§6.4) |
-| `ai_usage` | `day` | Requests and tokens per day (global cap) |
+| `ai_usage` | `(day, model)` | Requests and tokens per day per model (per-model caps, §11.8) |
 | `ai_query_log` | `id` | Question (normalised form too), session, selected drivers, tool calls, answer, grounding result, tokens, latency, hashed IP; also serves as the answer cache (§11.8) |
 
 ### 8.3 Storage budget
 
-- Car data for one race is roughly 400k–550k rows (20 drivers × 1.5–2 h × 3.7 Hz). With the compact types above, expect very roughly 60–120 MB per race including indexes. Measure the real size after the first ingest (`pg_total_relation_size`) and record it.
+- Car data for one race is roughly 400k–550k rows; the MVP session has 533,742 rows inside its session window (22 cars × 24,261). With the compact types above, expect very roughly 60–120 MB per race including indexes. Measure the real size after the first ingest (`pg_total_relation_size`) and record it.
 - Budget at most 350 MB of the 500 MB quota, typically 3 races. Provide an admin purge for a session's data, using batched deletes. Supabase measures the quota on average daily size, and the write-ahead log shares the 2 GB disk, so batch large writes and deletes.
 
 ### 8.4 Query rules
@@ -317,17 +321,20 @@ A confirmed publish does not mean the event is in the database. The replay page 
 
 ### 9.1 Lap segmentation
 
-Telemetry for lap N = samples with `date` in [`date_start(N)`, `date_start(N+1)`); for the final lap use `date_start + lap_duration`. Record each lap's sample count and largest gap between samples. A lap is telemetry-complete if its largest gap and sample count meet thresholds derived from the sampling distribution measured in Phase 0; document the thresholds.
+Telemetry for lap N = samples with `date` in [`date_start(N)`, `date_start(N+1)`); for the final lap use `date_start + lap_duration`. Record each lap's sample count and largest gap between samples, ignoring placeholder samples (§5). A lap is telemetry-complete if its valid samples average at least 3.3 per second and no gap (including from the lap start and to the lap end) exceeds 2.5 s. These thresholds come from the Phase 0 measurements (`docs/verification-notes.md` §4); they exclude 10 of 976 laps in the MVP session.
 
 ### 9.2 Race periods
 
-Derive SC, VSC and red-flag intervals from the session's race-control messages, using the texts verified in Phase 0. Tests use real messages from fixtures, never texts recalled from memory. An unresolved end is stored as open, and affected laps are treated conservatively.
+Derive SC, VSC and red-flag intervals from the session's race-control messages, using the texts verified in Phase 0, which differ by season: 2024–2025 use "VIRTUAL SAFETY CAR DEPLOYED / ENDING", 2026 uses "VSC DEPLOYED / ENDING"; Safety Cars use "SAFETY CAR DEPLOYED" and "SAFETY CAR IN THIS LAP" in all three seasons. Keep the texts in one per-season table.
+- A period starts at its DEPLOYED message and ends at the first track-wide "TRACK CLEAR" (category `Flag`, flag `CLEAR`, scope `Track`) after its ending message ("SAFETY CAR IN THIS LAP" or the VSC ENDING text). In Phase 0 that matched the restart within about 12 s.
+- A VSC can end without an ENDING message: a following SAFETY CAR DEPLOYED or red flag closes it.
+- Tests use real messages from fixtures, never texts recalled from memory. An unresolved end is stored as open, and affected laps are treated conservatively.
 
 ### 9.3 Clean-lap filter
 
 Used everywhere unless the user asks otherwise. Every excluded lap carries its reasons. Excluded:
 - lap 1;
-- pit-out laps, and in-laps (from pit data, using the lap-number convention verified in Phase 0);
+- pit-out laps (`is_pit_out_lap`), and in-laps (the pit row's `lap_number`, verified in Phase 0 as the in-lap);
 - laps overlapping an SC, VSC or red-flag period;
 - laps with no `lap_duration`;
 - telemetry-incomplete laps.
@@ -341,7 +348,7 @@ Laps slower than 107 % of the driver's clean-lap median are flagged as possible 
 - Delta curve Δt(d) = t_A(d) − t_B(d). Time lost in a segment = Δt at its end minus Δt at its start.
 - Braking zones, taken from the reference lap: a zone starts where brake goes 0 → 100 and ends at the speed minimum. Merge zones closer than 100 m. Number them in lap order ("Zone 1…N"). Straights are the segments between zones.
 - Resolution: at about 3.7 Hz, one sample spans 20–25 m at 300 km/h, so braking-point differences under about 25 m are not meaningful. Results carry `resolution_m`. Integrated distance is approximate (no GPS is used). Both facts appear in the limitations.
-- Official turn numbers would need a verified per-circuit table; never invent them.
+- Turn numbers: OpenF1's `meetings.circuit_info_url` points to third-party (MultiViewer) circuit data listing each corner's number and distance along the lap (`length`, apparently in decimetres; 20 corners for Baku 2026). In Phase 5, check whether each braking zone's speed minimum lies close to a listed corner on the MVP session, and document the tolerance and the result. If it does, store the corner numbers and distances in a `circuit_corners` table loaded from that URL (don't commit the raw file: its licence is unknown) and label zones "Turn N"; otherwise keep "Zone N". Never invent turn numbers or corner names.
 
 ### 9.5 Metrics (with units)
 
@@ -382,6 +389,7 @@ Runs per session after ingestion, through the CLI `python -m app.anomaly_detecti
 - Severity by robust-z band: 3.5–5 low, 5–8 medium, above 8 high (documented as a heuristic).
 - Laps in SC/VSC/red periods, pit in- and out-laps, and lap 1 are excluded or labelled with their context.
 - Every anomaly stores driver, session, lap / time / distance range, type, observed value, baseline, severity, method and version, context, and an explanation generated from a template using the numbers (no LLM).
+- Placeholder samples (§5) are missing data, never anomalies.
 - The wording is always "unusual telemetry pattern", never "fault" or "failure".
 
 ---
@@ -396,14 +404,14 @@ Before writing this code, read the current Gemini API docs. Google now documents
 
 ### 11.2 Request settings
 
-- Model from `GEMINI_MODEL`, default `gemini-3.8-flash`. Before building, confirm on the pricing page that it is still free, and check the project's limits on the AI Studio rate-limit page. `gemini-4-hydrogen` is the other free model worth comparing in the golden-question eval. Never use a model whose free tier says "Not available".
+- Primary model from `GEMINI_MODEL`, default `gemini-3.8-flash` (about 20 requests/day on the free tier). Fallback model from `GEMINI_FALLBACK_MODEL`, default `gemini-3.5-flash-lite` (about 500 requests/day). The backend uses the primary until its daily cap (§11.8) is reached or it returns a daily-quota 429, then switches to the fallback until the daily reset. Each response records which model answered, and the UI shows a small note when the fallback answered. Before building, confirm on the pricing page that both are still free, and read the project's real limits on the AI Studio rate-limit page. `gemini-4-hydrogen` is the other free model worth comparing in the golden-question eval. Never use a model whose free tier says "Not available".
 - API key from `GEMINI_API_KEY`, created in a Google AI Studio project with no billing account. The Google AI Pro subscription does not cover API calls (§2).
 - Thinking: Gemini 3 and later models use `thinking_level` (sending `thinking_budget` as well is an error). Default to a low level (`GEMINI_THINKING_LEVEL`), because the tools do the analysis, and raise it only if the eval shows a gain.
 - Function calling mode AUTO. Declarations use JSON schemas with `required` lists and enums for categorical arguments. Validate every call's arguments with Pydantic before running it; invalid arguments get an error result, not an exception.
 - Parallel function calls: run them concurrently and send all results back in the next request, each matched to its call (by `id` where provided).
 - Thought signatures: append the model's full response content unchanged to the history before sending function results. Never merge, split or rebuild parts; signatures are required for function calling on Gemini 3 and later models.
 - Request budget: free-tier limits are per project and per day, so aim for 2 model calls per question (tools, then answer) and allow at most 4. The system prompt asks the model to request all the tools it needs in one turn.
-- Quota errors (429 / `RESOURCE_EXHAUSTED`): never retry in a loop. For a per-minute limit, wait once using the retry delay if the error gives one. For daily exhaustion, return "AI quota reached for today; it resets at midnight Pacific time (about 12:30–1:30 PM IST)".
+- Quota errors (429 / `RESOURCE_EXHAUSTED`): never retry in a loop. For a per-minute limit, wait once using the retry delay if the error gives one. For daily exhaustion of the primary, switch to the fallback model. If the fallback is exhausted too, return "AI quota reached for today; it resets at midnight Pacific time (about 12:30–1:30 PM IST)".
 - Blocked or empty responses: check the finish reason before reading text, and show a clear message.
 - Log token usage (`usage_metadata`) for every call and store totals in `ai_query_log`.
 - Don't rely on context caching (not part of the free tier). Keep the system prompt and declarations compact.
@@ -427,19 +435,36 @@ Each tool has Pydantic arguments, a JSON-schema function declaration, and a comp
 | `analyze_speed`, `analyze_braking`, `analyze_throttle`, `analyze_rpm` | session, driver, up to 5 laps or a lap range, optional comparison driver |
 | `get_anomalies` | session, optional driver, lap, types (reads stored results; says if detection hasn't run) |
 | `analyze_race_event` | session, optional period type or index, drivers |
+| `lookup_knowledge` | topic (enum, §11.4a) |
+
+### 11.4a Domain knowledge (curated, no vector database)
+
+Telemetry says what happened; domain knowledge helps the model say what it could mean and what else to check.
+- Short curated Markdown files in `backend/app/ai/knowledge/`, one per topic:
+  - `tyres`: compounds, degradation, graining and overheating, tyre age, undercut and overcut.
+  - `race_control`: flags, SC and VSC procedures, the 2026 message texts.
+  - `vehicle_dynamics`: how throttle, brake, speed, gear and RPM relate; traction, engine braking, drag and slipstream.
+  - `weather_and_track`: temperature, wind, track evolution.
+  - `pit_strategy`: pit loss, stint length, one- vs two-stop.
+  - `regulations_2026`: the rules that change how the data reads, e.g. no DRS, active aero, new power units.
+  - `data_limitations`: §21.
+- Each file stays under about 800 tokens and lists its sources (FIA documents for the season, Formula 1's glossary and technical explainers, Pirelli), the season it applies to, and the date it was last reviewed. It contains no numbers that could be mistaken for measurements.
+- The `lookup_knowledge(topic)` tool returns one file. The model can request it alongside data tools in the same turn, so it costs no extra model call.
+- Knowledge is context, not proof: it can support a possible explanation, never a measured claim.
+- Deferred, not in the MVP: team radio (OpenF1 provides audio only; transcription would need another service), historical benchmarks from other seasons, and full regulation documents.
 
 ### 11.5 System prompt rules
 
 - Answer the question first, concisely.
 - Request every tool you need in a single turn where possible.
 - Every number comes from a tool result. Cite the driver and lap (and zone or distance) for each claim.
-- Separate **Observed** (measured) from **Interpretation** (possible explanations, hedged).
+- Label evidence: **Observed** (measured by a tool), **Correlated** (other data that coincides, e.g. tyre age or a Safety Car), **Possible explanation** (hedged; may draw on `lookup_knowledge`), and **Confirmed** (only when the data establishes it, which is rare).
 - Include the limitations that matter for the question. If evidence is missing, say so.
 - Never name a corner or turn number unless a tool returned it. No mechanical diagnosis. The data is historical replay.
 
 ### 11.6 Response contract
 
-`POST /api/ai/query` returns `answer_markdown`, `intent`, `tool_calls` (name, arguments, result, duration, `is_error`), `evidence`, `limitations`, `grounding` (`verified`, `unverified_numbers`), `usage`, `model` and `cached` (with the original date when served from the cache). The UI builds the evidence panel from `tool_calls` and `evidence`, not from the answer text.
+`POST /api/ai/query` returns `answer_markdown`, `intent`, `tool_calls` (name, arguments, result, duration, `is_error`), `evidence`, `limitations`, `grounding` (`verified`, `unverified_numbers`), `usage`, `model`, `fallback_used` and `cached` (with the original date when served from the cache). The UI builds the evidence panel from `tool_calls` and `evidence`, not from the answer text.
 
 ### 11.7 Grounding check
 
@@ -450,7 +475,7 @@ Each tool has Pydantic arguments, a JSON-schema function declaration, and a comp
 ### 11.8 Quota and abuse controls
 
 - Per-IP cap: default 5 questions per hour (`AI_PER_IP_HOURLY_CAP`), kept in memory, so uvicorn runs one worker. The client IP comes from the `X-Forwarded-For` header set by the host's proxy.
-- Global daily cap in `ai_usage` (`AI_DAILY_QUESTION_CAP`): set it from the project's actual free-tier requests per day, at about a quarter of that number, leaving room for multi-call questions, grounding retries and the eval.
+- Per-model daily request caps in `ai_usage`: `AI_PRIMARY_DAILY_REQUEST_CAP` (default 16, leaving 4 of the primary's 20 for the eval and retries) and `AI_FALLBACK_DAILY_REQUEST_CAP` (default 400 of about 500). Set both from the project's real limits on the AI Studio rate-limit page. A question that would exceed the primary's cap goes to the fallback.
 - Questions are limited to 500 characters.
 - Answer cache: the same normalised question for the same session and drivers returns the stored answer from `ai_query_log` for 7 days, marked as cached with its date. Cached answers use no quota.
 - Saved examples: the example questions in the UI come with answers saved from earlier real runs, labelled with their date, so the page stays useful when the daily quota is used up.
@@ -459,8 +484,8 @@ Each tool has Pydantic arguments, a JSON-schema function declaration, and a comp
 
 ### 11.9 Tests and eval
 
-- Unit tests: tool argument validation; tool outputs on fixtures; loop mechanics with a stubbed client (function-call round trip, parallel calls, invalid arguments, quota errors, blocked responses, the call cap, history kept unchanged); the grounding checker; the answer cache.
-- Golden-question eval: 10–15 questions with expected tools and checkable facts. It runs against the free tier and uses quota, so run it in small batches (across days if needed) and record the results (pass rate, calls per question) in the docs. Compare `gemini-3.8-flash` and `gemini-4-hydrogen` with it before fixing the default.
+- Unit tests: tool argument validation; tool outputs on fixtures; loop mechanics with a stubbed client (function-call round trip, parallel calls, invalid arguments, quota errors, blocked responses, the call cap, history kept unchanged); the grounding checker; the answer cache; switching to the fallback model; the knowledge tool.
+- Golden-question eval: 10–15 questions with expected tools and checkable facts. It runs against the free tier and uses quota, so run it in small batches (across days if needed) and record the results (pass rate, calls per question) in the docs. Compare `gemini-3.8-flash`, `gemini-4-hydrogen` and the fallback `gemini-3.5-flash-lite` with it before fixing the defaults; the fallback will answer most questions on busy days, so its pass rate matters.
 
 ---
 
@@ -500,15 +525,16 @@ Each tool has Pydantic arguments, a JSON-schema function declaration, and a comp
 
 | Page | Content |
 |---|---|
-| Overview | Session picker (sessions in the database), circuit and date, driver roster with team colours, session stats (laps, race periods, data coverage), pipeline status (API, consumer, producer, Kafka) |
-| Replay / Telemetry | Banner "Historical replay — not live data"; run status; producer checkpoint vs. persisted progress; consumer lag; inserted vs. duplicate counts; charts for speed, RPM, throttle, brake, gear and DRS up to the replay clock (polling every 2 s during a run); a lap selector otherwise |
+| Overview | Session picker (sessions in the database), circuit and date, driver roster with team colours, session stats as KPI cards (laps, race periods, data coverage, anomalies found), pipeline status (API, consumer, producer, Kafka) with status badges |
+| Replay / Telemetry | Banner "Historical replay — not live data"; run status; producer checkpoint vs. persisted progress; consumer lag; inserted vs. duplicate counts; charts for speed, RPM, throttle, brake, gear and DRS up to the replay clock (polling every 2 s during a run; the DRS chart says "DRS not used in 2026" when the session has none); a lap selector otherwise |
 | Driver Comparison | Two drivers and a lap mode; delta time vs. distance; overlaid speed, throttle and brake vs. distance with zone markers; sector and segment delta table; conditions; limitations |
 | Lap Analysis | Lap-time trend with excluded laps marked (reason on hover), stints coloured by compound, sector bars, telemetry for a selected lap |
 | Anomalies | Filterable list; detail view with the trace segment against its baseline |
-| AI Race Engineer | Question box, example questions with saved answers, answer, evidence panel (tool calls and metric tables), limitations, grounding badge, cached-answer label, quota messages, free-tier notice (§11.8) |
+| AI Race Engineer | A panel docked on the right of every page (opened from a header button, collapsible), plus a full-page view: question box, example questions with saved answers, answer with evidence labels, evidence panel (tool calls and metric tables), limitations, grounding badge, cached-answer and fallback-model labels, quota messages, free-tier notice (§11.8). The panel knows the page's context (session, selected drivers and laps) |
 | Producer Control (admin) | Login; producer online/offline (controls disabled when offline); session, mode, speed (shows the effective speed), driver subset; start, pause, resume, stop; command results; progress; errors; run history |
 
 Requirements:
+- Visual design: a polished product with its own F1 identity. The layout pattern (KPI cards next to a docked assistant) may borrow from fleet and telemetry dashboards, but never copy another product's look or branding.
 - Loading, empty and error states everywhere. If the first request is slow, show "Waking up the backend (free hosting, up to about a minute)".
 - Units: km/h, rpm, %, s, m; lap times as m:ss.sss.
 - Team colours from OpenF1; when both drivers are from the same team, the second uses a dashed line.
@@ -524,7 +550,7 @@ Requirements:
 | App | Variables |
 |---|---|
 | Producer | `OPENF1_BASE_URL`, `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD`, `KAFKA_SSL_CA_PEM`, `KAFKA_TOPIC_TELEMETRY`, `KAFKA_TOPIC_REFERENCE`, `DATABASE_URL`, `PRODUCER_ID`, `FETCH_WINDOW_SECONDS`, `MAX_PUBLISH_MSGS_PER_S` |
-| Backend | `DATABASE_URL`, the `KAFKA_*` variables above plus `KAFKA_CONSUMER_GROUP` and `KAFKA_TOPIC_DLQ`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_THINKING_LEVEL`, `AI_DAILY_QUESTION_CAP`, `AI_PER_IP_HOURLY_CAP`, `AI_GROUNDING_RETRY`, `PORT` |
+| Backend | `DATABASE_URL`, the `KAFKA_*` variables above plus `KAFKA_CONSUMER_GROUP` and `KAFKA_TOPIC_DLQ`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_THINKING_LEVEL`, `AI_PRIMARY_DAILY_REQUEST_CAP`, `AI_FALLBACK_DAILY_REQUEST_CAP`, `AI_PER_IP_HOURLY_CAP`, `AI_GROUNDING_RETRY`, `PORT` |
 | Frontend | `VITE_API_BASE_URL` |
 
 **Security:** one admin account (argon2 password hash; HS256 JWT with 1 h expiry; login limited to 5 attempts per minute per IP); CORS allow-list; validated inputs; bounded queries; redacted logs. The browser never talks to Supabase, Kafka, the producer or Gemini directly.
@@ -570,13 +596,13 @@ Requirements:
 
 ## 17. Testing requirements
 
-**Producer:** rate limiting and retries (429 with `Retry-After`, 5xx, timeouts, 401/403 pause); normalisation (missing vs. zero, out-of-range flags); event-ID determinism; window boundaries (no gaps or duplicates); the checkpoint advances only after confirmed delivery; state transitions; the single-active-run guard; resume from a checkpoint; command queue (claim with `SKIP LOCKED`, reject when a run is active, expire stale commands); heartbeat.
+**Producer:** rate limiting and retries (429 with `Retry-After`, 5xx, timeouts, 401/403 pause); normalisation (missing vs. zero, out-of-range and placeholder flags, timestamps without fractional seconds); fetching only inside the session window; race-control event IDs stable across text variants; event-ID determinism; window boundaries (no gaps or duplicates); the checkpoint advances only after confirmed delivery; state transitions; the single-active-run guard; resume from a checkpoint; command queue (claim with `SKIP LOCKED`, reject when a run is active, expire stale commands); heartbeat.
 
 **Consumer:** valid events persisted; invalid events sent to the DLQ; duplicate delivery creates no duplicate rows; a crash after the database commit but before the offset commit reprocesses without duplicates; telemetry that arrives before its session or driver is handled by stubs; batch bisection; offsets committed only after the database commit; `replay_progress` counts are correct.
 
 **API:** endpoint contracts; 401/403 on admin routes; 503 when the producer worker is offline; 429 limits; bounded queries; downsampling.
 
-**Analytics and anomalies:** synthetic and fixture-based expected values (§9.8).
+**Analytics and anomalies:** synthetic and fixture-based expected values (§9.8); per-season SC/VSC texts and period ends; pit-lane passes not counted as stops; placeholders treated as missing.
 
 **AI:** see §11.9.
 
@@ -624,8 +650,8 @@ F1-Telemetry-Intelligence/
 │   │   ├── analytics/           # laps (segmentation, clean filter), race_periods, distance (alignment, zones),
 │   │   │                        # speed, braking, throttle, rpm, lap_performance, comparison, race_events, downsample
 │   │   ├── anomaly_detection/   # methods.py, detector.py, run.py (CLI)
-│   │   ├── ai/                  # llm_client (google-genai), agent_loop, context, prompts, grounding,
-│   │   │                        # rate_limit, answer_cache, tools/
+│   │   ├── ai/                  # llm_client (google-genai, primary + fallback), agent_loop, context, prompts,
+│   │   │                        # grounding, rate_limit, answer_cache, tools/, knowledge/ (curated .md topics)
 │   │   ├── auth/                # jwt, passwords
 │   │   └── utils/               # logging_config, timestamps, errors
 │   ├── migrations/   tests/{unit,integration,api}/   requirements.txt   Dockerfile   .dockerignore   .env.example   README.md
@@ -657,14 +683,14 @@ The tree's root is this repository (currently named `F1-BUDDY`). Build in it; do
 
 | Phase | Work | Exit criteria |
 |---|---|---|
-| 0. Verify and choose | Re-check the §2 facts the design depends on (including which Gemini models are free and the project's limits); pick the MVP session; record fixtures; write `docs/verification-notes.md`. No app code | Session chosen; fixtures committed; notes written |
+| 0. Verify and choose | Re-check the §2 facts the design depends on (including which Gemini models are free and the project's limits); pick the MVP session; record fixtures; write `docs/verification-notes.md`. No app code | **Done 2026-11-29:** session 11377 chosen; fixtures recorded; notes written |
 | 1. Foundations | Repo skeleton; Compose (Kafka, topic init, local Postgres); env templates; migrations and runner; envelope and contract samples; CI skeleton | `python scripts/dev.py up` healthy; migrations apply; CI green |
 | 2. Producer | OpenF1 client; normaliser; reference and windowed publishing; delivery-confirmed checkpoints; state machine; command queue and heartbeat; `run` mode | 2 drivers × 10 min replayed into local Kafka (started through a command) and checked with a console consumer; tests green |
 | 3. Consumer | Worker; validation; DLQ; stubs; idempotent bulk writes; manual commits; progress and heartbeat | Duplicate and crash-recovery tests pass; row counts match published counts; Render-fit test passes: API, consumer and producer in one container under `docker run --memory=512m --cpus=0.1`, replaying a full grid at 1× and 3×, with peak memory under 400 MB (`docker stats`) and the consumer keeping up |
 | 4. Walking skeleton | Sessions, drivers, laps, telemetry and replay-status endpoints; a minimal page (session picker, one speed chart, pipeline status) | OpenF1 → Kafka → DB → API → chart works locally |
-| 5. Analytics | Segmentation; race periods; clean-lap filter; distance alignment and zones; metrics; comparison; race events; endpoints | Tests with documented expected values |
+| 5. Analytics | Segmentation; race periods; clean-lap filter; distance alignment and zones; turn-number check against circuit data (§9.4); metrics; comparison; race events; endpoints | Tests with documented expected values; turn-number check result recorded |
 | 6. Anomalies | Methods; CLI; admin endpoint; list endpoint | Tests; 5 anomalies on the MVP session checked by hand |
-| 7. AI assistant | Tools; loop; context; grounding; quota controls; answer cache; logging | Stubbed-loop tests pass; golden eval run within the free quota and recorded |
+| 7. AI assistant | Tools; loop; context; grounding; quota controls with primary and fallback models; answer cache; curated knowledge topics and `lookup_knowledge`; logging | Stubbed-loop tests pass; golden eval run within the free quota and recorded for both models |
 | 8. Frontend | All pages; admin login; producer controls | Frontend tests; every page on real APIs |
 | 9. Cloud deployment | Vercel, Render (three processes), Aiven, Supabase, Gemini key; keep-alive ping; deployment docs | Live URLs; peak memory measured and recorded; Aiven power-on runbook and laptop backfill tried once |
 | 10. Final verification | Definition of done (§20); docs and `CHALLENGES.md` complete | All checks pass |
@@ -696,4 +722,5 @@ State these in the README, in the AI system prompt and wherever results are show
 - Lap distance comes from integrated speed, not GPS. It is approximate and rescaled per lap.
 - Tyre compound and age come from stint data. Traffic and car damage are not in the data.
 - Lap boundaries come from timing data and telemetry from a separate feed, so alignment is approximate to about one sample.
-- OpenF1 is an unofficial source, and its data can contain gaps or errors.
+- OpenF1 is an unofficial source, and its data can contain gaps or errors. Placeholder values (e.g. brake and throttle 104) are treated as missing.
+- 2026 cars have no DRS, so the DRS channel is empty for 2026 sessions.
