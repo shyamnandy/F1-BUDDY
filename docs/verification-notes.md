@@ -121,6 +121,12 @@ Compounds: MEDIUM 25, SOFT 33. `tyre_age_at_start` can be above 0 (used sets), e
   | Miami 2024 VSC | "VIRTUAL SAFETY CAR ENDING" 20:38:38, TRACK CLEAR 20:38:49 | — |
 
   - **Rule (proposed):** a period starts at its DEPLOYED message and ends at the first Track-scope CLEAR after its ending message. Without one it stays open (§9.2).
+- **Red flags end at the restart, not at TRACK CLEAR.** 2024 Japanese GP (fixture `9496`):
+  - "RED FLAG" (category `Flag`, flag `RED`, scope `Track`) and "SESSION ABORTED" at 05:04:24 on lap 1;
+  - "TRACK CLEAR" at 05:22:31, *during* the stoppage;
+  - "SESSION STARTED" (category `SessionStatus`) at 05:32:00.407, the standing restart.
+
+  **Rule:** a red-flag period ends at the next SESSION STARTED. An open VSC or Safety Car is closed by the red flag.
 - **A VSC can end without an ENDING message.** Across all 2026 sessions there are 57 "VSC DEPLOYED" against 47 "VSC ENDING" (2024: 15 against 9). A following SAFETY CAR DEPLOYED or red flag must close or convert the VSC period.
 - **The same message can come back with different text.** Two messages contained an en dash ("–") in one fetch and "�" (U+FFFD) in a fetch 13 minutes earlier. A content-hash `event_id` (§6.2) would store that message twice.
   - **Rule (proposed):** for race control, build `event_id` from `session_key`, `date`, `category`, `flag`, `scope`, `sector`, `driver_number`, `lap_number` and the message with non-ASCII characters normalised.
@@ -144,7 +150,14 @@ About one row per minute, `rainfall` 0 throughout. Two rows have `track_temperat
 - **Basis:** across 2,086 laps in two races, no lap falls below 3.3 valid samples/s even after placeholders are removed. Where there is no placeholder burst, the largest gap is 1.96 s.
 - **Effect:** excludes 10 of 976 laps in Baku 2026 and 1 of 1,110 in Miami 2024. Each excluded lap has a placeholder burst that leaves a 2.5–6.8 s hole.
 
-Other thresholds named in the spec (full-throttle level, zone merging) are set in Phase 5 from the stored data.
+**Full throttle (§9.5):** throttle ≥ **99 %**. Distribution over the local database (184k samples, 2026-11-30):
+- 100 → 39.45 %;
+- 99 → 3.78 %;
+- 98 → 0.15 %, then under 0.15 % for each value below.
+
+The break below 99 is sharp, and 99 reads as "full" on some cars.
+
+**Braking zones (§9.4):** zones closer than 100 m are merged, as the spec says. A zone's speed minimum is where speed stops falling; the search stops once speed is 20 km/h above the minimum with the brake off. This found 9 zones on every one of 60 Baku laps.
 
 ---
 
@@ -231,3 +244,40 @@ Both replays were started through `producer_commands` and cover the full 22-car 
 - **CPU:** about 3× the estimated 10 % (1×) and 30 % (3×). The planning stand-in left out validation and database writes.
 
 **What it means:** the fit holds, and CPU is the binding resource. At 3× there is about 12 % headroom at p90 on this machine's CPU, and Render's may be slower. The replay status page should show consumer lag (Phase 4) so a falling-behind consumer is visible.
+
+---
+
+## 9. Turn-number check (Phase 5, 2026-11-30)
+
+**Question (spec §9.4):** do braking zones line up with the corners in the circuit data that OpenF1 links to (`meetings.circuit_info_url`, MultiViewer)?
+
+**The circuit data for Baku:**
+- `circuits/144/2026`, with a `year` field of 2022: the layout version, unchanged since.
+- 20 corners, each with `length` in decimetres along the lap.
+- An outline whose polyline measures 5,993 m (official length 6,003 m).
+
+**Method:**
+1. Take 60 fast green-flag laps (laps 18–29, all drivers) from the local database.
+2. On each, find the braking zones and their speed minima (§9.4).
+3. Scale each minimum onto the circuit data's distance axis: `min_m × 5,993 / integrated lap length`.
+4. Match it to the nearest listed corner. Tolerance: 50 m, about twice the 22 m sampling resolution.
+
+**Result: 540 of 540 zone minima (100 %) matched a corner within 50 m.**
+
+| Zone | Turn | Laps | Median offset | Worst |
+|---|---|---|---|---|
+| 1 | 1 | 60 | −4 m | −24 m |
+| 2 | 2 | 60 | −1 m | −12 m |
+| 3 | 3 | 60 | +4 m | −16 m |
+| 4 | 4 | 60 | +9 m | +19 m |
+| 5 | 6 | 60 | +8 m | +18 m |
+| 6 | 7 | 60 | +15 m | +33 m |
+| 7 | 11 (12 on one lap) | 59 + 1 | +15 m | +27 m (−26 m) |
+| 8 | 15 | 60 | +12 m | +24 m |
+| 9 | 16 | 60 | +11 m | +24 m |
+
+**Decision:** label zones with turn numbers.
+- **Where they're stored:** corners go in `circuit_corners` (migration 0003), loaded by `python scripts/dev.py corners --session <key>`. The raw file is never committed, because its licence is unknown.
+- **Labelling rule:** a zone's minimum within 50 m of a corner takes its number. In the castle section, Turns 8–12 are only 30–60 m apart: when the two nearest corners are both in range and less than 15 m apart in distance to the zone, the label names both ("Turn 11/12").
+- **Without circuit data,** zones stay "Zone N".
+- **Attribution:** every labelled result carries a note naming the source.

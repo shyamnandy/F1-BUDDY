@@ -8,6 +8,8 @@
                                       queue a producer command (start, pause, resume, stop) in the local database
     python scripts/dev.py backfill --session 11377 [--drivers 3,63] [--from ISO] [--until ISO]
                                       run one replay in the foreground (the producer's `run` mode)
+    python scripts/dev.py corners --session 11377
+                                      load turn numbers for a session's circuit (fetches circuit data over the internet)
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
@@ -103,6 +105,8 @@ def main() -> int:
     p_command = sub.add_parser("command")
     p_command.add_argument("name", choices=["start", "pause", "resume", "stop"])
     p_command.add_argument("args", nargs="?", default="{}", help="JSON arguments")
+    p_corners = sub.add_parser("corners")
+    p_corners.add_argument("--session", required=True)
     p_backfill = sub.add_parser("backfill")
     p_backfill.add_argument("--session", required=True)
     p_backfill.add_argument("--drivers")
@@ -128,6 +132,8 @@ def main() -> int:
             if value:
                 extra += [flag, value]
         return backfill(extra)
+    if args.command == "corners":
+        return tool("backend-dev", ["python", "-m", "app.analytics.corners", "--session", args.session])
     if args.command == "fixtures":
         return run([sys.executable, str(ROOT / "scripts" / "record_fixtures.py")] + MVP_FIXTURES)
     if args.command == "contracts":

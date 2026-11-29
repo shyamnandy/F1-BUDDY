@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg_pool import ConnectionPool
 
-from app.controllers import health, replay, sessions, telemetry
+from app.controllers import analytics, health, replay, sessions, telemetry
 from app.utils import errors
 
 log = logging.getLogger("app.requests")
@@ -37,7 +37,7 @@ def create_app(database_url: str | None = None, cors_origins: list[str] | None =
         finally:
             app.state.pool.close()
 
-    app = FastAPI(title="F1 Telemetry Intelligence API", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="F1 Telemetry Intelligence API", version="0.5.0", lifespan=lifespan)
     app.state.telemetry_topic = telemetry_topic or os.environ.get("KAFKA_TOPIC_TELEMETRY", "f1.telemetry.raw")
     errors.install(app)
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "DELETE"],
@@ -53,7 +53,7 @@ def create_app(database_url: str | None = None, cors_origins: list[str] | None =
                  (time.perf_counter() - started) * 1000, request_id)
         return response
 
-    for module in (health, sessions, telemetry, replay):
+    for module in (health, sessions, telemetry, replay, analytics):
         app.include_router(module.router)
     return app
 

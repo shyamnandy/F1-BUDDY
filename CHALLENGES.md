@@ -25,6 +25,9 @@ Problems actually met while building the platform, and what was done about each.
 **A query for one session returns car data from outside it.** `car_data?session_key=11377` starts the previous day.
 - *What we did:* the producer always fetches inside the session's own start and end times.
 
+**Red flags don't end at TRACK CLEAR.** For Safety Cars and VSCs, the track-wide TRACK CLEAR lines up with the restart. During the 2024 Japanese GP red flag, though, TRACK CLEAR came 10 minutes *before* the race resumed: the cars were still in the pit lane. Applying the Safety Car rule would have ended the period early and counted stoppage laps as racing.
+- *What we did:* a red-flag period ends at the next "SESSION STARTED" message. This is tested on the real messages from that race.
+
 ## Engineering
 
 **The publish-rate limiter could spin forever.** Its wait loop re-checked the clock after sleeping off a token deficit. When the deficit fell below the clock's resolution (5.6e-14 s against a clock reading 1000.0), the clock never advanced, and the engine tests hung.

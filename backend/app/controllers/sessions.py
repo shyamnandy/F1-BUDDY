@@ -5,7 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, Request
 
 from app.repositories import reads
-from app.schemas.api import Driver, Lap, SessionDetail, SessionList
+from app.schemas.analytics import ClassifiedLap
+from app.schemas.api import Driver, SessionDetail, SessionList
+from app.services.analytics_service import classify, load_context
 from app.utils.errors import not_found
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
@@ -35,9 +37,23 @@ def get_drivers(request: Request, session_key: int):
         return reads.drivers(conn, session_key)
 
 
-@router.get("/{session_key}/laps", response_model=list[Lap])
-def get_laps(request: Request, session_key: int, driver_number: int | None = Query(None, ge=0, le=99)):
+@router.get("/{session_key}/laps", response_model=list[ClassifiedLap])
+def get_laps(request: Request, session_key: int, driver_number: int | None = Query(None, ge=0, le=99),
+             clean_only: bool = False):
+    """Every lap with its clean-lap classification (spec §9.3): excluded laps carry their reasons."""
     with request.app.state.pool.connection() as conn:
-        if not reads.session_exists(conn, session_key):
+        ctx = load_context(conn, session_key)
+        if ctx is None:
             raise not_found(f"Session {session_key} is not in the database.")
-        return reads.laps(conn, session_key, driver_number)
+        drivers = [driver_number] if driver_number is not None else sorted({l["driver_number"] for l in ctx.laps})
+        classes, _, _ = classify(conn, ctx, drivers)
+    by_key = {(c.driver_number, c.lap_number): c for c in classes}
+    result = []
+    for lap in ctx.laps:
+        c = by_key.get((lap["driver_number"], lap["lap_number"]))
+        if c is None or (clean_only and not c.clean):
+            continue
+        check = c.completeness
+        result.append({**lap, "clean": c.clean, "reasons": c.reasons, "flags": c.flags,
+                       "valid_samples": check.valid_samples if check else None, "max_gap_s": check.max_gap if check else None})
+    return result

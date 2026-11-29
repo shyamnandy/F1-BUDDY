@@ -7,3 +7,7 @@ Real, trimmed responses from [OpenF1](https://openf1.org), used by the producer 
 - Records are stored exactly as OpenF1 returned them, one per line. Placeholder values such as `brake: 104` are part of the real data and are kept on purpose (see `docs/verification-notes.md`).
 
 **Source and terms.** OpenF1 is an unofficial, community-run project, not associated with Formula 1. It is intended for personal, educational and non-commercial use, and its site states the CC BY-NC-SA 4.0 licence. These fixtures are included for non-commercial testing, with credit to OpenF1.
+
+Extra race-control fixtures (whole session, used by the race-period tests):
+- `9507/race_control.json`: 2024 Miami GP race (VSC and Safety Car, 2024 wording).
+- `9496/race_control.json`: 2024 Japanese GP race (red flag on lap 1, standing restart).

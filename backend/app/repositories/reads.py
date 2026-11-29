@@ -48,13 +48,6 @@ def drivers(conn: psycopg.Connection, session_key: int) -> list[dict[str, Any]]:
                        "FROM session_drivers WHERE session_key = %s ORDER BY driver_number", (session_key,))
 
 
-def laps(conn: psycopg.Connection, session_key: int, driver_number: int | None) -> list[dict[str, Any]]:
-    return _rows(conn, "SELECT driver_number, lap_number, date_start, lap_duration, duration_sector_1, duration_sector_2, "
-                       "duration_sector_3, i1_speed, i2_speed, st_speed, is_pit_out_lap FROM laps "
-                       "WHERE session_key = %s AND (%s::smallint IS NULL OR driver_number = %s) "
-                       "ORDER BY driver_number, lap_number", (session_key, driver_number, driver_number))
-
-
 def lap_window(conn: psycopg.Connection, session_key: int, driver_number: int,
                lap_number: int) -> tuple[datetime, datetime] | None:
     """[date_start(N), date_start(N+1)); for the final lap, date_start + lap_duration (spec §9.1)."""
