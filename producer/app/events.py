@@ -99,11 +99,13 @@ def build_event(
     event_type: str,
     record: dict[str, Any],
     *,
+    payload: dict[str, Any] | None = None,
     producer_id: str,
     replay_id: uuid.UUID,
     ingested_at: str,
 ) -> Envelope:
-    """Wrap one raw OpenF1 record (missing values already null) in the envelope."""
+    """Wrap one OpenF1 record in the envelope. The ID hashes the raw record; the payload may be its
+    normalised form (missing fields filled with null)."""
     event_type = EventType(event_type)
     timestamp_field = TIMESTAMP_FIELD[event_type]
     return Envelope(
@@ -117,5 +119,5 @@ def build_event(
         ingested_at=ingested_at,
         producer_id=producer_id,
         replay_id=replay_id,
-        payload=dict(record),
+        payload=dict(payload if payload is not None else record),
     )

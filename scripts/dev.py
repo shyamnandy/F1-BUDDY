@@ -1,9 +1,13 @@
 """Task runner for local development (standard library only, works on Windows).
 
-    python scripts/dev.py up          start Kafka (+ topics) and the local Postgres; wait until healthy
+    python scripts/dev.py up          Kafka (+ topics), local Postgres, migrations, producer worker; waits until healthy
     python scripts/dev.py down        stop everything (add --volumes to delete the local database)
     python scripts/dev.py migrate     apply database migrations (local Postgres, or $DATABASE_URL if set)
     python scripts/dev.py test        run producer and backend tests inside Docker
+    python scripts/dev.py command start '{"session_key": 11377, "mode": "backfill", "drivers": [3, 63]}'
+                                      queue a producer command (start, pause, resume, stop) in the local database
+    python scripts/dev.py backfill --session 11377 [--drivers 3,63] [--from ISO] [--until ISO]
+                                      run one replay in the foreground (the producer's `run` mode)
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
@@ -13,6 +17,7 @@ Python services and their tests run inside Docker, as in CI (spec §15).
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -27,14 +32,23 @@ def run(args: list[str]) -> int:
     return subprocess.run(args, cwd=ROOT).returncode
 
 
-def up(localdb: bool = True) -> int:
+def infrastructure(localdb: bool = True) -> int:
+    """Kafka with its topics, plus the local Postgres; returns once all are healthy."""
     services = ["kafka"] + (["postgres"] if localdb else [])
     profile = ["--profile", "localdb"] if localdb else []
     code = run(COMPOSE + profile + ["up", "-d", "--wait"] + services)
     if code:
         return code
-    # One-shot topic creation; idempotent (--if-not-exists).
-    return run(COMPOSE + ["run", "--rm", "kafka-init"])
+    return run(COMPOSE + ["run", "--rm", "kafka-init"])  # idempotent (--if-not-exists)
+
+
+def up(localdb: bool = True) -> int:
+    for step in (lambda: infrastructure(localdb), migrate,
+                 lambda: run(COMPOSE + (["--profile", "localdb"] if localdb else []) + ["up", "-d", "--build", "producer"])):
+        code = step()
+        if code:
+            return code
+    return 0
 
 
 def down(volumes: bool) -> int:
@@ -50,7 +64,7 @@ def migrate() -> int:
 
 
 def test() -> int:
-    code = run(COMPOSE + ["--profile", "localdb", "up", "-d", "--wait", "postgres"])
+    code = infrastructure(localdb=True)
     if code:
         return code
     results = {
@@ -62,6 +76,23 @@ def test() -> int:
     return max(results.values())
 
 
+def command(name: str, args: str) -> int:
+    json.loads(args)  # fail early on malformed JSON
+    # psql substitutes :'variables' (safely quoted) only in SQL read from stdin, not in -c strings.
+    sql = ("INSERT INTO producer_commands (command, args) VALUES (:'name', (:'args')::jsonb) "
+           "RETURNING id, command, args, status;\n")
+    cmd = COMPOSE + ["--profile", "localdb", "exec", "-T", "postgres", "psql", "-U", "f1", "-d", "f1",
+                     "-v", "ON_ERROR_STOP=1", "-v", f"name={name}", "-v", f"args={args}"]
+    print("+ " + " ".join(cmd), flush=True)
+    return subprocess.run(cmd, cwd=ROOT, input=sql, text=True).returncode
+
+
+def backfill(extra: list[str]) -> int:
+    # Its own producer ID, so a restarting worker never marks this run INTERRUPTED.
+    return run(COMPOSE + ["--profile", "localdb", "run", "--rm", "--build", "-e", "PRODUCER_ID=producer-backfill",
+                          "producer", "python", "-m", "app.main", "run", "--mode", "backfill"] + extra)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -69,6 +100,14 @@ def main() -> int:
     p_up.add_argument("--no-localdb", action="store_true", help="don't start the local Postgres (use Supabase)")
     p_down = sub.add_parser("down")
     p_down.add_argument("--volumes", action="store_true", help="also delete the local database volume")
+    p_command = sub.add_parser("command")
+    p_command.add_argument("name", choices=["start", "pause", "resume", "stop"])
+    p_command.add_argument("args", nargs="?", default="{}", help="JSON arguments")
+    p_backfill = sub.add_parser("backfill")
+    p_backfill.add_argument("--session", required=True)
+    p_backfill.add_argument("--drivers")
+    p_backfill.add_argument("--from", dest="since")
+    p_backfill.add_argument("--until")
     for name in ("migrate", "test", "fixtures", "contracts"):
         sub.add_parser(name)
     args = parser.parse_args()
@@ -81,6 +120,14 @@ def main() -> int:
         return migrate()
     if args.command == "test":
         return test()
+    if args.command == "command":
+        return command(args.name, args.args)
+    if args.command == "backfill":
+        extra = ["--session", args.session]
+        for flag, value in (("--drivers", args.drivers), ("--from", args.since), ("--until", args.until)):
+            if value:
+                extra += [flag, value]
+        return backfill(extra)
     if args.command == "fixtures":
         return run([sys.executable, str(ROOT / "scripts" / "record_fixtures.py")] + MVP_FIXTURES)
     if args.command == "contracts":

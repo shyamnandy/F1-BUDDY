@@ -74,6 +74,31 @@ services:
       timeout: 5s
       retries: 20
 
+  # Producer in worker mode: polls producer_commands every 2 s (spec §7.3).
+  # `python scripts/dev.py up` starts it after the topics exist and migrations have run.
+  producer:
+    build:
+      context: ./producer
+      target: base
+    command: ["python", "-m", "app.main", "worker"]
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+        required: false  # absent when using Supabase (dev.py up --no-localdb)
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-f1}:${POSTGRES_PASSWORD:-f1local}@postgres:5432/${POSTGRES_DB:-f1}}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      KAFKA_TOPIC_TELEMETRY: ${KAFKA_TOPIC_TELEMETRY:-f1.telemetry.raw}
+      KAFKA_TOPIC_REFERENCE: ${KAFKA_TOPIC_REFERENCE:-f1.session.reference}
+      OPENF1_BASE_URL: https://api.openf1.org/v1/
+      PRODUCER_ID: producer-compose
+      FETCH_WINDOW_SECONDS: "300"
+      MAX_PUBLISH_MSGS_PER_S: "250"
+
   # Tool containers: run tests and migrations inside Docker (spec §15, Windows).
   # The repo is mounted at /repo, so code changes need no rebuild.
   backend-dev:
@@ -99,6 +124,8 @@ services:
       - .:/repo
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
+      TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-f1}:${POSTGRES_PASSWORD:-f1local}@postgres:5432/${POSTGRES_DB:-f1}
+      TEST_KAFKA_BOOTSTRAP: kafka:29092
 
 volumes:
   pgdata:

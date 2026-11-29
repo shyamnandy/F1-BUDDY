@@ -131,6 +131,16 @@ def test_timestamp_without_fractional_seconds_is_accepted_unchanged():
     assert build("race_control", SC_RECORD).source_timestamp == "2026-09-26T11:58:05+00:00"
 
 
+def test_payload_can_be_the_normalised_record_while_the_id_hashes_the_raw_one():
+    raw = {key: value for key, value in CAR_RECORD.items() if key != "drs"}
+    event = build_event("car_data", raw, payload={**raw, "drs": None}, producer_id="test-producer",
+                        replay_id=REPLAY_ID, ingested_at=INGESTED_AT)
+
+    assert event.event_id == make_event_id("car_data", raw)
+    assert event.event_id != CAR_EVENT_ID
+    assert event.payload["drs"] is None
+
+
 def test_event_serialises_to_plain_json():
     data = json.loads(build("car_data", CAR_RECORD).model_dump_json())
 

@@ -32,7 +32,7 @@ How the checks were made: OpenF1 was queried directly, always under its free lim
 | Service | What the spec said | What was found (2026-11-29) | Source | Consequence |
 |---|---|---|---|---|
 | OpenF1 access | Free historical data from 2023, no auth, 3 req/s and 30 req/min | Confirmed | openf1.org home page and /docs | No change |
-| OpenF1 live data | "Third-party reports say unauthenticated requests may be rejected while a live session is running" | Now official: data counts as **live from 30 min before a session until 30 min after it**, and live data needs the paid sponsor tier (€9.90/month). Whether historical requests are refused during that window was **not observed** | openf1.org FAQ | The producer's 401/403 pause-and-retry (§5) stays. Avoid demos and backfills during F1 sessions |
+| OpenF1 live data | "Third-party reports say unauthenticated requests may be rejected while a live session is running" | Now official: data counts as **live from 30 min before a session until 30 min after it**, and live data needs the paid sponsor tier (€9.90/month). **Observed 2026-11-29 17:49 UTC, during the Qatar GP:** every unauthenticated request, past sessions included, returned **HTTP 401** `{"detail":"Live F1 session in progress. Global API access (including past sessions) is restricted to authenticated users until the session ends. …"}`. Access came back at **18:30:16 UTC**, 30 minutes after the race's scheduled end (18:00), as the FAQ says | openf1.org FAQ; direct requests | The producer's 401/403 pause-and-retry (§5) is essential, not a corner case. Don't schedule demos or backfills during F1 sessions |
 | OpenF1 terms | Personal, educational, non-commercial; unofficial | Confirmed. Credit "not required, appreciated". The site footer says "Licensed under CC BY-NC-SA 4.0" | openf1.org | Credit OpenF1 in the README and the fixtures folder; keep the project non-commercial |
 | OpenF1 `pit` | Table used `pit_duration` | `pit_duration` is **deprecated and will be removed at the end of the 2026 season**; use `lane_duration`. `stop_duration` exists from the 2024 US GP onwards and can be null | /docs, Pit | Change `pit_stops` columns (§6) |
 | OpenF1 `drivers` | n/a | `country_code` is deprecated (null for all 22 drivers in 2026) | /docs, Drivers | Don't use it |
@@ -197,7 +197,6 @@ The user approved all of these on 2026-11-29, including the Gemini fallback, and
 
 ## 7. Still to verify
 
-- Whether OpenF1 refuses *historical* requests during a live window. The producer handles 401/403 either way.
 - The librdkafka version bundled with confluent-kafka 2.16.2 (Phase 1).
 - The user's own Gemini free limits on the AI Studio rate-limit page (Phase 7).
 - Aiven, Render and Supabase free limits (before Phase 9).

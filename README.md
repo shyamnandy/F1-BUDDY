@@ -2,7 +2,7 @@
 
 Replays a historical Formula 1 race from OpenF1 through Kafka into Postgres, then charts it, flags unusual telemetry patterns, and answers questions with an AI race-engineer assistant that is grounded in the data. It runs entirely on free tiers, with no payment card.
 
-> **Status:** under construction. Phase 0 (sources verified) is done. Phase 1 is built: repo skeleton, local Kafka and Postgres, database schema and migrations, event contracts and CI. The full README arrives with Phase 10.
+> **Status:** under construction. Phases 0–1 are done (sources verified; repo, local Kafka and Postgres, schema, event contracts, CI). Phase 2 (the producer) is built. The full README arrives with Phase 10.
 
 The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_Intelligence_Master_Prompt_v2.md), and what was verified against real data is in [docs/verification-notes.md](docs/verification-notes.md).
 
@@ -11,11 +11,14 @@ The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_In
 You need **Docker Desktop** and **Python 3.11+**. The Python services and their tests run inside Docker, so nothing else needs installing.
 
 ```
-python scripts/dev.py up          # Kafka (+ topics) and local Postgres, waits until healthy
-python scripts/dev.py migrate     # apply database migrations
+python scripts/dev.py up          # Kafka (+ topics), local Postgres, migrations, producer worker
 python scripts/dev.py test        # producer and backend tests (inside Docker)
+python scripts/dev.py command start '{"session_key": 11377, "mode": "backfill", "drivers": [3, 63]}'
+python scripts/dev.py backfill --session 11377   # one replay in the foreground
 python scripts/dev.py down        # stop (add --volumes to delete the local database)
 ```
+
+Until the API exists (Phase 4), `dev.py command` is how you start, pause, resume or stop a replay. See [producer/README.md](producer/README.md).
 
 The local Postgres and Kafka listen on `127.0.0.1` only and use development-only defaults (see `.env.example`).
 
