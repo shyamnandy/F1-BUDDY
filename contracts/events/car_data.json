@@ -1,0 +1,25 @@
+{
+  "event_id": "4a62bb06-b8c0-5997-befb-5f4c04764fde",
+  "schema_version": 1,
+  "event_type": "car_data",
+  "session_key": 11377,
+  "meeting_key": 1295,
+  "driver_number": 3,
+  "source_endpoint": "car_data",
+  "source_timestamp": "2026-09-26T11:52:25.372000+00:00",
+  "ingested_at": "2026-11-29T00:00:00+00:00",
+  "producer_id": "contract-samples",
+  "replay_id": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "date": "2026-09-26T11:52:25.372000+00:00",
+    "session_key": 11377,
+    "driver_number": 3,
+    "brake": 0,
+    "drs": null,
+    "rpm": 11601,
+    "meeting_key": 1295,
+    "speed": 323,
+    "n_gear": 8,
+    "throttle": 100
+  }
+}

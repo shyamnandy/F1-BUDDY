@@ -1,0 +1,25 @@
+{
+  "event_id": "0ae56959-b6fa-52bf-bb62-2e48d4153d2c",
+  "schema_version": 1,
+  "event_type": "weather",
+  "session_key": 11377,
+  "meeting_key": 1295,
+  "driver_number": null,
+  "source_endpoint": "weather",
+  "source_timestamp": "2026-09-26T10:07:59.521000+00:00",
+  "ingested_at": "2026-11-29T00:00:00+00:00",
+  "producer_id": "contract-samples",
+  "replay_id": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "date": "2026-09-26T10:07:59.521000+00:00",
+    "session_key": 11377,
+    "wind_direction": 104,
+    "wind_speed": 0.4,
+    "meeting_key": 1295,
+    "air_temperature": 26.2,
+    "humidity": 59.2,
+    "pressure": 1023.4,
+    "track_temperature": 47.3,
+    "rainfall": 0
+  }
+}

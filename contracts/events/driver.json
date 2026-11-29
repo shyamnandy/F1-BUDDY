@@ -1,0 +1,27 @@
+{
+  "event_id": "9450269a-5e1a-51c6-a35b-854fbc3fcc03",
+  "schema_version": 1,
+  "event_type": "driver",
+  "session_key": 11377,
+  "meeting_key": 1295,
+  "driver_number": 3,
+  "source_endpoint": "drivers",
+  "source_timestamp": null,
+  "ingested_at": "2026-11-29T00:00:00+00:00",
+  "producer_id": "contract-samples",
+  "replay_id": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "meeting_key": 1295,
+    "session_key": 11377,
+    "driver_number": 3,
+    "broadcast_name": "M VERSTAPPEN",
+    "full_name": "Max VERSTAPPEN",
+    "name_acronym": "VER",
+    "team_name": "Red Bull Racing",
+    "team_colour": "4781D7",
+    "first_name": "Max",
+    "last_name": "Verstappen",
+    "headshot_url": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png.transform/1col/image.png",
+    "country_code": null
+  }
+}

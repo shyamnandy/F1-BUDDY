@@ -1,0 +1,104 @@
+# Local reference environment (spec §15).
+# Start everything with: python scripts/dev.py up
+# App services (producer, api, consumer, frontend) are added in the phases that build them.
+
+name: f1-telemetry
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # INTERNAL for containers, EXTERNAL for the host (published on 127.0.0.1 only)
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created explicitly by kafka-init, as on Aiven
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+    ports:
+      - "127.0.0.1:${KAFKA_HOST_PORT:-9092}:9092"
+    healthcheck:
+      # A running container is not necessarily accepting requests; ask the broker itself.
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+      start_period: 10s
+
+  kafka-init:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      TOPICS: >-
+        ${KAFKA_TOPIC_TELEMETRY:-f1.telemetry.raw}
+        ${KAFKA_TOPIC_REFERENCE:-f1.session.reference}
+        ${KAFKA_TOPIC_DLQ:-f1.dlq}
+    # 2 partitions (Aiven free cap) and 3-day retention (259200000 ms), same as the cloud.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        for topic in $$TOPICS; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists \
+            --topic "$$topic" --partitions 2 --replication-factor 1 --config retention.ms=259200000
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe
+
+  postgres:
+    image: postgres:17.12
+    profiles: ["localdb"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-f1}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-f1local}
+      POSTGRES_DB: ${POSTGRES_DB:-f1}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-f1} -d ${POSTGRES_DB:-f1}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # Tool containers: run tests and migrations inside Docker (spec §15, Windows).
+  # The repo is mounted at /repo, so code changes need no rebuild.
+  backend-dev:
+    build:
+      context: ./backend
+      target: dev
+    profiles: ["tools"]
+    working_dir: /repo/backend
+    volumes:
+      - .:/repo
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-f1}:${POSTGRES_PASSWORD:-f1local}@postgres:5432/${POSTGRES_DB:-f1}}
+      TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-f1}:${POSTGRES_PASSWORD:-f1local}@postgres:5432/${POSTGRES_DB:-f1}
+
+  producer-dev:
+    build:
+      context: ./producer
+      target: dev
+    profiles: ["tools"]
+    working_dir: /repo/producer
+    volumes:
+      - .:/repo
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+
+volumes:
+  pgdata:
