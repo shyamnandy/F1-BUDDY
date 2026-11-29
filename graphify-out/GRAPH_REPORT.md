@@ -1,17 +1,17 @@
 # Graph Report - F1-BUDDY  (2026-11-30)
 
 ## Corpus Check
-- 76 files · ~206,005 words
+- 96 files · ~212,275 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 12 file(s) not represented in the graph (top: (none) 7, .example 3, .ini 2)
+- Unclassified: 15 file(s) not represented in the graph (top: (none) 10, .example 3, .ini 2)
 
 ## Summary
-- 901 nodes · 1625 edges · 50 communities (41 shown, 9 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 121 edges (avg confidence: 0.88)
+- 1114 nodes · 2135 edges · 69 communities (52 shown, 17 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 136 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5399f430`
+- Built from commit: `1e01d949`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -34,9 +34,9 @@
 - openf1/README.md
 - environment
 - apply_migrations
-- schemas/events.py
+- json
 - postgres
-- dev.py
+- test_consumer_worker.py
 - kafka-init
 - 7. Producer
 - 8. Database
@@ -52,15 +52,32 @@
 - test_kafka_producer.py
 - backend-dev
 - healthcheck
-- producer-dev
+- api
 - environment
 - backend-integration
-- producer-integration
+- postgres
 - services
 - run
-- postgres
+- env
 - jobs
 - Challenges
+- consumer_worker.py
+- backend/app/main.py
+- producer/app/main.py
+- UUID
+- ConsumerWorker
+- logging
+- Component Patterns
+- Apple HIG UI Pattern Examples
+- ConsumerStatusStore
+- kafka-init
+- CrashBeforeOffsetCommit
+- Design System Specifications
+- Modal
+- Accessibility Requirements
+- Animation Guidelines
+- backend-integration
+- Card
 
 ## God Nodes (most connected - your core abstractions)
 1. `RunRepository` - 29 edges
@@ -68,11 +85,11 @@
 3. `MASTER PROJECT EXECUTION PROMPT — v2` - 24 edges
 4. `Worker` - 23 edges
 5. `Control` - 23 edges
-6. `ReplayEngine` - 19 edges
-7. `RecordingPublisher` - 19 edges
-8. `setup()` - 17 edges
-9. `make_event_id()` - 16 edges
-10. `ReplayPlan` - 16 edges
+6. `ConsumerWorker` - 19 edges
+7. `ReplayEngine` - 19 edges
+8. `RecordingPublisher` - 19 edges
+9. `BatchProcessor` - 18 edges
+10. `setup()` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `15. Local development and CI` --references--> `up()`  [INFERRED]
@@ -89,19 +106,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (50 total, 9 thin omitted)
+## Communities (69 total, 17 thin omitted)
 
 ### Community 0 - "Apple HIG Designer"
-Cohesion: 0.05
-Nodes (38): Accessibility Requirements, Additional Resources, Alerts, Animation Guidelines, Apple HIG Designer, Best Practices Checklist, Border Radius (Concentric Design), Buttons (+30 more)
+Cohesion: 0.13
+Nodes (15): Additional Resources, Apple HIG Designer, Best Practices Checklist, Core Design Principles, Default Behavior, Example Output Structure, External References, Local References (read these for detailed implementations) (+7 more)
 
 ### Community 1 - "MASTER PROJECT EXECUTION PROMPT — v2"
 Cohesion: 0.12
 Nodes (17): 0. Ground rules, 10. Anomaly detection, 12. Backend API, 13. Frontend, 14. Security, reliability, observability, 16. Cloud deployment ($0, no payment card), 17. Testing requirements, 18. Repository structure and documentation (+9 more)
 
 ### Community 2 - "record_fixtures.py"
-Cohesion: 0.12
-Nodes (8): fetch(), lap_window(), main(), parse_date(), query_time(), RateLimiter, SourceUnavailable, write_json()
+Cohesion: 0.10
+Nodes (19): 15. Local development and CI, backfill(), command(), down(), infrastructure(), main(), migrate(), run() (+11 more)
 
 ### Community 3 - "Apple HIG Design Reference Guide"
 Cohesion: 0.07
@@ -116,15 +133,15 @@ Cohesion: 0.08
 Nodes (22): 📸 Basic effect demonstration:, 🚀 使用方法, 🎨 功能特性, 📚 参考资源, 📸 基础效果展示：, 📦 安装方法, 📁 文件结构, 方法一：用户级安装（推荐） (+14 more)
 
 ### Community 6 - "components.jsx"
-Cohesion: 0.07
-Nodes (13): Button, Card(), Input, List(), Modal(), Spinner(), Textarea, Apple HIG UI Pattern Examples (+5 more)
+Cohesion: 0.15
+Nodes (5): Button, Input, List(), Spinner(), Textarea
 
 ### Community 7 - "3. OpenF1 data on the MVP session: what the code must handle"
-Cohesion: 0.07
-Nodes (26): 1. MVP session: 2026 Azerbaijan Grand Prix, race, 2. External facts re-checked, 3.1 Fields per endpoint, 3.2 `car_data` sampling, 3.3 Values and ranges, 3.4 Laps, 3.5 Stints, 3.6 Pit (+18 more)
+Cohesion: 0.05
+Nodes (34): Backend, `GET /health`, Processes, Settings, Tests, The consumer (spec §6.4), 1. MVP session: 2026 Azerbaijan Grand Prix, race, 2. External facts re-checked (+26 more)
 
 ### Community 8 - "test_events.py"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (27): pick_records(), write_samples(), build_event(), canonical_json(), Envelope, EventType, make_event_id(), test_committed_samples_match_what_the_producer_builds() (+19 more)
 
 ### Community 9 - "11. AI Race Engineer assistant"
@@ -148,24 +165,24 @@ Cohesion: 0.13
 Nodes (15): KAFKA_ADVERTISED_LISTENERS, KAFKA_AUTO_CREATE_TOPICS_ENABLE, KAFKA_CONTROLLER_LISTENER_NAMES, KAFKA_CONTROLLER_QUORUM_VOTERS, KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS, KAFKA_HEAP_OPTS, KAFKA_INTER_BROKER_LISTENER_NAME, KAFKA_LISTENER_SECURITY_PROTOCOL_MAP (+7 more)
 
 ### Community 18 - "apply_migrations"
-Cohesion: 0.09
-Nodes (20): apply_migrations(), main(), migration_files(), empty_database(), recorded_versions(), test_already_applied_migrations_are_skipped(), test_applies_pending_migrations_in_numeric_order_and_records_them(), test_failed_migration_is_rolled_back_and_not_recorded() (+12 more)
+Cohesion: 0.07
+Nodes (29): apply_migrations(), main(), migration_files(), empty_database(), kafka_bootstrap(), kafka_topics(), migrated_database(), pool() (+21 more)
 
-### Community 19 - "schemas/events.py"
-Cohesion: 0.10
-Nodes (18): CarDataPayload, DriverPayload, Event, LapPayload, Payload, PitPayload, RaceControlPayload, SessionPayload (+10 more)
+### Community 19 - "json"
+Cohesion: 0.06
+Nodes (43): BatchProcessor, _has_placeholder(), Message, add_progress(), ensure_drivers(), ensure_sessions(), identity(), row_for() (+35 more)
 
 ### Community 20 - "postgres"
 Cohesion: 0.22
 Nodes (9): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, environment, image, ports, profiles, volumes (+1 more)
 
-### Community 21 - "dev.py"
-Cohesion: 0.36
-Nodes (11): 15. Local development and CI, backfill(), command(), down(), infrastructure(), main(), migrate(), run() (+3 more)
+### Community 21 - "test_consumer_worker.py"
+Cohesion: 0.06
+Nodes (19): DatabaseUnavailable, DeliveryFailed, BatchResult, DeadLetter, FakeConsumer, FakeDeadLetters, FakeKafkaMessage, FakeProcessor (+11 more)
 
 ### Community 22 - "kafka-init"
-Cohesion: 0.15
-Nodes (13): kafka, postgres, TOPICS, condition, depends_on, entrypoint, environment, image (+5 more)
+Cohesion: 0.18
+Nodes (12): depends_on, command, depends_on, restart, kafka, postgres, condition, depends_on (+4 more)
 
 ### Community 23 - "7. Producer"
 Cohesion: 0.40
@@ -188,90 +205,134 @@ Cohesion: 0.50
 Nodes (3): Aiven (cloud, Phase 9), Kafka topics, Local (Docker Compose)
 
 ### Community 33 - "main.py"
-Cohesion: 0.05
-Nodes (13): Command, Settings, JsonFormatter, main(), Worker, Control, effective_speed(), Pacer (+5 more)
+Cohesion: 0.10
+Nodes (7): Settings, main(), Control, Pacer, ReplayEngine, ReplayPlan, TokenBucket
 
 ### Community 34 - "RunRepository"
-Cohesion: 0.09
-Nodes (23): CommandQueue, ActiveRunExists, Checkpoint, _one_active_run_guard, Run, RunRepository, command_row(), insert_command() (+15 more)
+Cohesion: 0.07
+Nodes (24): CommandQueue, Worker, ActiveRunExists, Checkpoint, _one_active_run_guard, Run, RunRepository, command_row() (+16 more)
 
 ### Community 35 - "test_normalizer.py"
 Cohesion: 0.07
 Nodes (24): Fetcher, query_time(), session_windows(), Source, fill_missing(), parse_timestamp(), quality_flags(), at() (+16 more)
 
 ### Community 36 - "test_replay_engine.py"
-Cohesion: 0.11
-Nodes (22): car_rows(), FixtureFetcher, load(), RecordingPublisher, FakeTime, setup(), test_a_failed_delivery_fails_the_run_and_leaves_the_checkpoint_behind(), test_a_restarted_run_continues_after_its_checkpoint() (+14 more)
+Cohesion: 0.10
+Nodes (24): car_rows(), FixtureFetcher, load(), RecordingPublisher, FakeTime, setup(), test_a_failed_delivery_fails_the_run_and_leaves_the_checkpoint_behind(), test_a_locked_out_source_pauses_with_the_reason_and_is_retried_on_resume() (+16 more)
 
 ### Community 37 - "pytest"
-Cohesion: 0.09
-Nodes (19): _detail(), FetchFailed, OpenF1Client, RateLimiter, _seconds(), SourceUnavailable, FakeTime, make_client() (+11 more)
+Cohesion: 0.07
+Nodes (20): _detail(), FetchFailed, OpenF1Client, RateLimiter, _seconds(), SourceUnavailable, effective_speed(), _Stopped (+12 more)
 
 ### Community 38 - "test_kafka_producer.py"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (17): client_config(), connection_config(), DeliveryFailed, KafkaPublisher, _log_error(), _log_throttle(), missing_topics(), FakeProducer (+9 more)
 
 ### Community 39 - "backend-dev"
-Cohesion: 0.22
-Nodes (10): environment, profiles, volumes, working_dir, DATABASE_URL, PYTHONDONTWRITEBYTECODE, TEST_DATABASE_URL, TEST_KAFKA_BOOTSTRAP (+2 more)
+Cohesion: 0.28
+Nodes (9): environment, profiles, volumes, working_dir, PYTHONDONTWRITEBYTECODE, TEST_DATABASE_URL, TEST_KAFKA_BOOTSTRAP, environment (+1 more)
 
 ### Community 40 - "healthcheck"
 Cohesion: 0.27
 Nodes (10): interval, retries, start_period, test, timeout, healthcheck, image, ports (+2 more)
 
-### Community 41 - "producer-dev"
-Cohesion: 0.28
-Nodes (9): build, context, target, build, build, profiles, volumes, working_dir (+1 more)
+### Community 41 - "api"
+Cohesion: 0.25
+Nodes (11): build, command, ports, restart, build, context, target, build (+3 more)
 
 ### Community 42 - "environment"
-Cohesion: 0.22
-Nodes (9): FETCH_WINDOW_SECONDS, KAFKA_BOOTSTRAP_SERVERS, KAFKA_SECURITY_PROTOCOL, KAFKA_TOPIC_REFERENCE, KAFKA_TOPIC_TELEMETRY, MAX_PUBLISH_MSGS_PER_S, OPENF1_BASE_URL, PRODUCER_ID (+1 more)
+Cohesion: 0.24
+Nodes (15): environment, environment, CONSUMER_ID, DATABASE_URL, FETCH_WINDOW_SECONDS, KAFKA_BOOTSTRAP_SERVERS, KAFKA_CONSUMER_GROUP, KAFKA_SECURITY_PROTOCOL (+7 more)
 
 ### Community 43 - "backend-integration"
-Cohesion: 0.22
-Nodes (9): env, name, runs-on, services, DATABASE_URL, TEST_DATABASE_URL, TEST_KAFKA_BOOTSTRAP, backend-integration (+1 more)
+Cohesion: 0.29
+Nodes (8): env, DATABASE_URL, TEST_DATABASE_URL, TEST_KAFKA_BOOTSTRAP, producer-integration, env, name, runs-on
 
-### Community 44 - "producer-integration"
+### Community 44 - "postgres"
 Cohesion: 0.22
-Nodes (9): producer-integration, image, options, ports, defaults, name, runs-on, services (+1 more)
+Nodes (10): services, image, options, ports, image, options, ports, services (+2 more)
 
 ### Community 45 - "services"
-Cohesion: 0.25
-Nodes (7): name, command, restart, services, producer, volumes, pgdata
+Cohesion: 0.17
+Nodes (11): name, command, profiles, volumes, working_dir, restart, services, producer (+3 more)
 
 ### Community 46 - "run"
 Cohesion: 0.25
-Nodes (8): defaults, defaults, name, runs-on, run, backend-unit, defaults, working-directory
+Nodes (8): defaults, name, runs-on, run, backend-unit, defaults, defaults, working-directory
 
-### Community 47 - "postgres"
-Cohesion: 0.25
-Nodes (8): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, env, image, options, ports, postgres
+### Community 47 - "env"
+Cohesion: 0.50
+Nodes (4): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, env
 
 ### Community 48 - "jobs"
-Cohesion: 0.33
-Nodes (5): jobs, name, on, pull_request, push
+Cohesion: 0.20
+Nodes (9): jobs, render-image, name, on, pull_request, push, name, runs-on (+1 more)
 
 ### Community 49 - "Challenges"
 Cohesion: 0.50
 Nodes (3): Challenges, Data source (OpenF1), Engineering
 
+### Community 50 - "consumer_worker.py"
+Cohesion: 0.19
+Nodes (3): ConsumerSettings, main(), DeadLetterPublisher
+
+### Community 51 - "backend/app/main.py"
+Cohesion: 0.18
+Nodes (3): _age(), health(), create_app()
+
+### Community 53 - "UUID"
+Cohesion: 0.36
+Nodes (9): consumer_config(), committed(), count(), drain(), make_worker(), publish(), test_a_crash_between_db_commit_and_offset_commit_reprocesses_without_duplicates(), test_a_malformed_message_goes_to_the_dlq_with_its_error_headers() (+1 more)
+
+### Community 55 - "logging"
+Cohesion: 0.24
+Nodes (3): configure_logging(), JsonFormatter, JsonFormatter
+
+### Community 56 - "Component Patterns"
+Cohesion: 0.20
+Nodes (10): Alerts, Buttons, Cards, Component Patterns, Glass Effect (Optional - Only When Requested), Input Fields, Lists and Tables, Sheets (+2 more)
+
+### Community 57 - "Apple HIG UI Pattern Examples"
+Cohesion: 0.22
+Nodes (6): Apple HIG UI Pattern Examples, Complete Login Page, Dashboard Layout, Pricing Table, Product Card Grid, Table of Contents
+
+### Community 59 - "kafka-init"
+Cohesion: 0.33
+Nodes (6): TOPICS, entrypoint, environment, image, restart, kafka-init
+
+### Community 61 - "Design System Specifications"
+Cohesion: 0.40
+Nodes (5): Border Radius (Concentric Design), Color System, Design System Specifications, Spacing System, Typography System
+
+### Community 63 - "Accessibility Requirements"
+Cohesion: 0.50
+Nodes (4): Accessibility Requirements, Color Contrast, Motion, Semantic HTML
+
+### Community 64 - "Animation Guidelines"
+Cohesion: 0.50
+Nodes (4): Animation Guidelines, Duration Scale, Interaction Feedback, Timing Functions
+
+### Community 65 - "backend-integration"
+Cohesion: 0.50
+Nodes (4): defaults, name, runs-on, backend-integration
+
 ## Knowledge Gaps
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `MASTER PROJECT EXECUTION PROMPT — v2` connect `MASTER PROJECT EXECUTION PROMPT — v2` to `3. OpenF1 data on the MVP session: what the code must handle`, `11. AI Race Engineer assistant`, `9. Analytics engine (deterministic Python, numpy)`, `6. Kafka`, `dev.py`, `7. Producer`, `8. Database`, `4. Architecture`?**
-  _High betweenness centrality (0.108) - this node is a cross-community bridge._
-- **Are the 6 inferred relationships involving `main()` (e.g. with `Settings` and `.kafka_connection()`) actually correct?**
-  _`main()` has 6 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `MASTER PROJECT EXECUTION PROMPT — v2` connect `MASTER PROJECT EXECUTION PROMPT — v2` to `record_fixtures.py`, `3. OpenF1 data on the MVP session: what the code must handle`, `11. AI Race Engineer assistant`, `9. Analytics engine (deterministic Python, numpy)`, `6. Kafka`, `7. Producer`, `8. Database`, `4. Architecture`?**
+  _High betweenness centrality (0.098) - this node is a cross-community bridge._
 - **Should `Apple HIG Designer` be split into smaller, more focused modules?**
-  _Cohesion score 0.05263157894736842 - nodes in this community are weakly interconnected._
-- **Why does `15. Local development and CI` connect `dev.py` to `MASTER PROJECT EXECUTION PROMPT — v2`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
+- **Why does `15. Local development and CI` connect `record_fixtures.py` to `MASTER PROJECT EXECUTION PROMPT — v2`?**
+  _High betweenness centrality (0.091) - this node is a cross-community bridge._
 - **Should `MASTER PROJECT EXECUTION PROMPT — v2` be split into smaller, more focused modules?**
   _Cohesion score 0.11764705882352941 - nodes in this community are weakly interconnected._
-- **Why does `main()` connect `main.py` to `record_fixtures.py`, `test_normalizer.py`, `RunRepository`, `pytest`, `test_kafka_producer.py`, `test_replay_engine.py`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Should `record_fixtures.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.1168091168091168 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09634146341463415 - nodes in this community are weakly interconnected._
+- **Should `Apple HIG Design Reference Guide` be split into smaller, more focused modules?**
+  _Cohesion score 0.06896551724137931 - nodes in this community are weakly interconnected._
+- **Should `files` be split into smaller, more focused modules?**
+  _Cohesion score 0.05128205128205128 - nodes in this community are weakly interconnected._

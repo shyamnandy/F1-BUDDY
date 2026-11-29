@@ -1,6 +1,6 @@
 """Task runner for local development (standard library only, works on Windows).
 
-    python scripts/dev.py up          Kafka (+ topics), local Postgres, migrations, producer worker; waits until healthy
+    python scripts/dev.py up          Kafka (+ topics), local Postgres, migrations, producer, consumer and API; waits until healthy
     python scripts/dev.py down        stop everything (add --volumes to delete the local database)
     python scripts/dev.py migrate     apply database migrations (local Postgres, or $DATABASE_URL if set)
     python scripts/dev.py test        run producer and backend tests inside Docker
@@ -44,7 +44,7 @@ def infrastructure(localdb: bool = True) -> int:
 
 def up(localdb: bool = True) -> int:
     for step in (lambda: infrastructure(localdb), migrate,
-                 lambda: run(COMPOSE + (["--profile", "localdb"] if localdb else []) + ["up", "-d", "--build", "producer"])):
+                 lambda: run(COMPOSE + (["--profile", "localdb"] if localdb else []) + ["up", "-d", "--build", "producer", "consumer", "api"])):
         code = step()
         if code:
             return code

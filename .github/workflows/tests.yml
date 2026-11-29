@@ -1,5 +1,5 @@
 # Spec §15. No external calls: no OpenF1, Supabase or Gemini.
-# Later phases add: consumer tests, frontend lint/type-check/tests/build, and a build of the combined Render image.
+# Later phases add: frontend lint/type-check/tests/build.
 name: tests
 
 on:
@@ -83,7 +83,7 @@ jobs:
       - run: python -m pytest -m "not integration"
 
   backend-integration:
-    name: Backend integration tests (Postgres)
+    name: Backend integration tests (Postgres + Kafka)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -99,8 +99,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      kafka:
+        image: apache/kafka:4.4.0
+        ports:
+          - 9092:9092
+        options: >-
+          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 24
     env:
       TEST_DATABASE_URL: postgresql://f1:f1ci@localhost:5432/f1
+      TEST_KAFKA_BOOTSTRAP: localhost:9092
       DATABASE_URL: postgresql://f1:f1ci@localhost:5432/f1
     defaults:
       run:
@@ -118,3 +128,15 @@ jobs:
         run: |
           python -m app.database.migrate
           python -m app.database.migrate
+
+  render-image:
+    name: Combined Render image builds and imports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/render/Dockerfile -t f1-render .
+      - name: All three entry points import inside the image
+        run: >-
+          docker run --rm f1-render sh -c
+          "cd /srv/backend && python -c 'import app.main, app.kafka.consumer_worker'
+          && cd /srv/producer && python -c 'import app.main'"

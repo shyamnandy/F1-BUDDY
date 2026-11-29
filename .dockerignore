@@ -1,0 +1,16 @@
+# Build context for deploy/render/Dockerfile (repository root). The Dockerfile copies only what it needs.
+.git
+.github
+.claude
+.superpowers
+graphify-out
+fixtures
+contracts
+docs
+infrastructure
+frontend
+**/tests
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/.env.*

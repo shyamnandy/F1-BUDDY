@@ -22,3 +22,42 @@ def empty_database():
     finally:
         with psycopg.connect(admin_url, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+@pytest.fixture
+def migrated_database(empty_database):
+    from app.database.migrate import apply_migrations
+
+    apply_migrations(empty_database)
+    return empty_database
+
+
+@pytest.fixture
+def pool(migrated_database):
+    from psycopg_pool import ConnectionPool
+
+    with ConnectionPool(migrated_database, min_size=1, max_size=2, open=True) as connection_pool:
+        yield connection_pool
+
+
+@pytest.fixture
+def kafka_bootstrap():
+    value = os.environ.get("TEST_KAFKA_BOOTSTRAP")
+    if not value:
+        pytest.fail("TEST_KAFKA_BOOTSTRAP is not set; `python scripts/dev.py test` provides it.")
+    return value
+
+
+@pytest.fixture
+def kafka_topics(kafka_bootstrap):
+    """Fresh telemetry, reference and DLQ topics (2 partitions each), deleted afterwards."""
+    from confluent_kafka.admin import AdminClient, NewTopic
+
+    admin = AdminClient({"bootstrap.servers": kafka_bootstrap})
+    suffix = uuid.uuid4().hex[:8]
+    names = {"telemetry": f"test.telemetry.{suffix}", "reference": f"test.reference.{suffix}", "dlq": f"test.dlq.{suffix}"}
+    for future in admin.create_topics([NewTopic(n, num_partitions=2, replication_factor=1) for n in names.values()]).values():
+        future.result(timeout=30)
+    yield names
+    for future in admin.delete_topics(list(names.values())).values():
+        future.result(timeout=30)

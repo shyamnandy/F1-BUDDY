@@ -2,7 +2,7 @@
 
 Replays a historical Formula 1 race from OpenF1 through Kafka into Postgres, then charts it, flags unusual telemetry patterns, and answers questions with an AI race-engineer assistant that is grounded in the data. It runs entirely on free tiers, with no payment card.
 
-> **Status:** under construction. Phases 0–1 are done (sources verified; repo, local Kafka and Postgres, schema, event contracts, CI). Phase 2 (the producer) is built. The full README arrives with Phase 10.
+> **Status:** under construction. Phases 0–2 are done (sources verified; repo, local Kafka and Postgres, schema, event contracts, CI; the producer). Phase 3 (the consumer, `/health`, the combined Render image) is built. The full README arrives with Phase 10.
 
 The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_Intelligence_Master_Prompt_v2.md), and what was verified against real data is in [docs/verification-notes.md](docs/verification-notes.md).
 
@@ -11,7 +11,7 @@ The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_In
 You need **Docker Desktop** and **Python 3.11+**. The Python services and their tests run inside Docker, so nothing else needs installing.
 
 ```
-python scripts/dev.py up          # Kafka (+ topics), local Postgres, migrations, producer worker
+python scripts/dev.py up          # Kafka (+ topics), Postgres, migrations, producer, consumer, API (localhost:8000/health)
 python scripts/dev.py test        # producer and backend tests (inside Docker)
 python scripts/dev.py command start '{"session_key": 11377, "mode": "backfill", "drivers": [3, 63]}'
 python scripts/dev.py backfill --session 11377   # one replay in the foreground
@@ -27,7 +27,8 @@ The local Postgres and Kafka listen on `127.0.0.1` only and use development-only
 | Path | What |
 |---|---|
 | `producer/` | Fetches OpenF1 and publishes events to Kafka |
-| `backend/` | FastAPI, Kafka consumer, analytics, AI assistant, and SQL migrations |
+| `backend/` | FastAPI, Kafka consumer, analytics, AI assistant, and SQL migrations ([README](backend/README.md)) |
+| `deploy/render/` | Combined image for Render: API, consumer and producer in one container |
 | `contracts/events/` | Sample events that both apps are tested against |
 | `fixtures/openf1/` | Trimmed real OpenF1 responses for tests |
 | `infrastructure/kafka/` | Topic and broker notes |

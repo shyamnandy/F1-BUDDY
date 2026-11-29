@@ -201,3 +201,33 @@ The user approved all of these on 2026-11-29, including the Gemini fallback, and
 - The user's own Gemini free limits on the AI Studio rate-limit page (Phase 7).
 - Aiven, Render and Supabase free limits (before Phase 9).
 - The real stored size of one race (`pg_total_relation_size`, Phase 3).
+
+---
+
+## 8. Render fit test (Phase 3, 2026-11-29)
+
+The real combined image (`deploy/render/Dockerfile`: API, consumer and producer worker as three processes) ran under Render's free limits against the local Kafka and Postgres:
+
+```
+docker run --memory=512m --memory-swap=512m --cpus=0.1 … f1-render
+```
+
+Both replays were started through `producer_commands` and cover the full 22-car grid of session 11377.
+
+| Measure | 1× (11:30–11:40 race time) | 3× (11:40–12:10, clamped to 2.99×) |
+|---|---|---|
+| Producer wall time | 676 s | 679 s |
+| Events published / persisted | 50,425 / 50,425 | 148,787 / 148,787 |
+| Consumer catch-up after the producer finished | 1 s | 1 s |
+| CPU, share of the 0.1 CPU allowance (median / p90) | 29 % / 36 % | 70 % / 88 % |
+
+**Whole run:**
+- **Startup:** all three processes reported healthy after 50 s, with CPU pinned at the cap until then.
+- **Memory:** peak **152 MiB**, median 145 MiB (349 samples, every 2 s), against the 400 MB limit in §19.
+- **Stability:** no OOM kill, no restart.
+
+**Compared with the planning estimates (spec §16):**
+- **Memory:** about half the estimated 250–320 MB.
+- **CPU:** about 3× the estimated 10 % (1×) and 30 % (3×). The planning stand-in left out validation and database writes.
+
+**What it means:** the fit holds, and CPU is the binding resource. At 3× there is about 12 % headroom at p90 on this machine's CPU, and Render's may be slower. The replay status page should show consumer lag (Phase 4) so a falling-behind consumer is visible.
