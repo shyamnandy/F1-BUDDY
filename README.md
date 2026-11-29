@@ -2,7 +2,7 @@
 
 Replays a historical Formula 1 race from OpenF1 through Kafka into Postgres, then charts it, flags unusual telemetry patterns, and answers questions with an AI race-engineer assistant that is grounded in the data. It runs entirely on free tiers, with no payment card.
 
-> **Status:** under construction. Phases 0–2 are done (sources verified; repo, local Kafka and Postgres, schema, event contracts, CI; the producer). Phase 3 (the consumer, `/health`, the combined Render image) is built. The full README arrives with Phase 10.
+> **Status:** under construction. Phases 0–3 are done (sources verified; repo, local Kafka and Postgres, schema, event contracts, CI; the producer; the consumer, `/health` and the combined Render image). Phase 4 (read API and a first dashboard page) is built. The full README arrives with Phase 10.
 
 The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_Intelligence_Master_Prompt_v2.md), and what was verified against real data is in [docs/verification-notes.md](docs/verification-notes.md).
 
@@ -18,7 +18,7 @@ python scripts/dev.py backfill --session 11377   # one replay in the foreground
 python scripts/dev.py down        # stop (add --volumes to delete the local database)
 ```
 
-Until the API exists (Phase 4), `dev.py command` is how you start, pause, resume or stop a replay. See [producer/README.md](producer/README.md).
+Until the admin controls exist (Phase 8), `dev.py command` is how you start, pause, resume or stop a replay. The dashboard runs with `npm run dev` in `frontend/` ([README](frontend/README.md)). See [producer/README.md](producer/README.md).
 
 The local Postgres and Kafka listen on `127.0.0.1` only and use development-only defaults (see `.env.example`).
 
@@ -29,6 +29,7 @@ The local Postgres and Kafka listen on `127.0.0.1` only and use development-only
 | `producer/` | Fetches OpenF1 and publishes events to Kafka |
 | `backend/` | FastAPI, Kafka consumer, analytics, AI assistant, and SQL migrations ([README](backend/README.md)) |
 | `deploy/render/` | Combined image for Render: API, consumer and producer in one container |
+| `frontend/` | React dashboard ([README](frontend/README.md)) |
 | `contracts/events/` | Sample events that both apps are tested against |
 | `fixtures/openf1/` | Trimmed real OpenF1 responses for tests |
 | `infrastructure/kafka/` | Topic and broker notes |

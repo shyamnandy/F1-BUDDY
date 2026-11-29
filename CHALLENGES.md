@@ -29,3 +29,6 @@ Problems actually met while building the platform, and what was done about each.
 
 **The publish-rate limiter could spin forever.** Its wait loop re-checked the clock after sleeping off a token deficit. When the deficit fell below the clock's resolution (5.6e-14 s against a clock reading 1000.0), the clock never advanced, and the engine tests hung.
 - *What we did:* rewrote it as a debt-based token bucket: it sleeps once and credits the time on the next call, with no loop. The test that hung now passes.
+
+**Vitest "failed to find the current suite" on Windows.** Every frontend test file failed before a single test ran, even a three-line test importing only `vitest`, in both the jsdom and node environments. Two first guesses were wrong: hooks in setup files, and the order setup files run in. The cause was the working directory's drive letter. Started from `c:\dev\…` (lower case), Vitest resolved its own modules as both `c:/…` and `C:/…`, loaded two copies of its runner, and the test file registered with the wrong one.
+- *What we did:* run the frontend tools from `C:\…`, which is what normal Windows terminals use. CI on Linux isn't affected. The frontend README notes it.

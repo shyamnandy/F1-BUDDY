@@ -133,7 +133,9 @@ services:
       postgres:
         condition: service_healthy
         required: false
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
     ports:
       - "127.0.0.1:8000:8000"
 
