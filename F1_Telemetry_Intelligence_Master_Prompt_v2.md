@@ -293,7 +293,7 @@ A confirmed publish does not mean the event is in the database. The replay page 
 | `race_control_messages` | `event_id` | `date`, `lap_number`, `category`, `flag`, `scope`, `sector`, `driver_number`, `message`. No natural key: messages can share a timestamp; the ID uses normalised text (§6.2) |
 | `weather` | `(session_key, date)` | Temperatures, humidity, pressure, rainfall, wind |
 | `race_periods` | `(session_key, period_type, start_date)` | Derived SC/VSC/RED intervals (§9.2); recomputable |
-| `anomaly_runs` | `detection_run_id` | Session, method version, status, start/end time, error |
+| `anomaly_runs` | `detection_run_id` | Session, method version, status, start/end time, error, summary (what the run covered). One RUNNING run per session (partial unique index) |
 | `anomalies` | `anomaly_id` | Fields in §10; index `(session_key, driver_number)` |
 | `producer_commands` | `id` (bigserial) | `command`, `args` (jsonb), `status` (pending, accepted, rejected, expired, done, failed), `result` (jsonb), `error`, `created_at`, `claimed_at`, `finished_at` |
 | `producer_status` | `producer_id` | Mode, state, active `replay_id`, `last_heartbeat`, version |
@@ -306,7 +306,7 @@ A confirmed publish does not mean the event is in the database. The replay page 
 
 ### 8.3 Storage budget
 
-- Car data for one race is roughly 400k–550k rows; the MVP session has 533,742 rows inside its session window (22 cars × 24,261). With the compact types above, expect very roughly 60–120 MB per race including indexes. Measure the real size after the first ingest (`pg_total_relation_size`) and record it.
+- Car data for one race is roughly 400k–550k rows; the MVP session has 533,742 rows inside its session window (22 cars × 24,261). With the compact types above, expect very roughly 60–120 MB per race including indexes. **Measured (2026-11-30):** the full MVP race is 92 MB of telemetry (56 MB of data, 36 MB of indexes) and 93 MB for all tables (verification notes §10).
 - Budget at most 350 MB of the 500 MB quota, typically 3 races. Provide an admin purge for a session's data, using batched deletes. Supabase measures the quota on average daily size, and the write-ahead log shares the 2 GB disk, so batch large writes and deletes.
 
 ### 8.4 Query rules
@@ -392,6 +392,16 @@ Runs per session after ingestion, through the CLI `python -m app.anomaly_detecti
 - Every anomaly stores driver, session, lap / time / distance range, type, observed value, baseline, severity, method and version, context, and an explanation generated from a template using the numbers (no LLM).
 - Placeholder samples (§5) are missing data, never anomalies.
 - The wording is always "unusual telemetry pattern", never "fault" or "failure".
+- Implementation rules (Phase 6, method version 1.0):
+  - When the MAD is 0, the scale falls back to 1.253314 × the mean absolute deviation; when that is 0 too, nothing is flagged.
+  - Only clean laps are analysed, and a driver needs at least 5 of them; skipped drivers are listed with the reason in the run's summary.
+  - Speed profiles are compared on the 10 m distance grid of §9.4, each lap aligned to the driver's fastest clean lap. The pointwise MAD is floored at 1 km/h, because speeds are whole km/h.
+  - A lift-and-reapply event goes from ≥ 99 % throttle to below 80 % and back to ≥ 99 % with no braking in between, and its lowest point is more than 50 m outside every braking zone.
+  - Each anomaly's context holds the tyre compound and age, track temperature, lap flags, zone and position on the lap, and the threshold. For distance-based types it also holds the lap's speed against the driver's median over the anomaly ±100 m.
+  - RPM per gear ignores braking samples: brake on, or slowing faster than 60 km/h per second. OpenF1's gear reading lags the downshifts, and the brake reading can miss a stop (verification notes §3.7a).
+  - For counts (lift-and-reapply events), the scale is floored at one event, so a lap needs at least 4 more events than the driver's median.
+  - Each anomaly's context names the lap's race situation (lap 2, the first lap after an SC/VSC/red flag, the driver's final lap), and its explanation adds a sentence about it.
+  - `anomaly_runs.summary` records what a run covered. A unique index allows one RUNNING run per session (409 otherwise). A run still RUNNING after 30 minutes counts as interrupted.
 
 ---
 
@@ -504,7 +514,8 @@ Telemetry says what happened; domain knowledge helps the model say what it could
 | GET | `/api/analytics/driver-comparison` | `session_key`, `driver_a`, `driver_b`, `mode`, `laps` |
 | GET | `/api/analytics/lap-analysis` | `session_key`, `driver_number`, `lap_number` |
 | GET | `/api/analytics/race-events` | `session_key` |
-| GET | `/api/anomalies` | Filters and pagination; latest detection run status |
+| GET | `/api/anomalies` | Filters (driver, lap, type, severity), pagination, order by time or severity; `latest_run` and `last_completed_run` |
+| GET | `/api/anomalies/{anomaly_id}` | One anomaly with its speed segment (the list leaves it out) |
 | GET | `/api/replay/status` | Producer state (from `producer_status` and `producer_runs`), checkpoint, `replay_progress`, consumer heartbeat and lag |
 | POST | `/api/ai/query` | Rate-limited and cached (§11.8) |
 
@@ -554,7 +565,7 @@ Requirements:
 | Backend | `DATABASE_URL`, the `KAFKA_*` variables above plus `KAFKA_CONSUMER_GROUP` and `KAFKA_TOPIC_DLQ`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_THINKING_LEVEL`, `AI_PRIMARY_DAILY_REQUEST_CAP`, `AI_FALLBACK_DAILY_REQUEST_CAP`, `AI_PER_IP_HOURLY_CAP`, `AI_GROUNDING_RETRY`, `PORT` |
 | Frontend | `VITE_API_BASE_URL` |
 
-**Security:** one admin account (argon2 password hash; HS256 JWT with 1 h expiry; login limited to 5 attempts per minute per IP); CORS allow-list; validated inputs; bounded queries; redacted logs. The browser never talks to Supabase, Kafka, the producer or Gemini directly.
+**Security:** one admin account (Argon2id password hash with OWASP's minimum parameters, 19 MiB and 2 iterations, verified one at a time on the 512 MB host; HS256 JWT with 1 h expiry, HS256 only, `exp`/`iat`/`sub` required, `JWT_SECRET` at least 32 characters; login limited to 5 attempts per minute per IP; admin routes answer 503 until both secrets are set); CORS allow-list; validated inputs; bounded queries; redacted logs. The browser never talks to Supabase, Kafka, the producer or Gemini directly.
 
 **Reliability:** bounded retries for OpenF1, Kafka, the database and Gemini (no infinite loops); idempotent writes; offsets committed after the database commit; DLQ; checkpoints and resume; expiring producer commands; a crashed process exits and is restarted.
 
@@ -689,7 +700,7 @@ The tree's root is this repository (currently named `F1-BUDDY`). Build in it; do
 | 2. Producer | OpenF1 client; normaliser; reference and windowed publishing; delivery-confirmed checkpoints; state machine; command queue and heartbeat; `run` mode | **Done 2026-11-29:** 2 drivers × 10 min replayed into local Kafka (started through a command) and checked with a console consumer; tests green |
 | 3. Consumer | Worker; validation; DLQ; stubs; idempotent bulk writes; manual commits; progress and heartbeat | **Done 2026-11-30** (fit test: peak 152 MiB, consumer kept up at 1× and 3×; see verification notes §8). Duplicate and crash-recovery tests pass; row counts match published counts; Render-fit test passes: API, consumer and producer in one container under `docker run --memory=512m --cpus=0.1`, replaying a full grid at 1× and 3×, with peak memory under 400 MB (`docker stats`) and the consumer keeping up |
 | 4. Walking skeleton | Sessions, drivers, laps, telemetry and replay-status endpoints; a minimal page (session picker, one speed chart, pipeline status) | **Done 2026-11-30:** OpenF1 → Kafka → DB → API → chart works locally (headless-browser check; docs/screenshots/phase4-overview.png) |
-| 5. Analytics | Segmentation; race periods; clean-lap filter; distance alignment and zones; turn-number check against circuit data (§9.4); metrics; comparison; race events; endpoints | Tests with documented expected values; turn-number check result recorded |
+| 5. Analytics | Segmentation; race periods; clean-lap filter; distance alignment and zones; turn-number check against circuit data (§9.4); metrics; comparison; race events; endpoints | **Done 2026-11-30:** tests with documented expected values; turn-number check result recorded (verification notes §9) |
 | 6. Anomalies | Methods; CLI; admin endpoint; list endpoint | Tests; 5 anomalies on the MVP session checked by hand |
 | 7. AI assistant | Tools; loop; context; grounding; quota controls with primary and fallback models; answer cache; curated knowledge topics and `lookup_knowledge`; logging | Stubbed-loop tests pass; golden eval run within the free quota and recorded for both models |
 | 8. Frontend | All pages; admin login; producer controls | Frontend tests; every page on real APIs |

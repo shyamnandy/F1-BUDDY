@@ -134,10 +134,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f deploy/render/Dockerfile -t f1-render .
-      - name: All three entry points import inside the image
+      - name: The entry points import inside the image
         run: >-
           docker run --rm f1-render sh -c
-          "cd /srv/backend && python -c 'import app.main, app.kafka.consumer_worker'
+          "cd /srv/backend && python -c 'import app.main, app.kafka.consumer_worker, app.anomaly_detection.run, app.auth.passwords'
           && cd /srv/producer && python -c 'import app.main'"
 
   frontend:

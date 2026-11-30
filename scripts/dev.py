@@ -10,6 +10,10 @@
                                       run one replay in the foreground (the producer's `run` mode)
     python scripts/dev.py corners --session 11377
                                       load turn numbers for a session's circuit (fetches circuit data over the internet)
+    python scripts/dev.py anomalies --session 11377
+                                      run anomaly detection for a session and print what it found
+    python scripts/dev.py hash-password
+                                      print an Argon2id hash of the admin password, for ADMIN_PASSWORD_HASH
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
@@ -107,6 +111,9 @@ def main() -> int:
     p_command.add_argument("args", nargs="?", default="{}", help="JSON arguments")
     p_corners = sub.add_parser("corners")
     p_corners.add_argument("--session", required=True)
+    p_anomalies = sub.add_parser("anomalies")
+    p_anomalies.add_argument("--session", required=True)
+    sub.add_parser("hash-password")
     p_backfill = sub.add_parser("backfill")
     p_backfill.add_argument("--session", required=True)
     p_backfill.add_argument("--drivers")
@@ -134,6 +141,10 @@ def main() -> int:
         return backfill(extra)
     if args.command == "corners":
         return tool("backend-dev", ["python", "-m", "app.analytics.corners", "--session", args.session])
+    if args.command == "anomalies":
+        return tool("backend-dev", ["python", "-m", "app.anomaly_detection.run", "--session", args.session])
+    if args.command == "hash-password":
+        return tool("backend-dev", ["python", "-m", "app.auth.passwords"])
     if args.command == "fixtures":
         return run([sys.executable, str(ROOT / "scripts" / "record_fixtures.py")] + MVP_FIXTURES)
     if args.command == "contracts":

@@ -87,6 +87,7 @@ How the checks were made: OpenF1 was queried directly, always under its free lim
 - When a car stops, its last lap has `lap_duration` null (7 cases). BOT's lap 50 has sector 1 only.
 - `is_pit_out_lap` marks the out-lap after every pit row (36/36).
 - `i1_speed` is often null (69 laps); don't rely on it.
+- **`date_start` jitters against `lap_duration`** (found in Phase 6). Over 954 laps, `date_start(N+1) − date_start(N) − lap_duration(N)` has median 0.000 s, p1 −0.312 s, p99 +0.319 s and maximum |0.396 s|. At 330 km/h, 0.3 s is about 28 m, so distances near the start of a lap are uncertain by that much. Each driver's own baseline absorbs the jitter: it widens the spread near the line, which makes detection there less sensitive, not more.
 
 ### 3.5 Stints
 
@@ -132,6 +133,14 @@ Compounds: MEDIUM 25, SOFT 33. `tyre_age_at_start` can be above 0 (used sets), e
   - **Rule (proposed):** for race control, build `event_id` from `session_key`, `date`, `category`, `flag`, `scope`, `sector`, `driver_number`, `lap_number` and the message with non-ASCII characters normalised.
 - 17 timestamps carry more than one message, so `date` alone is not a key (the spec already says so).
 
+### 3.7a Gear and brake under braking (found in Phase 6)
+
+- **`n_gear` lags the downshifts.** Example: HAM, lap 3, 11:08:00–02.6. Braking from 304 km/h, the reading stays 8 down to 136 km/h, while RPM falls to 7,125 and then rises again with the downshift blips. In 8th, 160 km/h would be about 5,600 rpm; the 8,725 measured matches 5th.
+- **The lag shows across the race.** For readings of 8 above 50 km/h, the ratio is 36.8 rpm per km/h at the median under braking (p10–p90 34.0–56.5), against 35.1 off the brake (34.4–36.4).
+- **The brake reading sometimes stays 0 through a real stop.** HAM, lap 4: 317 → 133 km/h in 2.4 s (about 3 g) with `brake` = 0 throughout.
+- **Deceleration tells braking from coasting.** Off the brake with the throttle under 10 %, only 20 of 23,840 samples (0.08 %) slowed faster than 60 km/h per second (p1 −36, p0.1 −56). Under braking, 30,027 of 90,930 did (median −45, p1 −140).
+- **Consequence:** RPM against the gear reading is meaningless under braking. The RPM-per-gear method ignores samples where the brake is on or the car slows faster than 60 km/h per second (§4). Before this rule, 149 of its 155 findings on the race were braking samples, plus HAM lap 4.
+
 ### 3.8 Weather
 
 About one row per minute, `rainfall` 0 throughout. Two rows have `track_temperature` 0.0 (10:11:59 and 12:46:00, both outside racing), which is a placeholder. Flag them, and don't show them as 0 °C.
@@ -156,6 +165,10 @@ About one row per minute, `rainfall` 0 throughout. Two rows have `track_temperat
 - 98 → 0.15 %, then under 0.15 % for each value below.
 
 The break below 99 is sharp, and 99 reads as "full" on some cars.
+
+**RPM per gear: braking samples (§10):** a sample counts as braking when `brake` ≥ 50 or the car slows faster than **60 km/h per second** since the previous sample. Basis: §3.7a (0.08 % of coasting samples, a third of braking ones).
+
+**Count-based z (§10, throttle irregularity):** the scale is floored at **one event**, the resolution of a count. Without the floor, a driver with 0 lifts on 41 laps and 1 on another gets z = 33.5 ("high") from the MAD-0 fallback. With it, z never exceeds the number of extra events, so a lap needs at least 4 more lifts than the driver's median. On the Baku race, no lap had more than 2 extra (20 laps had 1 or 2), so there are no throttle findings.
 
 **Braking zones (§9.4):** zones closer than 100 m are merged, as the spec says. A zone's speed minimum is where speed stops falling; the search stops once speed is 20 km/h above the minimum with the brake off. This found 9 zones on every one of 60 Baku laps.
 
@@ -213,7 +226,7 @@ The user approved all of these on 2026-11-29, including the Gemini fallback, and
 - The librdkafka version bundled with confluent-kafka 2.16.2 (Phase 1).
 - The user's own Gemini free limits on the AI Studio rate-limit page (Phase 7).
 - Aiven, Render and Supabase free limits (before Phase 9).
-- The real stored size of one race (`pg_total_relation_size`, Phase 3).
+- How Render passes the client's IP to the API (Phase 9). The per-IP login limit (Phase 6) and the AI caps use `request.client.host`. Without uvicorn's proxy headers, every request seems to come from Render's proxy, so the 5-a-minute limit becomes one shared limit: safe, but strict. With `--forwarded-allow-ips='*'`, a client could spoof `X-Forwarded-For` unless Render overwrites it. Check which header Render sets, then decide.
 
 ---
 
@@ -281,3 +294,52 @@ Both replays were started through `producer_commands` and cover the full 22-car 
 - **Labelling rule:** a zone's minimum within 50 m of a corner takes its number. In the castle section, Turns 8–12 are only 30–60 m apart: when the two nearest corners are both in range and less than 15 m apart in distance to the zone, the label names both ("Turn 11/12").
 - **Without circuit data,** zones stay "Zone N".
 - **Attribution:** every labelled result carries a note naming the source.
+
+---
+
+## 10. Anomaly detection on the full race (Phase 6, 2026-11-30)
+
+**Data:** the full 2026 Azerbaijan GP race, backfilled locally: 533,742 telemetry rows for 22 cars, 11:00:00–12:48:38. The backfill was interrupted when Docker Desktop stopped, then resumed from its 12:15 checkpoint under the same replay ID. Redelivered windows deduplicated on event IDs.
+
+**Stored size of one race,** measured with `pg_total_relation_size`:
+- telemetry: **92 MB** (56 MB of data, 36 MB of indexes);
+- all tables: 93 MB;
+- the spec estimated 60–120 MB;
+- 3 races are about 280 MB, inside the 350 MB budget (spec §8.3).
+
+**Run:** `python scripts/dev.py anomalies --session 11377` took 10.6 s on the laptop. It analysed 785 clean laps of 22 drivers.
+
+**Results with method version 1.0, final rules:**
+
+| Type | Findings | On ordinary laps |
+|---|---|---|
+| Lap-time outlier | 22 | 15 |
+| Speed deficit | 94 | 53 |
+| Braking-onset shift | 68 | 38 |
+| RPM per gear | 5 | 3 |
+| Throttle irregularity | 0 | 0 |
+
+- **Total:** 189 findings: 66 low, 59 medium, 64 high.
+- **Where they fall:** 109 on ordinary laps; 33 on the restart lap after the second Safety Car (lap 39); 29 on drivers' final laps; 18 on lap 2. Each anomaly on those laps carries `race_situation` and says so in its explanation.
+
+**The real data changed two rules** (§4 and §3.7a). Run by run:
+- First run: 359 findings, 155 of them RPM.
+- After excluding brake-on samples from RPM per gear: 210.
+- After also treating hard deceleration as braking, and flooring the count scale: 189.
+
+**Hand check.** Each anomaly was recomputed from raw rows by a separate script (not committed). It integrates distance from raw speed and finds brake onsets and lifts in raw samples, without using the analytics or detector code.
+
+| Anomaly | Stored | By hand, from raw telemetry | Verdict |
+|---|---|---|---|
+| Lap time, PIA lap 40 | 118.595 s vs median 107.868 s, z +16.61 | Median 107.868 s, MAD 0.436 s, z +16.61 | Correct. A real incident (next row) |
+| Speed deficit, PIA lap 40, 300–530 m (Turn 1) | 81.1 km/h below the profile, z 70.4 | Down to 34 km/h in 1st gear with the brake pumped. His other 41 clean laps: 171–195 km/h through there | Correct. A big moment at Turn 1 (the raw mean is time-weighted, so lower) |
+| Braking shift, ALO lap 6, Turn 16 | 30 m later, z +4.5, low | Raw onset 3,973 m; the other 18 laps 3,937–3,959 m; z +3.6 | Correct but marginal, near the ~22 m sampling resolution. Low severity fits |
+| RPM per gear, HAM lap 4 (first rules) | 8,703 rpm in "8th", z −8.0 | Brake 0, but 317 → 133 km/h in 2.4 s: a real stop the brake reading missed, with the gear reading lagging | **Artefact. Fixed** by the deceleration rule; no longer reported |
+| RPM per gear, ALO lap 16 | 8,416 rpm in 8th for 7 samples, z −7.1 | About 3 s in 8th at 12–40 % throttle, then 0, no brake, slowing 10–20 km/h per second: a long lift-and-coast. Independent z −6.7 | Correct. A genuine top-gear coast |
+| Throttle, PIA lap 45 (first rules) | 1 lift vs median 0, z +33.5, high | Exactly 1 unbraked lift (to 14 % at 4,607 m); 0 on his other 41 clean laps | Count right, **severity overstated. Fixed** by the count floor; no longer reported |
+| Speed deficit, HAD lap 39 (restart) | 57.4 km/h below, 100–270 m, z 9.9 | Brakes for Turn 1 at 51 m; his other clean laps at 106–175 m | Correct. The restart lap, now labelled |
+| Speed deficit, LAW lap 51 (final lap) | 28.7 km/h below, 3,460–3,640 m, z 17.3 | Off the throttle from 3,458 m (no brake), then brakes; raw deficit 30.4 km/h | Correct. A final-lap lift-and-coast, now labelled |
+| Speed deficit, OCO lap 3 (typical ordinary lap) | 10.6 km/h below over 450 m, z 8.8 | Full throttle throughout; raw 271.9 km/h vs median 283.7 (271.5–286.8) | Correct. Slower at full throttle; the method reports the pattern, not its cause |
+
+**Turn 1 braking shifts:** 15 in all; 9 on the restart lap or lap 2. The 6 on ordinary laps are 60–130 m shifts, more than the ~28 m that start-time jitter can explain (§3.4).
+

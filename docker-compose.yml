@@ -136,6 +136,9 @@ services:
     environment:
       <<: *backend-env
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      # Admin access (spec §14) stays off until both are set in .env; see .env.example.
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "127.0.0.1:8000:8000"
 

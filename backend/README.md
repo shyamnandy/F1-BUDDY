@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI, the Kafka consumer, the analytics engine, and the database migrations. Anomaly detection and the AI assistant come in later phases. Plain SQL through psycopg 3 (no ORM), with Pydantic v2 for every boundary.
+FastAPI, the Kafka consumer, the analytics engine, anomaly detection, admin access, and the database migrations. The AI assistant comes in a later phase. Plain SQL through psycopg 3 (no ORM), with Pydantic v2 for every boundary.
 
 ## Processes
 
@@ -9,6 +9,8 @@ FastAPI, the Kafka consumer, the analytics engine, and the database migrations. 
 | `python -m app.kafka.consumer_worker` | Consumes `f1.telemetry.raw` and `f1.session.reference` and writes them to Postgres |
 | `uvicorn app.main:app --workers 1` | The API: `/health`, sessions, drivers, laps, telemetry, replay status and analytics |
 | `python -m app.analytics.corners --session <key>` | Loads turn numbers for the session's circuit (fetches circuit data over the internet) |
+| `python -m app.anomaly_detection.run --session <key>` | Runs anomaly detection for a session and prints what it found |
+| `python -m app.auth.passwords` | Asks for the admin password and prints its Argon2id hash, for `ADMIN_PASSWORD_HASH` |
 | `python -m app.database.migrate` | Applies `migrations/NNNN_*.sql` in order, once each |
 
 On Render all three run in one container ([deploy/render/Dockerfile](../deploy/render/Dockerfile), [scripts/start-render.sh](../scripts/start-render.sh)). In Docker Compose they're separate services.
@@ -52,13 +54,49 @@ Deterministic Python with numpy in [app/analytics/](app/analytics/). The numbers
 
 **Caveats:** every lap-level result lists them. Car data is sampled at about 3.7 Hz (20–25 m resolution), brake is on/off only, there's no fuel data, distance comes from integrated speed, and traffic is unknown. Comparisons add case-specific caveats too: different compounds or tyre ages, a recent Safety Car, a lap that isn't clean.
 
+## Anomaly detection (spec §10)
+
+[app/anomaly_detection/](app/anomaly_detection/): deterministic statistics, no LLM. Each lap is compared with **the same driver's clean laps** (lap 1, pit in- and out-laps, SC/VSC/red-flag laps and laps with incomplete telemetry are excluded). A driver needs at least 5 clean laps for a baseline; drivers with fewer are listed in the run's summary as skipped, so "no anomalies" and "not analysed" are never confused.
+
+Robust z = 0.6745 × (x − median) / MAD. When the MAD is 0 (most laps identical), the mean absolute deviation is used instead (scale 1.253314 × mean |x − median|); if that is 0 too, nothing is flagged.
+
+| Type | Baseline | Flagged when |
+|---|---|---|
+| `lap_time_outlier` | The driver's clean lap times | \|z\| > 3.5 |
+| `speed_deficit` | The driver's median speed at each 10 m of the lap (laps aligned by distance to their fastest clean lap) | z > 3.5 for at least 100 m; the MAD is floored at 1 km/h because speeds are whole km/h |
+| `braking_onset_shift` | The driver's median brake onset for that zone (zones from the fastest clean lap, with turn numbers where verified) | \|z\| > 3.5 and the shift is larger than the sampling resolution (about 22 m) |
+| `rpm_per_gear` | The driver's RPM in that gear, over clean-lap samples off the brake | \|z\| > 5 for at least 3 consecutive samples in the same gear. Braking samples (brake on, or slowing faster than 60 km/h per second) are ignored: OpenF1's gear reading lags the downshifts |
+| `throttle_irregularity` | The driver's lift-and-reapply events per lap: full throttle (≥ 99 %), below 80 %, back to full, no braking in between, more than 50 m from a braking zone | z > 3.5, with the scale floored at one event, so at least 4 more than the driver's median |
+
+Severity, a heuristic on \|z\|: below 5 low, 5–8 medium, above 8 high. Placeholder samples (brake/throttle 104, n_gear > 8) are missing data, never anomalies. Each anomaly stores its lap, time and distance range, observed value and baseline, z, severity, method and version, context (tyre compound and age, track temperature, lap flags, zone, where on the lap, the threshold, the lap's race situation (lap 2, the first lap after an SC/VSC/red flag, the driver's final lap), and for distance-based types the lap's speed against the median around it), and an explanation built from a template ("Unusual …", never "fault" or "failure").
+
+**Runs** are recorded in `anomaly_runs` (RUNNING → COMPLETED or FAILED, with a summary or the error). A completed run replaces the session's results for the same method version in one transaction; a failed run leaves the previous results in place. Only one run per session can be RUNNING (a unique index), and a run still RUNNING after 30 minutes counts as interrupted. Anomaly IDs are stable across runs of the same method version.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/anomalies?session_key=&driver_number=&lap_number=&anomaly_type=&severity=&order=time\|severity&limit=&offset=` | The latest results, plus `latest_run` (any state) and `last_completed_run`. `anomaly_type` and `severity` can be repeated. Items leave out the speed segment |
+| `GET /api/anomalies/{anomaly_id}` | One anomaly, with the speed segment for the detail view |
+| `POST /api/admin/anomalies/run` `{session_key}` | Admin. Starts a run in the background: 202 `{detection_run_id}`, 404 unknown session, 409 if one is running |
+
+On the full 2026 Azerbaijan GP race: 189 findings in 785 clean laps, in 10.6 s on a laptop, with nine checked by hand against raw telemetry ([docs/verification-notes.md](../docs/verification-notes.md) §10).
+
+The synthetic race in [tests/integration/synthetic_race.py](tests/integration/synthetic_race.py) has one known change per method on known laps; the tests check that each is found on its lap, and that unchanged laps, placeholders and excluded pit laps give nothing.
+
+## Admin access (spec §14)
+
+- One admin account: `POST /api/auth/login {"password"}` → `{access_token, token_type, expires_in: 3600}`. Admin routes need `Authorization: Bearer <token>` (401 otherwise).
+- The password is stored only as an Argon2id hash (OWASP's minimum parameters: 19 MiB, 2 iterations), verified one at a time so a burst of logins can't exhaust a 512 MB host.
+- Tokens are HS256 JWTs signed with `JWT_SECRET` (at least 32 characters); decoding accepts HS256 only and requires `exp`, `iat` and `sub`.
+- Login is limited to 5 attempts a minute per client IP (429 with `Retry-After`), kept in memory (one API worker).
+- Admin access is off, with 503 on admin routes, until both `ADMIN_PASSWORD_HASH` and `JWT_SECRET` are set. Make the hash with `python scripts/dev.py hash-password`. In a `.env` read by Docker Compose, wrap it in single quotes, because it contains `$` signs.
+
 ## `GET /health`
 
 Runs `SELECT 1` and reports the consumer's and producer's heartbeats. A heartbeat older than 30 s means that worker is offline. The endpoint returns 200 whenever the API and database work, even if a worker is down (for example, Aiven is powered off), so Render doesn't restart-loop the service. It returns 503 only when the database is unreachable.
 
 ## Settings
 
-See `.env.example`. The consumer needs `DATABASE_URL` and `KAFKA_BOOTSTRAP_SERVERS`. `CONSUMER_ID` names it in `consumer_status` (default: `consumer-<hostname>`).
+See `.env.example`. The consumer needs `DATABASE_URL` and `KAFKA_BOOTSTRAP_SERVERS`. The API also reads `ADMIN_PASSWORD_HASH` and `JWT_SECRET` (admin access) and `CORS_ORIGINS`. `CONSUMER_ID` names it in `consumer_status` (default: `consumer-<hostname>`).
 
 ## Tests
 

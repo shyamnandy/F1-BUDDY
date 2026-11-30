@@ -24,6 +24,31 @@ def empty_database():
             conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
+@pytest.fixture(scope="module")
+def synthetic_race_db():
+    """(url, laps): a database holding the synthetic race (synthetic_race.py), fed through the real consumer.
+    One per test module; dropped afterwards."""
+    from psycopg_pool import ConnectionPool
+
+    from app.database.migrate import apply_migrations
+    from app.kafka.message_handler import BatchProcessor
+    from synthetic_race import seed
+
+    admin_url = os.environ.get("TEST_DATABASE_URL") or pytest.fail("TEST_DATABASE_URL is not set")
+    name = f"test_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    url = make_conninfo(admin_url, dbname=name)
+    try:
+        apply_migrations(url)
+        with ConnectionPool(url, min_size=1, max_size=2, open=True) as seeding_pool:
+            laps = seed(BatchProcessor(seeding_pool))
+        yield url, laps
+    finally:
+        with psycopg.connect(admin_url, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
 @pytest.fixture
 def migrated_database(empty_database):
     from app.database.migrate import apply_migrations
