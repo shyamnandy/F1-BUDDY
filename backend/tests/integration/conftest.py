@@ -49,6 +49,35 @@ def synthetic_race_db():
             conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
+@pytest.fixture(scope="module")
+def recorded_race_db():
+    """A database holding the recorded MVP session (reference data, plus VER and RUS car data for laps 28-32),
+    fed through the real consumer. One per test module; dropped afterwards."""
+    from psycopg_pool import ConnectionPool
+
+    from app.database.migrate import apply_migrations
+    from app.kafka.message_handler import BatchProcessor
+    from events_factory import car_events, messages, reference_events
+
+    admin_url = os.environ.get("TEST_DATABASE_URL") or pytest.fail("TEST_DATABASE_URL is not set")
+    name = f"test_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    url = make_conninfo(admin_url, dbname=name)
+    try:
+        apply_migrations(url)
+        with ConnectionPool(url, min_size=1, max_size=2, open=True) as seeding_pool:
+            processor = BatchProcessor(seeding_pool)
+            batch = messages(reference_events(), topic="f1.session.reference")
+            batch += messages(car_events(3) + car_events(63), topic="f1.telemetry.raw")
+            for i in range(0, len(batch), 500):
+                assert processor.process(batch[i:i + 500]).dead_letters == []
+        yield url
+    finally:
+        with psycopg.connect(admin_url, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
 @pytest.fixture
 def migrated_database(empty_database):
     from app.database.migrate import apply_migrations

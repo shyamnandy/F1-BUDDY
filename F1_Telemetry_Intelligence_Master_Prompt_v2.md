@@ -413,6 +413,14 @@ Gemini API on the free tier, through Google's official `google-genai` Python SDK
 
 Before writing this code, read the current Gemini API docs. Google now documents an Interactions API alongside the older generateContent API (labelled legacy). Use whichever the docs recommend for function calling at implementation time; if it offers server-side conversation storage, turn it off and keep the history on our side.
 
+**Decided in Phase 7 (docs read 2026-11-30):**
+- **API:** the Interactions API, generally available since June 2026 and recommended by Google, through `google-genai` 3.6.1. Stateless: `store=false`, with the history kept by the backend.
+- **SDK retries off:** `interactions.create` otherwise retries 408/409/429/5xx four times, which would breach the no-retry-loop rule.
+- **Tool arguments:** the session is not a tool argument; it comes from the request. Drivers are numbers, acronyms or names, resolved through the roster.
+- **Answer cache:** only answers whose grounding is verified are cached, and only of the current `answer_version`, which changes with the prompt or a tool's result format.
+- **Overload:** a 503 or a 30 s timeout hands the question to the other model once, and that model is skipped for 5 minutes.
+- **No signed deltas:** comparison results name the driver ahead, because a model reversed a signed delta in a live test.
+
 ### 11.2 Request settings
 
 - Primary model from `GEMINI_MODEL`, default `gemini-3.8-flash` (about 20 requests/day on the free tier). Fallback model from `GEMINI_FALLBACK_MODEL`, default `gemini-3.5-flash-lite` (about 500 requests/day). The backend uses the primary until its daily cap (§11.8) is reached or it returns a daily-quota 429, then switches to the fallback until the daily reset. Each response records which model answered, and the UI shows a small note when the fallback answered. Before building, confirm on the pricing page that both are still free, and read the project's real limits on the AI Studio rate-limit page. `gemini-4-hydrogen` is the other free model worth comparing in the golden-question eval. Never use a model whose free tier says "Not available".

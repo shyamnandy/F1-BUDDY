@@ -1,0 +1,196 @@
+"""POST /api/ai/query (spec §11.6, §11.8) on the recorded MVP session, with a scripted model instead of Gemini."""
+
+from datetime import datetime
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from app.ai.agent_loop import QUOTA_MESSAGE
+from app.ai.llm_client import ModelUnavailable, parse_turn
+from app.ai.quota import pacific_day
+from app.ai.service import AiSettings
+from app.auth.limiter import RateLimiter
+from app.main import create_app
+
+pytestmark = pytest.mark.integration
+
+THOUGHT = {"type": "thought", "signature": "c2ln", "summary": None}
+SETTINGS = AiSettings(primary="gemini-3.8-flash", fallback="gemini-3.5-flash-lite", primary_cap=16, fallback_cap=400,
+                      thinking_level="low", grounding_retry=False, per_ip_hourly=3)
+
+
+def calls(*items):
+    steps = [dict(THOUGHT)] + [{"type": "function_call", "id": f"c{i}", "name": n, "arguments": a}
+                               for i, (n, a) in enumerate(items, start=1)]
+    return parse_turn(steps, "requires_action", {"total_input_tokens": 700, "total_output_tokens": 20})
+
+
+def answer(text):
+    return parse_turn([dict(THOUGHT), {"type": "model_output", "content": [{"type": "text", "text": text}]}],
+                      "completed", {"total_input_tokens": 1200, "total_output_tokens": 80})
+
+
+class Model:
+    def __init__(self):
+        self.script, self.requests = [], 0
+
+    def create(self, **kwargs):
+        self.requests += 1
+        if not self.script:
+            raise ModelUnavailable("nothing scripted")
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+@pytest.fixture(scope="module")
+def app_and_model(recorded_race_db):
+    model = Model()
+    with TestClient(create_app(recorded_race_db, ai_settings=SETTINGS, ai_client=model)) as client:
+        yield client, model, recorded_race_db
+
+
+@pytest.fixture
+def api(app_and_model):
+    client, model, db = app_and_model
+    client.app.state.ai_ip_limiter = RateLimiter(limit=SETTINGS.per_ip_hourly, window_s=3600)  # fresh per test
+    model.script.clear()
+    model.requests = 0
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute("DELETE FROM ai_query_log")
+        conn.execute("DELETE FROM ai_usage")
+    return client, model, db
+
+
+def ask(client, question, **extra):
+    return client.post("/api/ai/query", json={"session_key": 11377, "question": question, **extra})
+
+
+BEST_LAP = [calls(("get_lap_times", {"drivers": ["VER"], "clean_only": True})),
+            answer("**Observed:** VER's fastest clean lap was 1:47.290, on lap 30.")]
+
+
+def test_a_question_is_answered_with_its_tools_evidence_and_grounding(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    response = ask(client, "What was Verstappen's best clean lap?", drivers=[3])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer_markdown"].startswith("**Observed:**") and body["message"] is None
+    assert (body["intent"], body["model"], body["fallback_used"], body["cached"]) == ("lap_times", "gemini-3.8-flash",
+                                                                                       False, False)
+    call = body["tool_calls"][0]
+    assert (call["name"], call["arguments"], call["is_error"]) == ("get_lap_times", {"drivers": ["VER"],
+                                                                                     "clean_only": True}, False)
+    assert call["result"]["drivers"][0]["fastest_clean"] == {"lap": 30, "time_s": 107.29}
+    assert call["duration_ms"] >= 0 and body["evidence"][0]["tool"] == "get_lap_times"
+    assert any("Clean laps exclude" in note for note in body["limitations"])
+    assert body["grounding"] == {"verified": True, "unverified_numbers": []}
+    assert body["usage"] == {"input_tokens": 1900, "output_tokens": 100, "model_calls": 2}
+    with psycopg.connect(db) as conn:
+        log = conn.execute("SELECT question_normalized, drivers, intent, model, ip_hash, input_tokens FROM ai_query_log"
+                           ).fetchall()
+        usage = conn.execute("SELECT model, requests FROM ai_usage WHERE day = %s", (pacific_day(),)).fetchall()
+    assert log[0][:4] == ("what was verstappen's best clean lap", [3], "lap_times", "gemini-3.8-flash")
+    assert log[0][4] and "testclient" not in log[0][4] and log[0][5] == 1900  # a keyed hash, never the address
+    assert usage == [("gemini-3.8-flash", 2)]
+
+
+def test_the_same_question_again_is_served_from_the_cache_without_quota(api):
+    client, model, _ = api
+    model.script += BEST_LAP
+    first = ask(client, "What was Verstappen's best clean lap?", drivers=[3]).json()
+    again = ask(client, "  what was VERSTAPPEN's best   clean lap ", drivers=[3])
+    assert again.status_code == 200 and model.requests == 2  # no third model call
+    body = again.json()
+    assert body["cached"] is True and datetime.fromisoformat(body["cached_at"])
+    assert body["answer_markdown"] == first["answer_markdown"] and body["tool_calls"] == first["tool_calls"]
+    assert body["usage"] == {"input_tokens": 0, "output_tokens": 0, "model_calls": 0}
+    # Other drivers are another key: the miss reaches the (now empty) scripted model, which fails with a 503.
+    assert ask(client, "What was Verstappen's best clean lap?", drivers=[63]).status_code == 503
+
+
+def test_answers_from_an_older_prompt_or_tool_version_are_not_served(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    ask(client, "What was Verstappen's best clean lap?", drivers=[3])
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute("UPDATE ai_query_log SET answer_version = 'older'")
+    model.script += [answer("Fresh answer.")]
+    body = ask(client, "What was Verstappen's best clean lap?", drivers=[3]).json()
+    assert body["cached"] is False and body["answer_markdown"] == "Fresh answer."
+
+
+def test_an_unverified_answer_is_flagged_and_never_cached(api):
+    client, model, _ = api
+    model.script += [calls(("get_lap_times", {"drivers": ["VER"]})), answer("VER's best was 1:46.900.")]
+    body = ask(client, "Best VER lap?").json()
+    assert body["grounding"] == {"verified": False, "unverified_numbers": ["1:46.900"]}
+    model.script += [answer("Ask again later.")]
+    assert ask(client, "Best VER lap?").json()["cached"] is False
+
+
+def test_each_address_gets_a_few_questions_an_hour(api):
+    client, model, _ = api
+    model.script += [answer("A."), answer("B."), answer("C.")]
+    assert [ask(client, f"Question {n}?").status_code for n in range(3)] == [200, 200, 200]
+    blocked = ask(client, "Question 4?")
+    assert blocked.status_code == 429 and blocked.json()["error"]["code"] == "rate_limited"
+    assert 0 < int(blocked.headers["Retry-After"]) <= 3600
+
+
+def test_a_cached_answer_does_not_use_an_hourly_question(api):
+    client, model, _ = api
+    model.script += [answer("A."), answer("B."), answer("C.")]
+    ask(client, "Question 0?")
+    for _ in range(5):
+        assert ask(client, "Question 0?").json()["cached"] is True
+    assert [ask(client, f"Question {n}?").status_code for n in (1, 2)] == [200, 200]
+
+
+def test_when_both_models_are_used_up_the_quota_message_is_returned(api):
+    client, model, db = api
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute("INSERT INTO ai_usage (day, model, requests) VALUES (%s, 'gemini-3.8-flash', 16), "
+                     "(%s, 'gemini-3.5-flash-lite', 400)", (pacific_day(), pacific_day()))
+    response = ask(client, "Anything?")
+    assert response.status_code == 429 and response.json()["error"] == {"code": "ai_quota", "message": QUOTA_MESSAGE,
+                                                                         "details": None}
+    assert model.requests == 0
+
+
+def test_an_unavailable_model_is_a_503(api):
+    client, model, _ = api
+    model.script += [ModelUnavailable("the model is overloaded right now")]
+    response = ask(client, "Anything?")
+    assert response.status_code == 503 and response.json()["error"]["code"] == "ai_unavailable"
+    assert "overloaded" in response.json()["error"]["message"]
+
+
+def test_a_blocked_answer_comes_back_as_a_message(api):
+    client, model, _ = api
+    model.script += [parse_turn([{"type": "model_output", "content": None, "error": {"message": "SAFETY"}}],
+                                "completed", None)]
+    body = ask(client, "Anything?").json()
+    assert body["answer_markdown"] is None and "declined" in body["message"]
+
+
+@pytest.mark.parametrize(("payload", "status"), [
+    ({"session_key": 11377, "question": "x" * 501}, 422), ({"session_key": 11377, "question": "   "}, 422),
+    ({"session_key": 11377}, 422), ({"session_key": 424242, "question": "Who won?"}, 404),
+    ({"session_key": 11377, "question": "Who won?", "drivers": [3, 99]}, 422)])
+def test_bad_questions_are_refused(api, payload, status):
+    client, model, _ = api
+    assert client.post("/api/ai/query", json=payload).status_code == status and model.requests == 0
+
+
+def test_without_an_api_key_the_assistant_is_unavailable_but_cached_answers_still_work(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    ask(client, "What was Verstappen's best clean lap?", drivers=[3])
+    with TestClient(create_app(db, ai_settings=SETTINGS, ai_client=None)) as unconfigured:
+        assert ask(unconfigured, "What was Verstappen's best clean lap?", drivers=[3]).json()["cached"] is True
+        response = ask(unconfigured, "Something new?")
+    assert response.status_code == 503 and response.json()["error"]["code"] == "ai_not_configured"

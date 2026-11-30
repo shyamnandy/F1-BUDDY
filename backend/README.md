@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI, the Kafka consumer, the analytics engine, anomaly detection, admin access, and the database migrations. The AI assistant comes in a later phase. Plain SQL through psycopg 3 (no ORM), with Pydantic v2 for every boundary.
+FastAPI, the Kafka consumer, the analytics engine, anomaly detection, the AI assistant, admin access, and the database migrations. Plain SQL through psycopg 3 (no ORM), with Pydantic v2 for every boundary.
 
 ## Processes
 
@@ -11,6 +11,7 @@ FastAPI, the Kafka consumer, the analytics engine, anomaly detection, admin acce
 | `python -m app.analytics.corners --session <key>` | Loads turn numbers for the session's circuit (fetches circuit data over the internet) |
 | `python -m app.anomaly_detection.run --session <key>` | Runs anomaly detection for a session and prints what it found |
 | `python -m app.auth.passwords` | Asks for the admin password and prints its Argon2id hash, for `ADMIN_PASSWORD_HASH` |
+| `python -m app.ai.eval --model <m> --questions 1-6` | Golden-question eval against the Gemini free tier (uses quota) |
 | `python -m app.database.migrate` | Applies `migrations/NNNN_*.sql` in order, once each |
 
 On Render all three run in one container ([deploy/render/Dockerfile](../deploy/render/Dockerfile), [scripts/start-render.sh](../scripts/start-render.sh)). In Docker Compose they're separate services.
@@ -82,6 +83,36 @@ On the full 2026 Azerbaijan GP race: 189 findings in 785 clean laps, in 10.6 s o
 
 The synthetic race in [tests/integration/synthetic_race.py](tests/integration/synthetic_race.py) has one known change per method on known laps; the tests check that each is found on its lap, and that unchanged laps, placeholders and excluded pit laps give nothing.
 
+## AI assistant (spec §11)
+
+`POST /api/ai/query {session_key, question, drivers?, laps?}` answers one question about one session from tool results. The numbers come from the analytics, never from the model. Code: [app/ai/](app/ai/).
+
+- **Gemini, through google-genai's Interactions API**, the interface Google's docs recommend since June 2026:
+  - **Stateless** (`store=false`): the history stays on our side, and the model's steps (including the thought signatures function calling needs) are sent back unchanged.
+  - **No hidden retries:** the SDK's own retries are switched off.
+- **Manual loop:**
+  - At most 4 model calls per question (usually 2: tools, then the answer). Parallel tool calls run concurrently.
+  - Invalid arguments, unknown drivers and missing data go back to the model as error results.
+- **Tools:**
+  - `get_lap_times`, `compare_drivers`, `analyze_lap`, `analyze_speed`, `analyze_braking`, `analyze_throttle`, `analyze_rpm`, `get_anomalies`, `analyze_race_event` and `lookup_knowledge`.
+  - The session comes from the request, never from the model. Drivers can be numbers, acronyms or names, resolved through the roster; an ambiguous one makes the model ask.
+  - Each result is compact (under ~2k tokens) and carries `evidence`, `limitations` and `data_used`.
+  - **No signs to interpret:** comparisons name the driver who comes out ahead (`lap_gap: {faster, by_s}`, `time_gained` per driver, `brakes_later` per zone). A model once reversed a signed delta.
+- **Knowledge:** seven curated topics in [app/ai/knowledge/](app/ai/knowledge/) (tyres, race control, vehicle dynamics, weather and track, pit strategy, 2026 regulations, data limitations). Each lists its sources, season and review date, and holds no numbers other than years. They are context for a possible explanation, never evidence.
+- **Grounding:** every number in an answer must match a tool or context value within rounding (`1:47.370` counts as 107.370 s; 65 % matches 0.652). Lap, car, turn, zone and gear numbers and context years are identifiers, not claims. An unverified answer is regenerated once (it counts toward the 4 calls), then returned with `verified: false`.
+- **Quota:** per Pacific day in `ai_usage`, since Google's daily limits reset at midnight Pacific.
+  - **Switching models:** the primary (`GEMINI_MODEL`) is used while a question fits under `AI_PRIMARY_DAILY_REQUEST_CAP`; then the fallback.
+  - **Per-minute 429:** waits once (at most 20 s).
+  - **Overload:** a 503 or a 30 s timeout hands the question to the other model once, and that model is skipped for 5 minutes, so later questions don't wait on it.
+  - **Daily 429:** marks the model used up for the day and restarts the question on the fallback (signatures belong to one model).
+  - **Both used up:** 429 with "AI quota reached for today…".
+- **Abuse controls:**
+  - 5 questions an hour per client IP (429), questions of at most 500 characters;
+  - every question is logged in `ai_query_log` with an HMAC of the IP, never the IP itself.
+- **Answer cache:** the same normalised question, session, drivers and laps returns the stored answer for 7 days, marked `cached` with its date. It uses no quota and no hourly question. Only verified answers, of the current `ANSWER_VERSION` ([app/ai/prompts.py](app/ai/prompts.py)), are cached; bump it when the prompt or a tool's result format changes.
+- **Without `GEMINI_API_KEY`** only cached answers are served; new questions get 503. The tests use a scripted model and never read the key.
+- **Eval:** `python scripts/dev.py ai-eval --model gemini-3.8-flash --questions 1-6` runs the 13 golden questions in [app/ai/golden.py](app/ai/golden.py) against the free tier, on the local full race. Results are appended to [docs/ai-eval/results.jsonl](../docs/ai-eval/results.jsonl). Run it in small batches: the Flash models allow about 20 requests a day.
+
 ## Admin access (spec §14)
 
 - One admin account: `POST /api/auth/login {"password"}` → `{access_token, token_type, expires_in: 3600}`. Admin routes need `Authorization: Bearer <token>` (401 otherwise).
@@ -96,7 +127,7 @@ Runs `SELECT 1` and reports the consumer's and producer's heartbeats. A heartbea
 
 ## Settings
 
-See `.env.example`. The consumer needs `DATABASE_URL` and `KAFKA_BOOTSTRAP_SERVERS`. The API also reads `ADMIN_PASSWORD_HASH` and `JWT_SECRET` (admin access) and `CORS_ORIGINS`. `CONSUMER_ID` names it in `consumer_status` (default: `consumer-<hostname>`).
+See `.env.example`. The consumer needs `DATABASE_URL` and `KAFKA_BOOTSTRAP_SERVERS`. The API also reads `ADMIN_PASSWORD_HASH` and `JWT_SECRET` (admin access), `CORS_ORIGINS`, and the `GEMINI_*` and `AI_*` settings (assistant). `CONSUMER_ID` names it in `consumer_status` (default: `consumer-<hostname>`).
 
 ## Tests
 

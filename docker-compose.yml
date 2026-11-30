@@ -139,6 +139,15 @@ services:
       # Admin access (spec §14) stays off until both are set in .env; see .env.example.
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       JWT_SECRET: ${JWT_SECRET:-}
+      # AI assistant (spec §11): answers only from its cache until GEMINI_API_KEY is set in .env.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-low}
+      AI_PRIMARY_DAILY_REQUEST_CAP: ${AI_PRIMARY_DAILY_REQUEST_CAP:-16}
+      AI_FALLBACK_DAILY_REQUEST_CAP: ${AI_FALLBACK_DAILY_REQUEST_CAP:-400}
+      AI_PER_IP_HOURLY_CAP: ${AI_PER_IP_HOURLY_CAP:-5}
+      AI_GROUNDING_RETRY: ${AI_GROUNDING_RETRY:-true}
     ports:
       - "127.0.0.1:8000:8000"
 

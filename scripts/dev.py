@@ -14,6 +14,8 @@
                                       run anomaly detection for a session and print what it found
     python scripts/dev.py hash-password
                                       print an Argon2id hash of the admin password, for ADMIN_PASSWORD_HASH
+    python scripts/dev.py ai-eval --model gemini-3.8-flash --questions 1-6
+                                      run golden questions against the Gemini free tier (uses quota; key from .env)
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -93,6 +96,29 @@ def command(name: str, args: str) -> int:
     return subprocess.run(cmd, cwd=ROOT, input=sql, text=True).returncode
 
 
+def env_file_value(name: str) -> str:
+    """A value from the repository's .env (as Docker Compose reads it), without exporting the whole file."""
+    path = ROOT / ".env"
+    if not path.exists():
+        return ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == name:
+            return value.strip().strip("'\"")
+    return ""
+
+
+def ai_eval(extra: list[str]) -> int:
+    key = os.environ.get("GEMINI_API_KEY") or env_file_value("GEMINI_API_KEY")
+    if not key and "--list" not in extra:
+        print("Set GEMINI_API_KEY in .env first (see .env.example).", file=sys.stderr)
+        return 2
+    cmd = COMPOSE + ["--profile", "tools", "run", "--rm", "--build", "-e", "GEMINI_API_KEY", "backend-dev",
+                     "python", "-m", "app.ai.eval"] + extra
+    print("+ " + " ".join(cmd), flush=True)  # the key travels in the environment, never on the command line
+    return subprocess.run(cmd, cwd=ROOT, env={**os.environ, "GEMINI_API_KEY": key}).returncode
+
+
 def backfill(extra: list[str]) -> int:
     # Its own producer ID, so a restarting worker never marks this run INTERRUPTED.
     return run(COMPOSE + ["--profile", "localdb", "run", "--rm", "--build", "-e", "PRODUCER_ID=producer-backfill",
@@ -114,6 +140,7 @@ def main() -> int:
     p_anomalies = sub.add_parser("anomalies")
     p_anomalies.add_argument("--session", required=True)
     sub.add_parser("hash-password")
+    sub.add_parser("ai-eval", help="options pass through: --model ..., --questions ..., --list")
     p_backfill = sub.add_parser("backfill")
     p_backfill.add_argument("--session", required=True)
     p_backfill.add_argument("--drivers")
@@ -121,7 +148,9 @@ def main() -> int:
     p_backfill.add_argument("--until")
     for name in ("migrate", "test", "fixtures", "contracts"):
         sub.add_parser(name)
-    args = parser.parse_args()
+    args, passthrough = parser.parse_known_args()
+    if passthrough and args.command != "ai-eval":
+        parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
 
     if args.command == "up":
         return up(localdb=not args.no_localdb)
@@ -143,6 +172,8 @@ def main() -> int:
         return tool("backend-dev", ["python", "-m", "app.analytics.corners", "--session", args.session])
     if args.command == "anomalies":
         return tool("backend-dev", ["python", "-m", "app.anomaly_detection.run", "--session", args.session])
+    if args.command == "ai-eval":
+        return ai_eval(passthrough)
     if args.command == "hash-password":
         return tool("backend-dev", ["python", "-m", "app.auth.passwords"])
     if args.command == "fixtures":

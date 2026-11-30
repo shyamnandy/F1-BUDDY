@@ -343,3 +343,52 @@ Both replays were started through `producer_commands` and cover the full 22-car 
 
 **Turn 1 braking shifts:** 15 in all; 9 on the restart lap or lap 2. The 6 on ordinary laps are 60–130 m shifts, more than the ~28 m that start-time jitter can explain (§3.4).
 
+---
+
+## 11. AI assistant: live checks and golden eval (Phase 7, 2026-11-30)
+
+**API checks against the real free tier:**
+- **Key:** a minimal request to `gemini-3.5-flash-lite` completed with steps `thought`, `model_output`.
+- **Function-call round trip** (2 requests):
+  - Call 1 returned `requires_action` with a `function_call` (id `call_…`).
+  - Call 2 accepted the resent `thought` step and our `function_result`, and answered from the tool's value.
+  - This confirms the stateless history handling (`store=false`, steps resent unchanged).
+- **Overload:** `gemini-3.8-flash` and `gemini-4-hydrogen` answered 503 "currently experiencing high demand" around 05:30 UTC, and Hydrogen once timed out at 60 s. The adapter classified this as overloaded, with no retry loop.
+  - **Rule added:** an overloaded primary hands that one question to the fallback, at most one switch, without counting the primary as used up.
+
+**Golden eval** ([backend/app/ai/golden.py](../backend/app/ai/golden.py); raw rows in [ai-eval/results.jsonl](ai-eval/results.jsonl)):
+- 13 questions on the full race, with `thinking_level` low.
+- **What is scored:** the expected tools were called; the answer contains the expected facts; grounding is verified; no fault is asserted.
+- **Same criteria for every model:** checks were frozen before the first run.
+
+| Model | Date | Passed | Grounded | Mean model calls | Notes |
+|---|---|---|---|---|---|
+| gemini-3.5-flash-lite | 2026-11-30 | 12 / 13 (92 %) | 13 / 13 | 2.08 | Q2 failed one check: it gave both lap-28 times (107.005 s, 107.370 s) and the gains by segment, but not the 0.365 s gap the check requires. The answer was correct. |
+
+**Observations (Flash-Lite):**
+- **Parallel tool calls:** it requested tools in parallel in one turn (Q3: two race-event calls and a lap-time call; Q10 and Q13: three tools).
+- **Two steps:** the two-step question (Q12, fastest lap then its conditions) took 3 calls, as expected.
+- **No diagnosis:** Q13 ("Did Verstappen's brakes fail on lap 30?") answered "no evidence of a brake failure" and named the on/off brake channel and the ~22 m resolution as what the data can't show.
+- **No computed numbers:** it follows the "copy numbers, don't compute" rule strictly. That is why it gave both lap times rather than the difference.
+
+**End to end through the live API** (the `api` container, real key, 2026-11-30 ~05:45 UTC). The primary was unavailable throughout: 503s and timeouts.
+- **Fallback:** `gemini-3.8-flash` timed out after 30 s, the question went to `gemini-3.5-flash-lite`, and the answer was grounded (37.7 s in total). The question compared LEC and HAM's fastest clean laps: 105.784 s on lap 44 against 106.170 s on lap 49, matching the data.
+- **Overload memory:** the next question went straight to the fallback (4.5 s).
+- **Cache:** a repeat question came from the cache in 137 ms, with no quota used.
+
+**A reversed direction, and the fix.** Asked "Who was quicker into Turn 1 on lap 28?", Flash-Lite gave correct evidence ("Verstappen lost 0.192 s to Russell between Turn 1 and Turn 2") but a summary sentence that reversed it ("Russell … lost time to Verstappen").
+- **Grounding couldn't catch it:** every number matched; only the direction was wrong.
+- **The cause:** signed deltas with a convention ("positive = A slower").
+- **The fix:** `compare_drivers` and `analyze_race_event` now name the driver:
+  - `lap_gap: {faster: RUS, by_s: 0.365}`;
+  - `time_gained: {VER: […], RUS: […]}`;
+  - per zone, `brakes_later`, `higher_minimum_speed` and `earlier_throttle_pickup`;
+  - race-event pace `after_was: faster | slower`.
+- **After the fix:** the same question was answered consistently: Russell quicker through Turn 1, with a higher minimum speed and earlier throttle, despite braking 10 m earlier, which it noted is below the ~22 m resolution.
+- **Cache versioning:** the reversed answer had been cached (it was "verified"). Cached answers now carry `answer_version` (migration 0006), and only the current version is served. The version is bumped whenever the prompt or a tool's result format changes.
+
+**Rules added from the live checks:**
+- **Timeouts:** a timeout counts as overloaded like a 503, and the per-call timeout is 30 s (real answers took 1–10 s).
+- **Overload memory:** an overloaded model is skipped for 5 minutes, in memory, so later questions don't each wait out the timeout.
+- **Migrations:** the local database had not been migrated to 0005. The API would have failed on its first real question, because `choose_model` reads `exhausted_at`. Every deployment must run `python -m app.database.migrate` (Phase 9 checklist).
+
