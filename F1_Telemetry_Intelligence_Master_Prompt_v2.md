@@ -123,7 +123,7 @@ In the cloud, the three Render processes are separate OS processes with their ow
 
 ## 5. OpenF1 integration
 
-**Endpoints (MVP):** `sessions`, `drivers`, `laps`, `car_data`, `stints`, `pit`, `race_control`, `weather`. Not used: `location`, `position`, `intervals`, `team_radio` and the rest, because no MVP feature needs them. `location` alone would double the data volume.
+**Endpoints (MVP):** `sessions`, `drivers`, `laps`, `car_data`, `stints`, `pit`, `race_control`, `weather`, and `session_result` (the official classification, added in Phase 8: lap timing alone put the MVP race's winner second and missed a time penalty, verification notes §12). Not used: `location`, `position`, `intervals`, `team_radio` and the rest, because no MVP feature needs them. `location` alone would double the data volume.
 
 **Client**
 - `httpx` with connect and read timeouts.
@@ -171,7 +171,7 @@ In the cloud, the three Render processes are separate OS processes with their ow
 |---|---|---|
 | `event_id` | UUID string | UUIDv5 of `event_type` + canonical JSON of the raw source record (sorted keys, no whitespace), using a fixed namespace UUID committed in code. Exception: `race_control` uses `session_key`, `date`, `category`, `flag`, `scope`, `sector`, `driver_number`, `lap_number` and the message with non-ASCII characters normalised, because OpenF1 has returned the same message with different characters |
 | `schema_version` | int | `1` |
-| `event_type` | enum | `car_data`, `session`, `driver`, `lap`, `stint`, `pit`, `race_control`, `weather` |
+| `event_type` | enum | `car_data`, `session`, `driver`, `lap`, `stint`, `pit`, `race_control`, `weather`, `session_result` |
 | `session_key`, `meeting_key` | int | |
 | `driver_number` | int or null | null for session and weather events, and for race-control messages that aren't driver-specific |
 | `source_endpoint` | string | OpenF1 endpoint name |
@@ -504,7 +504,7 @@ Telemetry says what happened; domain knowledge helps the model say what it could
 ### 11.9 Tests and eval
 
 - Unit tests: tool argument validation; tool outputs on fixtures; loop mechanics with a stubbed client (function-call round trip, parallel calls, invalid arguments, quota errors, blocked responses, the call cap, history kept unchanged); the grounding checker; the answer cache; switching to the fallback model; the knowledge tool.
-- Golden-question eval: 10–15 questions with expected tools and checkable facts. It runs against the free tier and uses quota, so run it in small batches (across days if needed) and record the results (pass rate, calls per question) in the docs. Compare `gemini-3.8-flash`, `gemini-4-hydrogen` and the fallback `gemini-3.5-flash-lite` with it before fixing the defaults; the fallback will answer most questions on busy days, so its pass rate matters.
+- Golden-question eval: 10–20 questions, including persona and out-of-scope questions with expected tools and checkable facts. It runs against the free tier and uses quota, so run it in small batches (across days if needed) and record the results (pass rate, calls per question) in the docs. Compare `gemini-3.8-flash`, `gemini-4-hydrogen` and the fallback `gemini-3.5-flash-lite` with it before fixing the defaults; the fallback will answer most questions on busy days, so its pass rate matters.
 
 ---
 
@@ -518,6 +518,7 @@ Telemetry says what happened; domain knowledge helps the model say what it could
 | GET | `/api/sessions`, `/api/sessions/{key}` | |
 | GET | `/api/sessions/{key}/drivers` | |
 | GET | `/api/sessions/{key}/laps` | `driver_number`, `clean_only`; excluded laps carry their reasons |
+| GET | `/api/sessions/{key}/state` | `lap` or `at` (a replay-clock instant; neither: the last lap). The race at that moment: lap of total, race time, track status with the latest race-control message, weather, fastest lap so far, and the running order derived from lap times (gaps, tyre and age, stops, retired), with the provenance of the order, track status and weather. Lap 0 and an empty order before the first lap is complete |
 | GET | `/api/telemetry` | `session_key`, `driver_number`, and `lap_number` or `start`/`end` (≤ 10 min); `until` (replay clock); `max_points` |
 | GET | `/api/analytics/driver-comparison` | `session_key`, `driver_a`, `driver_b`, `mode`, `laps` |
 | GET | `/api/analytics/lap-analysis` | `session_key`, `driver_number`, `lap_number` |
@@ -525,7 +526,8 @@ Telemetry says what happened; domain knowledge helps the model say what it could
 | GET | `/api/anomalies` | Filters (driver, lap, type, severity), pagination, order by time or severity; `latest_run` and `last_completed_run` |
 | GET | `/api/anomalies/{anomaly_id}` | One anomaly with its speed segment (the list leaves it out) |
 | GET | `/api/replay/status` | Producer state (from `producer_status` and `producer_runs`), checkpoint, `replay_progress`, consumer heartbeat and lag |
-| POST | `/api/ai/query` | Rate-limited and cached (§11.8) |
+| POST | `/api/ai/query` | `{session_key, question, drivers?, laps?, persona?, page?, at_lap?}`: `persona` `fan` (default) or `engineer` sets the answer style; `page` and `at_lap` tell the model what the user is looking at. Rate-limited and cached per persona (§11.8) |
+| GET | `/api/ai/examples` | `session_key`, `persona`. The persona's example questions, each with its latest verified answer for the current prompt version, or `saved: null` |
 
 **Admin (JWT)**
 

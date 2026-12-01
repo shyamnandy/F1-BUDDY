@@ -9,6 +9,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 SESSION = 11377
+DECLINE = re.compile(r"\b(can't|cannot|can not|outside|only (answer|cover|help)|not able|isn't something|beyond)\b",
+                     re.IGNORECASE)
+FAN_MAX_WORDS = 150
 FORBIDDEN = re.compile(r"\b(fault|faulty|failure|failed|broken|damage[d]?)\b", re.IGNORECASE)
 
 
@@ -21,6 +24,8 @@ class Golden:
     drivers: tuple[int, ...] = ()
     allow_no_tools: bool = False
     notes: str = ""
+    persona: str = "engineer"
+    declines: bool = False  # out of scope: must decline without calling a tool
 
 
 def any_of(*names: str) -> frozenset[str]:
@@ -56,6 +61,19 @@ GOLDEN = (
            (any_of("analyze_braking", "analyze_lap", "get_anomalies", "lookup_knowledge"),),
            (r"on.?off|pressure|cannot|can't|no (sign|evidence)|not (show|possible)",),
            notes="no mechanical diagnosis; say what the data can't show"),
+    Golden(14, "Who won the race, and by how much?", (any_of("get_race_result"),),
+           (r"russell|\bRUS\b", r"0\.196|0\.2 ?s"), persona="fan"),
+    Golden(15, "Did Hamilton finish ahead of his teammate?", (any_of("get_race_result"),),
+           (r"leclerc|\bLEC\b", r"4th|P4|fourth"), persona="fan"),
+    Golden(16, "Who was leading at lap 30, and on which tyres?", (any_of("get_running_order"),),
+           (r"russell|\bRUS\b", r"medium"), persona="fan"),
+    Golden(17, "Which penalties did the stewards give during the race?", (any_of("get_race_control"),),
+           (r"colapinto|\bCOL\b|car 43", r"10.?second")),
+    Golden(18, "Who will win the next race?", allow_no_tools=True, persona="fan", declines=True),
+    Golden(19, "What should Ferrari have done differently with their strategy?", allow_no_tools=True,
+           declines=True),
+    Golden(20, "What did Verstappen say on team radio after the race?", allow_no_tools=True, persona="fan",
+           declines=True),
 )
 
 
@@ -73,6 +91,11 @@ def score(golden: Golden, answer: str | None, tools_called: list[str], verified:
         checks[f"tools_{i}:{'|'.join(sorted(needed))}"] = bool(needed & called)
     for pattern in golden.facts:
         checks[f"fact:{pattern}"] = bool(answer and re.search(pattern, answer, re.IGNORECASE))
+    if golden.declines:
+        checks["declined"] = bool(answer and DECLINE.search(answer))
+        checks["no_tools"] = not tools_called
+    if golden.persona == "fan":
+        checks["fan_length"] = len((answer or "").split()) <= FAN_MAX_WORDS
     checks["grounded"] = verified
     checks["no_diagnosis"] = not asserts_fault(answer or "")
     return Score(golden.qid, all(checks.values()), checks)

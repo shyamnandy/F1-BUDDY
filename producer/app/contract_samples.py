@@ -39,6 +39,7 @@ def pick_records(fixtures: Path) -> dict[EventType, dict[str, Any]]:
         EventType.RACE_CONTROL: next(m for m in load("race_control.json") if m["message"] == "SAFETY CAR DEPLOYED"),
         # Skip the 0.0 °C placeholder rows (verification notes §3.8).
         EventType.WEATHER: next(w for w in load("weather.json") if w["track_temperature"]),
+        EventType.SESSION_RESULT: next(r for r in load("session_result.json") if r["driver_number"] == 3),
     }
 
 

@@ -7,9 +7,10 @@ from typing import Any, Protocol
 
 from app.normalizer import parse_timestamp
 
-REFERENCE_ENDPOINTS = ("sessions", "drivers", "laps", "stints", "pit", "race_control", "weather")
+REFERENCE_ENDPOINTS = ("sessions", "drivers", "laps", "stints", "pit", "race_control", "weather", "session_result")
 ENDPOINT_EVENT_TYPE = {"sessions": "session", "drivers": "driver", "laps": "lap", "stints": "stint",
-                       "pit": "pit", "race_control": "race_control", "weather": "weather"}
+                       "pit": "pit", "race_control": "race_control", "weather": "weather",
+                       "session_result": "session_result"}
 
 
 class Source(Protocol):

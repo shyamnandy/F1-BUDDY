@@ -1,0 +1,26 @@
+{
+  "event_id": "18f36b17-f754-56eb-accf-7522ba2f9805",
+  "schema_version": 1,
+  "event_type": "session_result",
+  "session_key": 11377,
+  "meeting_key": 1295,
+  "driver_number": 3,
+  "source_endpoint": "session_result",
+  "source_timestamp": null,
+  "ingested_at": "2026-11-29T00:00:00+00:00",
+  "producer_id": "contract-samples",
+  "replay_id": "00000000-0000-4000-8000-000000000001",
+  "payload": {
+    "position": 2,
+    "driver_number": 3,
+    "number_of_laps": 51,
+    "points": 18.0,
+    "dnf": false,
+    "dns": false,
+    "dsq": false,
+    "gap_to_leader": 0.196,
+    "duration": 5882.339,
+    "meeting_key": 1295,
+    "session_key": 11377
+  }
+}

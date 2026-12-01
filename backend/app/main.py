@@ -49,7 +49,7 @@ def create_app(database_url: str | None = None, cors_origins: list[str] | None =
         finally:
             app.state.pool.close()
 
-    app = FastAPI(title="F1 Telemetry Intelligence API", version="0.7.0", lifespan=lifespan)
+    app = FastAPI(title="F1 Telemetry Intelligence API", version="0.8.0", lifespan=lifespan)
     app.state.telemetry_topic = telemetry_topic or os.environ.get("KAFKA_TOPIC_TELEMETRY", "f1.telemetry.raw")
     app.state.auth = auth_settings(admin_password_hash, jwt_secret)
     app.state.login_limiter = RateLimiter(limit=LOGIN_ATTEMPTS_PER_MINUTE, window_s=60)

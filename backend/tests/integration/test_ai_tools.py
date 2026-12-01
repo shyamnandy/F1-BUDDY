@@ -3,6 +3,8 @@ VER's clean laps are 28-30 (107.370, 107.307, 107.290 s), RUS's fastest clean la
 lap-28 gap is 0.365 s, and the Safety Cars cover laps 31-35 and 36-38."""
 
 import json
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from psycopg_pool import ConnectionPool
@@ -46,10 +48,19 @@ def test_the_context_names_the_session_roster_periods_and_limitations(env):
     assert "3.7 Hz" in text and "No DRS" in text
 
 
+def test_the_context_says_which_page_and_lap_the_user_is_looking_at(env):
+    assert "The user is on the Driver Comparison page, looking at the race at lap 30 of 51." in context_block(
+        env.ai, page="compare", at_lap=30)
+    assert "The user is on the Overview page." in context_block(env.ai, page="overview")
+    assert "The user is looking at the race at lap 30 of 51." in context_block(env.ai, at_lap=30)
+    assert "The user is" not in context_block(env.ai)
+
+
 def test_every_tool_of_the_spec_is_declared_with_a_schema():
     names = {d["name"] for d in declarations()}
     assert names == {"get_lap_times", "compare_drivers", "analyze_lap", "analyze_speed", "analyze_braking",
-                     "analyze_throttle", "analyze_rpm", "get_anomalies", "analyze_race_event", "lookup_knowledge"}
+                     "analyze_throttle", "analyze_rpm", "get_anomalies", "analyze_race_event", "lookup_knowledge",
+                     "get_race_result", "get_running_order", "get_race_control"}
     for d in declarations():
         assert d["type"] == "function" and d["parameters"]["type"] == "object" and len(d["description"]) > 40
         assert set(d["parameters"]["required"]) <= set(d["parameters"]["properties"])
@@ -177,3 +188,71 @@ def test_knowledge_is_one_more_tool(env):
 def test_bad_calls_become_error_results_not_exceptions(env, name, arguments, code):
     result = error(env, name, **arguments)
     assert result["error"] == code and (result.get("message") or result.get("details"))
+
+
+def test_the_race_result_is_the_official_classification(env):
+    r = call(env, "get_race_result")
+    first, second = r["classification"][:2]
+    assert (first["acronym"], first["position"], first["points"]) == ("RUS", 1, 25.0)
+    assert (second["acronym"], second["behind_winner_s"]) == ("VER", 0.196)
+    bottas = next(c for c in r["classification"] if c["acronym"] == "BOT")
+    assert (bottas["position"], bottas["status"], bottas["laps"]) == (16, "DNF", 49)
+    assert len(r["classification"]) == 22 and "penalties" in r["evidence"]["source"]
+
+
+def test_the_race_result_narrows_to_drivers(env):
+    assert [(c["acronym"], c["position"]) for c in call(env, "get_race_result", drivers=["HAM", "Leclerc"])[
+        "classification"]] == [("LEC", 4), ("HAM", 6)]
+
+
+def test_the_running_order_is_derived_and_says_so(env):
+    r = call(env, "get_running_order", lap=30)
+    assert [o["acronym"] for o in r["order"][:3]] == ["RUS", "PIA", "VER"] and r["track_status"] == "GREEN"
+    assert r["order"][1]["behind_leader_s"] == 11.548
+    assert (r["fastest_lap_so_far"]["acronym"], r["fastest_lap_so_far"]["time_s"]) == ("RUS", 106.937)
+    assert any("get_race_result" in note for note in r["limitations"])
+
+
+def test_the_running_order_for_chosen_drivers_keeps_their_positions(env):
+    assert [(o["acronym"], o["position"]) for o in call(env, "get_running_order", lap=30, drivers=["VER"])[
+        "order"]] == [("VER", 3)]
+
+
+def test_race_control_finds_the_penalty(env):
+    r = call(env, "get_race_control", kind="penalties")
+    assert r["total"] == 1 and r["messages"][0]["lap"] == 51
+    assert "10 SECOND TIME PENALTY FOR CAR 43 (COL)" in r["messages"][0]["message"]
+
+
+def test_race_control_by_driver_reads_car_numbers_from_the_text(env):
+    assert [m["lap"] for m in call(env, "get_race_control", kind="investigations", driver="BOR")[
+        "messages"]] == [41, 48, 51]
+    assert [m["lap"] for m in call(env, "get_race_control", kind="track_limits", driver="5")[
+        "messages"]] == [42, 51, 51]
+
+
+def test_race_control_caps_long_lists_and_hides_blue_flags_unless_asked(env):
+    flags = call(env, "get_race_control", kind="flags")
+    assert (flags["total"], flags["returned"]) == (85, 25)
+    assert not any("BLUE FLAG" in m["message"] for m in call(env, "get_race_control", laps="25-30")["messages"])
+    assert call(env, "get_race_control", kind="safety_car")["total"] == 4
+    assert any("get_race_result" in note for note in call(env, "get_race_control")["limitations"])
+
+
+def test_a_penalty_for_ignoring_blue_flags_is_not_hidden_with_the_blue_flags(env):
+    # m8: blue flags were dropped by their text, so "all" also hid a stewards' penalty that mentions them.
+    at = datetime(2026, 9, 26, 12, 30, tzinfo=UTC)
+    messages = [
+        {"date": at, "lap_number": 40, "category": "Flag", "flag": "BLUE", "driver_number": 14,
+         "message": "WAVED BLUE FLAG FOR CAR 14 (ALO) TIMED AT 12:30:00"},
+        {"date": at + timedelta(minutes=5), "lap_number": 42, "category": "Other", "flag": None, "driver_number": 14,
+         "message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 14 (ALO) - IGNORING BLUE FLAGS"},
+    ]
+    staged = ToolEnv(env.pool, replace(env.ai, analytics=replace(env.ai.analytics, race_control=messages)))
+    assert [m["lap"] for m in call(staged, "get_race_control")["messages"]] == [42]
+    assert [m["lap"] for m in call(staged, "get_race_control", kind="penalties")["messages"]] == [42]
+    assert [m["lap"] for m in call(staged, "get_race_control", kind="flags")["messages"]] == [40]
+
+
+def test_a_lap_beyond_the_race_is_an_error_result(env):
+    assert error(env, "get_running_order", lap=60)["error"] == "unavailable"

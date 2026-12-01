@@ -27,6 +27,7 @@ class EventType(StrEnum):
     PIT = "pit"
     RACE_CONTROL = "race_control"
     WEATHER = "weather"
+    SESSION_RESULT = "session_result"  # the official classification (positions, gaps, retirements, points)
 
 
 SOURCE_ENDPOINT = {
@@ -38,6 +39,7 @@ SOURCE_ENDPOINT = {
     EventType.PIT: "pit",
     EventType.RACE_CONTROL: "race_control",
     EventType.WEATHER: "weather",
+    EventType.SESSION_RESULT: "session_result",
 }
 
 # The record's own timestamp field, if it has one.
@@ -50,6 +52,7 @@ TIMESTAMP_FIELD = {
     EventType.PIT: "date",
     EventType.RACE_CONTROL: "date",
     EventType.WEATHER: "date",
+    EventType.SESSION_RESULT: None,
 }
 
 # OpenF1 has returned the same race-control message with different characters (an en dash once

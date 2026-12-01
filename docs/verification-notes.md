@@ -36,7 +36,7 @@ How the checks were made: OpenF1 was queried directly, always under its free lim
 | OpenF1 terms | Personal, educational, non-commercial; unofficial | Confirmed. Credit "not required, appreciated". The site footer says "Licensed under CC BY-NC-SA 4.0" | openf1.org | Credit OpenF1 in the README and the fixtures folder; keep the project non-commercial |
 | OpenF1 `pit` | Table used `pit_duration` | `pit_duration` is **deprecated and will be removed at the end of the 2026 season**; use `lane_duration`. `stop_duration` exists from the 2024 US GP onwards and can be null | /docs, Pit | Change `pit_stops` columns (§6) |
 | OpenF1 `drivers` | n/a | `country_code` is deprecated (null for all 22 drivers in 2026) | /docs, Drivers | Don't use it |
-| OpenF1 endpoints | 8 endpoints used | 18 exist; `session_result` (official classification, DNF flags) and `starting_grid` could replace guesses made from `laps` | /docs | Optional later; MVP unchanged |
+| OpenF1 endpoints | 8 endpoints used | 18 exist; `session_result` (official classification, DNF flags) and `starting_grid` could replace guesses made from `laps` | /docs | `session_result` added in Phase 8 (§12) |
 | Gemini free models | `gemini-3.8-flash` default, `gemini-4-hydrogen` free | Both still free; also `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`. Gemini 4 Carbon, Argon and Neon and 3.1 Pro are paid only | Google AI Studio docs plus dated third-party readings | No change to models |
 | Gemini free limits | Not published; "check AI Studio" | Google still doesn't publish them. Readings from AI Studio in Oct–Nov 2026, plus one measured 429 error: **flash-class models (3.8 Flash, 3.6 Flash, 4 Hydrogen) 5 requests/min, 250k input tokens/min, 20 requests/day each**; Flash-Lite 10–15 requests/min and 500/day. Per project, reset at midnight Pacific | scriptbyai.com (2026-11-18), imisofts.com (2026-10-21), fyve.co.jp measured 429 (2026-11-13), ai.google.dev rate-limits page | At 2–3 calls per question that is about 7–10 new questions a day on the default model. §11.8's cap rule needs changing (§6). Confirm on the user's own AI Studio page in Phase 7 |
 | Groq (alternative considered) | Not in spec | Free, no card, doesn't train on API data; but only 8k tokens/min and 200k tokens/day on its free models, and `gpt-oss-120b` can't make parallel tool calls | console.groq.com docs | Rejected; Gemini stays (user decision 2026-11-29) |
@@ -392,3 +392,70 @@ Both replays were started through `producer_commands` and cover the full 22-car 
 - **Overload memory:** an overloaded model is skipped for 5 minutes, in memory, so later questions don't each wait out the timeout.
 - **Migrations:** the local database had not been migrated to 0005. The API would have failed on its first real question, because `choose_model` reads `exhausted_at`. Every deployment must run `python -m app.database.migrate` (Phase 9 checklist).
 
+---
+
+## 12. Running order and the official result (Phase 8, 2026-11-30)
+
+**The question:** who won, and what's the order at any lap? The pipeline ingested no position data, so two ways of deriving the order from lap timing were compared with OpenF1's official classification (`session_result`, fetched once).
+
+| Method | Winner | P1–P2 gap | Other differences from the official result |
+|---|---|---|---|
+| Line-crossing timestamps (`date_start` + `lap_duration` of the last lap) | VER | 0.003 s | Close pairs out of order (timestamps jitter by about ±0.3 s, §3.4) |
+| Sum of official lap times | RUS ✅ | 0.316 s | Bortoleto 13th instead of 15th (a time penalty); Piastri 14th instead of 13th |
+| **Official classification** | **RUS** | **0.196 s** | Includes penalties, retirements and points |
+
+**Decision (agreed with the user):**
+- **Ingest `session_result`** as a ninth event type on the reference topic: producer, contract sample, consumer table `session_results` (migration 0007), and `GET /api/sessions/{key}/results`.
+- **Derive the lap-by-lap order** for the dashboard from summed lap times, labelled "order on track, from lap times; penalties appear in the final classification".
+
+**Shapes in the data** (22 rows for the MVP race):
+- `position` is null for unclassified cars (6 retirements).
+- **A retired car can still be classified:** Bottas (DNF after 49 of 51 laps) is 16th, having covered enough of the race distance.
+- `gap_to_leader` and `duration` are numbers here. OpenF1 also uses text ("+1 LAP") and lists (qualifying parts), so the payload accepts all three, and the table keeps numbers and text in separate columns.
+
+**End to end:** a short backfill fetched `session_result` with the reference data:
+- **Reference topic:** 1,431 messages, of which 22 were inserted and 1,409 were duplicates.
+- **Telemetry:** 138 duplicates.
+- **Consumer:** no failures.
+
+---
+
+## 13. Race state (Phase 8 slice 1, 2026-12-01)
+
+`GET /api/sessions/{key}/state` on the full race, checked against the stored stints, laps, pit and race-control rows.
+
+**Stints at the lap-36 pit-lane pass.** Race control sent the field through the pit lane on lap 36 (§3.6). OpenF1 closes each of those cars' stints there and opens a new one on lap 37 with the same compound and the tyre age running on: RUS has softs from new on laps 32–36, then softs at age 5 on laps 37–51.
+- **Rule:** a new stint is the same set of tyres, not a stop, when the compound is unchanged and `tyre_age_at_start` equals the previous stint's start age plus its laps. On lap 37, 15 cars match it: exactly the 15 lap-36 pit rows with a lane time of 15.0–16.5 s and no `stop_duration`.
+- **A real stop in the same pass still counts:** LAW (lane 23.7 s, stationary 5.7 s) went from mediums to new softs and has 2 stops. SAI's lap-31 change to a used soft set (age 4, not the 14 a continuation would have) is a stop too.
+- **Result at lap 51:** the leaders show 1 stop, not 2, and tyre age 20 (the lap-37 stint's start age already runs on, so the age needs no fix).
+
+**Lap times without `lap_duration`.** The rule falls back to the next lap's `date_start` minus this lap's. In this race it never applies: all 7 laps without a duration (§3.4) are a car's last lap (STR 8, ALO 21, ALB 30, NOR and GAS 36, COL 37, BOT 50), with no next lap. They count as not completed, so each of those cars stands at its last timed lap. The fallback is for sessions where a lap mid-race has no duration (a unit test pins it); such a time carries the ±0.3 s `date_start` jitter (§3.4). The fastest lap uses `lap_duration` only.
+
+**Values** (order from summed lap times; the official result has RUS ahead by 0.196 s, §12):
+
+| Lap | Race time | Track status (latest message) | Top three | Also |
+|---|---|---|---|---|
+| 30 | 3,235.441 s (53:55) | Green flag (YELLOW IN TRACK SECTOR 6) | RUS, PIA +11.548, VER +12.625 | RUS on a medium aged 32 laps (it started on a two-lap-old set), no stops. Fastest lap so far: RUS 1:46.937 on lap 30. 3 OUT (ALB, ALO, STR). Two messages share 11:57:46; the one OpenF1 lists last (YELLOW 6, after DOUBLE YELLOW 7) wins |
+| 33 | 3,732.054 s (1:02:12) | Safety Car (CLEAR IN TRACK SECTOR 9) | RUS, PIA +0.709, VER +1.468 | The field bunched behind the Safety Car; the leaders on 1 stop with two-lap-old tyres |
+| 51 | 5,882.502 s (1:38:02) | Chequered flag (SESSION FINISHED) | RUS, VER +0.316, HAD +10.798 | Fastest lap RUS 1:44.916 on lap 49. 7 OUT: BOT (49 laps), COL (36), GAS and NOR (35), ALB (29), ALO (20), STR (7). BOT is OUT on the lap chart but 16th in the official classification (§12) |
+
+**Saved example answers:** `python scripts/dev.py ai-examples --session 11377` on `gemini-3.5-flash-lite` saved 12 of 13, all verified: the 6 Fan questions and 6 of 7 Race Engineer ones. The Race Engineer "Data trust" question, first worded "Which of the winner's laps are left out of the analysis, and why?", came back with no answer after five tool calls. It was reworded to "What can't this race's data tell us, and why?", which one `lookup_knowledge` call (topic `data_limitations`) answers. A second run with `--persona engineer`, which asks only the questions without a saved answer, saved it, verified, on 2026-12-01 (one tool round, one `lookup_knowledge` call). All 13 examples now have a saved answer.
+
+**Browser check** ([scripts/browser_check.py](../scripts/browser_check.py), Playwright 1.65.2 Chromium in its container, against Vite and the local API):
+
+```json
+{
+  "strip_default": "Baku, Azerbaijan | 2026 Race · 26 Sep 2026 | Lap 51 / 51 | Race time 1:38:02 | Chequered flag | SESSION FINISHED | Air 26.5 °C · Track 40.1 °C · Dry · Wind 1.2 m/s SW | HISTORICAL REPLAY",
+  "order_rows": 22,
+  "strip_lap33": "Baku, Azerbaijan | 2026 Race · 26 Sep 2026 | Lap 33 / 51 | Race time 1:02:12 | Safety Car | CLEAR IN TRACK SECTOR 9 | Air 26.2 °C · Track 42.8 °C · Dry · Wind 0.5 m/s NW | HISTORICAL REPLAY",
+  "saved_question": "Who won the race, and by how much?",
+  "saved_answer_shown": true,
+  "phone_overflow_px": 0,
+  "console_errors": []
+}
+```
+
+- Every expectation was met: no console errors; "Lap 51 / 51" and "Chequered flag" by default; "Safety Car" at lap 33; 22 rows; the saved answer shown without a model call; nothing wider than a 390 px phone.
+- **Screenshots:** [Fan, dark](screenshots/phase8-s1-fan-dark.png), [Race Engineer, light, lap 33, VER](screenshots/phase8-s1-engineer-light.png), [a saved answer in the docked assistant](screenshots/phase8-s1-assistant.png), [the phone page](screenshots/phase8-s1-phone-page.png) and [the phone's assistant sheet](screenshots/phase8-s1-phone.png).
+- **Vite refuses the container:** it answers 403 to a Host header it doesn't know, so `host.docker.internal` must be allowed with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=host.docker.internal` (frontend README).
+- **Fonts:** the container has neither SF Pro nor Segoe UI, and its fallback font has no semibold, so semibold text looks regular in the screenshots.

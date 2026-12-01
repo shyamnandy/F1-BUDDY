@@ -10,11 +10,12 @@ FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "openf1" / "11377"
 REPLAY_ID = uuid.UUID("00000000-0000-4000-8000-0000000000aa")
 TEST_NAMESPACE = uuid.UUID("5f0c8a1e-6f4b-4c39-9a63-2a1f0b7f3c11")
 ENDPOINT = {"car_data": "car_data", "session": "sessions", "driver": "drivers", "lap": "laps", "stint": "stints",
-            "pit": "pit", "race_control": "race_control", "weather": "weather"}
+            "pit": "pit", "race_control": "race_control", "weather": "weather", "session_result": "session_result"}
 TIMESTAMP_FIELD = {"car_data": "date", "session": "date_start", "driver": None, "lap": "date_start", "stint": None,
-                   "pit": "date", "race_control": "date", "weather": "date"}
+                   "pit": "date", "race_control": "date", "weather": "date", "session_result": None}
 FILE_TYPE = {"sessions.json": "session", "drivers.json": "driver", "laps.json": "lap", "stints.json": "stint",
-             "pit.json": "pit", "race_control.json": "race_control", "weather.json": "weather"}
+             "pit.json": "pit", "race_control.json": "race_control", "weather.json": "weather",
+             "session_result.json": "session_result"}
 
 
 def load(name):

@@ -7,6 +7,7 @@ of the same session writes nothing. Each writer returns the keys it newly insert
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -68,10 +69,19 @@ SPECS: dict[str, TableSpec] = {
         ("track_temperature", "float8"), ("humidity", "float8"), ("pressure", "float8"), ("rainfall", "smallint"),
         ("wind_direction", "smallint"), ("wind_speed", "float8")),
         ("session_key", "date"), upsert=True),
+    "session_result": TableSpec("session_results", (
+        ("session_key", "int"), ("driver_number", "smallint"), ("position", "smallint"), ("number_of_laps", "smallint"),
+        ("points", "real"), ("dnf", "bool"), ("dns", "bool"), ("dsq", "bool"), ("duration_s", "float8"),
+        ("gap_to_leader_s", "float8"), ("gap_to_leader", "text")),
+        ("session_key", "driver_number"), upsert=True),
 }
 
 # Event types whose rows reference session_drivers (and so may need a parent stub).
-DRIVER_CHILD_TYPES = ("car_data", "lap", "stint", "pit")
+DRIVER_CHILD_TYPES = ("car_data", "lap", "stint", "pit", "session_result")
+
+
+def _number(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
 def row_for(event: Event) -> tuple[Any, ...]:
@@ -80,6 +90,12 @@ def row_for(event: Event) -> tuple[Any, ...]:
     for column, _ in SPECS[event.event_type].columns:
         if column in ("event_id", "replay_id", "ingested_at"):
             values.append(getattr(event, column))
+        elif column in ("duration_s", "gap_to_leader_s"):  # numeric only; other shapes go to gap_to_leader
+            values.append(_number(payload.get(column.removesuffix("_s"))))
+        elif column == "gap_to_leader":
+            raw = payload.get("gap_to_leader")
+            values.append(None if raw is None or _number(raw) is not None
+                          else raw if isinstance(raw, str) else json.dumps(raw))
         elif column == "is_stop":
             # A recorded stationary time means a real stop; otherwise analytics decides later (pit-lane passes).
             values.append(True if payload.get("stop_duration") is not None else None)

@@ -1,16 +1,19 @@
 import { ApiError } from "../api/client";
 import { useHealth, useReplayStatus } from "../hooks/queries";
 import { formatCount } from "../utils/format";
+import { Card } from "./ui/Card";
 
 type Tone = "good" | "bad" | "neutral";
 
+// Status colours mark the dot only: the words carry the meaning and stay in text-fg for contrast.
+const DOT: Record<Tone, string> = { good: "bg-green", bad: "bg-red", neutral: "bg-muted" };
+
 function Row({ label, value, tone }: { label: string; value: string; tone: Tone }) {
-  const dot = { good: "bg-emerald-400", bad: "bg-rose-500", neutral: "bg-zinc-500" }[tone];
   return (
-    <div className="flex items-center justify-between gap-4 py-1.5">
-      <dt className="text-sm text-zinc-400">{label}</dt>
-      <dd className="flex items-center gap-2 text-sm">
-        <span aria-hidden className={`h-2 w-2 rounded-full ${dot}`} />
+    <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
+      <dt className="text-[13px] text-muted">{label}</dt>
+      <dd className="flex items-center gap-2 text-[15px] text-fg">
+        <span aria-hidden="true" className={`size-2 rounded-full ${DOT[tone]}`} />
         <span>{value}</span>
       </dd>
     </div>
@@ -26,29 +29,34 @@ export function PipelineStatus() {
   const pending = health.isPending;
   // An HTTP error (e.g. 503) means the API answered and the database is down; a failed request means no API.
   const apiUnreachable = health.isError && !(health.error instanceof ApiError);
+  const broker = status?.consumer.broker_connected;
+  const consumer = status?.consumer.alive;
+  const producer = status?.producer.alive;
 
   return (
-    <section aria-label="Pipeline status" className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-300">Pipeline</h2>
-      <dl className="divide-y divide-zinc-800">
+    <Card title="Pipeline status" className="min-w-0">
+      <dl className="tabular divide-y divide-line">
         <Row label="API" value={pending ? "Checking…" : apiUnreachable ? "Unreachable" : "Online"}
           tone={pending ? "neutral" : apiUnreachable ? "bad" : "good"} />
-        <Row label="Database" value={pending ? "Checking…" : health.data ? "Online" : apiUnreachable ? "Unknown" : "Down"}
+        <Row label="Database"
+          value={pending ? "Checking…" : health.data ? "Online" : apiUnreachable ? "Unknown" : "Down"}
           tone={pending || apiUnreachable ? "neutral" : health.data ? "good" : "bad"} />
-        <Row label="Kafka broker" value={status?.consumer.broker_connected ? "Connected" : status ? "Not reachable" : "—"}
-          tone={status?.consumer.broker_connected ? "good" : status ? "bad" : "neutral"} />
-        <Row label="Consumer" value={status?.consumer.alive ? `Online · lag ${formatCount(lag)}` : status ? "Offline" : "—"}
-          tone={status?.consumer.alive ? "good" : status ? "bad" : "neutral"} />
-        <Row label="Producer" value={status?.producer.alive ? `Online · ${status.producer.state ?? "idle"}` : status ? "Offline" : "—"}
-          tone={status?.producer.alive ? "good" : status ? "bad" : "neutral"} />
+        <Row label="Kafka broker" value={broker ? "Connected" : status ? "Not reachable" : "—"}
+          tone={broker ? "good" : status ? "bad" : "neutral"} />
+        <Row label="Consumer" value={consumer ? `Online · lag ${formatCount(lag)}` : status ? "Offline" : "—"}
+          tone={consumer ? "good" : status ? "bad" : "neutral"} />
+        <Row label="Producer"
+          value={producer ? `Online · ${status?.producer.state ?? "idle"}` : status ? "Offline" : "—"}
+          tone={producer ? "good" : status ? "bad" : "neutral"} />
       </dl>
       {status?.run && (
-        <p className="mt-3 text-xs text-zinc-400">
+        <p className="tabular mt-3 text-[13px] text-muted">
           Latest replay {status.run.status.toLowerCase()} ·{" "}
-          {formatCount(status.progress?.processed ?? 0)} events persisted of {formatCount(status.run.events_published)} published
-          {status.run.error && <span className="block text-rose-400">{status.run.error}</span>}
+          {formatCount(status.progress?.processed ?? 0)} events persisted
+          of {formatCount(status.run.events_published)} published
+          {status.run.error && <span className="mt-1 block text-fg">{status.run.error}</span>}
         </p>
       )}
-    </section>
+    </Card>
   );
 }

@@ -26,6 +26,8 @@ EXPECTED_FIELDS: dict[str, tuple[str, ...]] = {
                      "lap_number", "message"),
     "weather": ("session_key", "meeting_key", "date", "air_temperature", "track_temperature", "humidity",
                 "pressure", "rainfall", "wind_direction", "wind_speed"),
+    "session_result": ("session_key", "meeting_key", "driver_number", "position", "number_of_laps", "points", "dnf",
+                       "dns", "dsq", "duration", "gap_to_leader"),
 }
 
 PLACEHOLDER = 104  # brake/throttle value meaning "no valid reading"

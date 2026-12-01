@@ -32,7 +32,7 @@ class Model:
         self.script, self.requests = list(script), []
 
     def create(self, *, model, system, history, tools, thinking_level):
-        self.requests.append({"model": model, "history": list(history), "tools": tools})
+        self.requests.append({"model": model, "system": system, "history": list(history), "tools": tools})
         item = self.script.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -115,6 +115,12 @@ def test_invalid_arguments_go_back_to_the_model_as_an_error_result():
 def test_a_question_needing_no_tools_is_one_call():
     result = loop(Model(answer("Blue flags tell a lapped driver to let a faster car through.")))[0].run("q", "ctx")
     assert (result.model_calls, result.intent, result.tool_calls) == (1, "general", [])
+
+
+def test_the_loop_sends_the_persona_prompt():
+    model = Model(answer("Russell won."))
+    AgentLoop(model, Quota(), tool(), declarations=[], system_prompt="FAN PROMPT").run("Who won?", "ctx")
+    assert model.requests[0]["system"] == "FAN PROMPT"
 
 
 # ------------------------------------------------------------------ quota and errors

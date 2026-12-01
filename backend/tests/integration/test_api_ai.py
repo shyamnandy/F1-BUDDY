@@ -1,5 +1,6 @@
 """POST /api/ai/query (spec §11.6, §11.8) on the recorded MVP session, with a scripted model instead of Gemini."""
 
+import json
 from datetime import datetime
 
 import psycopg
@@ -37,6 +38,7 @@ class Model:
 
     def create(self, **kwargs):
         self.requests += 1
+        self.last = kwargs
         if not self.script:
             raise ModelUnavailable("nothing scripted")
         item = self.script.pop(0)
@@ -70,6 +72,7 @@ def ask(client, question, **extra):
 
 BEST_LAP = [calls(("get_lap_times", {"drivers": ["VER"], "clean_only": True})),
             answer("**Observed:** VER's fastest clean lap was 1:47.290, on lap 30.")]
+Q = "What was Verstappen's best clean lap?"
 
 
 def test_a_question_is_answered_with_its_tools_evidence_and_grounding(api):
@@ -121,6 +124,40 @@ def test_answers_from_an_older_prompt_or_tool_version_are_not_served(api):
     model.script += [answer("Fresh answer.")]
     body = ask(client, "What was Verstappen's best clean lap?", drivers=[3]).json()
     assert body["cached"] is False and body["answer_markdown"] == "Fresh answer."
+
+
+def test_the_persona_is_logged_and_defaults_to_fan(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    assert ask(client, Q, drivers=[3]).json()["persona"] == "fan"
+    assert "**What happened**" in model.last["system"]  # the Fan prompt is what reaches the model
+    with psycopg.connect(db) as conn:
+        assert conn.execute("SELECT persona FROM ai_query_log").fetchone() == ("fan",)
+
+
+def test_the_question_carries_the_persona_prompt_and_the_page_context(api):
+    client, model, _ = api
+    model.script += BEST_LAP
+    ask(client, Q, drivers=[3], persona="engineer", page="compare", at_lap=30)
+    assert "**Observed**" in model.last["system"]
+    assert "Driver Comparison page, looking at the race at lap 30" in json.dumps(model.last["history"][0])
+
+
+def test_the_cache_keeps_personas_pages_and_laps_apart(api):
+    client, model, _ = api
+    client.app.state.ai_ip_limiter = RateLimiter(limit=10, window_s=3600)  # four misses would pass the fixture's 3/hour
+    model.script += BEST_LAP
+    same = {"persona": "engineer", "page": "overview", "at_lap": 30}
+    ask(client, Q, drivers=[3], **same)
+    cached = ask(client, Q, drivers=[3], **same).json()
+    assert cached["cached"] is True and cached["persona"] == "engineer"
+    for changed in ({**same, "persona": "fan"}, {**same, "page": "driver"}, {**same, "at_lap": 31}):
+        assert ask(client, Q, drivers=[3], **changed).status_code == 503  # a miss reaches the empty scripted model
+
+
+@pytest.mark.parametrize("extra", [{"persona": "boss"}, {"page": "settings"}, {"at_lap": 0}])
+def test_a_bad_persona_page_or_lap_is_refused(api, extra):
+    assert ask(api[0], "Who won?", **extra).status_code == 422
 
 
 def test_an_unverified_answer_is_flagged_and_never_cached(api):

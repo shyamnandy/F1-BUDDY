@@ -17,9 +17,17 @@ def sample(name):
     return json.loads((CONTRACTS / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def test_all_eight_event_types_have_a_sample():
+def test_all_nine_event_types_have_a_sample():
     assert [path.stem for path in SAMPLES] == [
-        "car_data", "driver", "lap", "pit", "race_control", "session", "stint", "weather"]
+        "car_data", "driver", "lap", "pit", "race_control", "session", "session_result", "stint", "weather"]
+
+
+def test_a_classification_row_from_another_kind_of_session_is_accepted():
+    # Races use numbers; OpenF1 also sends "+1 LAP" for lapped cars and lists for qualifying parts.
+    sample = json.loads((CONTRACTS / "session_result.json").read_text(encoding="utf-8"))
+    sample["payload"].update(gap_to_leader="+1 LAP", duration=[90.1, 89.7, None])
+    event = validate_event(sample)
+    assert event.payload.gap_to_leader == "+1 LAP" and event.payload.duration == [90.1, 89.7, None]
 
 
 @pytest.mark.parametrize("path", SAMPLES, ids=lambda path: path.stem)

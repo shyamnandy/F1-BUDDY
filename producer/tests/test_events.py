@@ -148,3 +148,11 @@ def test_event_serialises_to_plain_json():
     assert data["replay_id"] == str(REPLAY_ID)
     assert data["event_type"] == "car_data"
     assert data["payload"]["speed"] == 323
+
+
+def test_the_official_classification_is_a_reference_event_without_a_timestamp():
+    from app.events import SOURCE_ENDPOINT, TIMESTAMP_FIELD, EventType
+
+    assert SOURCE_ENDPOINT[EventType.SESSION_RESULT] == "session_result"
+    assert TIMESTAMP_FIELD[EventType.SESSION_RESULT] is None
+

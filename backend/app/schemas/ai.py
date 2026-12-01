@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 MAX_QUESTION = 500
+
+Persona = Literal["fan", "engineer"]
+Page = Literal["overview", "driver", "compare", "anomalies", "replay", "assistant"]
 
 
 class AiQuery(BaseModel):
@@ -15,6 +18,9 @@ class AiQuery(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION)
     drivers: list[int] = Field(default_factory=list, max_length=5)
     laps: list[int] = Field(default_factory=list, max_length=10)
+    persona: Persona = "fan"
+    page: Page | None = None
+    at_lap: int | None = Field(None, ge=1, le=200)
 
     @field_validator("question")
     @classmethod
@@ -50,3 +56,23 @@ class AiAnswer(BaseModel):
     fallback_used: bool
     cached: bool
     cached_at: datetime | None
+    persona: str
+
+
+class SavedAnswer(BaseModel):
+    answer_markdown: str
+    answered_at: datetime
+    model: str | None
+    limitations: list[str]
+
+
+class ExampleItem(BaseModel):
+    segment: str
+    question: str
+    saved: SavedAnswer | None
+
+
+class AiExamples(BaseModel):
+    session_key: int
+    persona: Persona
+    items: list[ExampleItem]

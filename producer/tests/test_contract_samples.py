@@ -12,7 +12,7 @@ from app.contract_samples import FIXTURES, write_samples
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "events"
 EVENT_FILES = ["car_data.json", "driver.json", "lap.json", "pit.json", "race_control.json",
-               "session.json", "stint.json", "weather.json"]
+               "session.json", "session_result.json", "stint.json", "weather.json"]
 
 
 def test_there_is_one_committed_sample_per_event_type():

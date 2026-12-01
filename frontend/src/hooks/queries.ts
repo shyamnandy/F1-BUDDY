@@ -1,12 +1,33 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
-import { apiGet } from "../api/client";
-import type { Driver, Health, Lap, ReplayStatus, SessionList, Telemetry } from "../api/types";
+import { apiGet, apiPost } from "../api/client";
+import type {
+  AiAnswer, AiExamples, AiQuery, Driver, Health, Lap, Persona, RaceState, ReplayStatus, RunStatus, SessionDetail,
+  SessionList, Telemetry,
+} from "../api/types";
 
 const STATUS_POLL_MS = 5000;
+const ACTIVE_RUN_POLL_MS = 2000;
+const ACTIVE_RUN_STATES: ReadonlySet<RunStatus> = new Set(["STARTING", "RUNNING", "PAUSED", "STOPPING"]);
 
 export const useSessions = () =>
   useQuery({ queryKey: ["sessions"], queryFn: () => apiGet<SessionList>("/api/sessions") });
+
+export const useSession = (sessionKey?: number) =>
+  useQuery({
+    queryKey: ["session", sessionKey],
+    queryFn: () => apiGet<SessionDetail>(`/api/sessions/${sessionKey}`),
+    enabled: sessionKey !== undefined,
+  });
+
+/** The race at a lap or a replay-clock instant; the previous moment stays on screen while the next one loads. */
+export const useRaceState = (sessionKey: number | undefined, moment: { lap?: number; at?: string }) =>
+  useQuery({
+    queryKey: ["state", sessionKey, moment.lap ?? null, moment.at ?? null],
+    queryFn: () => apiGet<RaceState>(`/api/sessions/${sessionKey}/state`, { lap: moment.lap, at: moment.at }),
+    enabled: sessionKey !== undefined,
+    placeholderData: keepPreviousData,
+  });
 
 export const useDrivers = (sessionKey?: number) =>
   useQuery({
@@ -22,20 +43,40 @@ export const useLaps = (sessionKey?: number, driverNumber?: number) =>
     enabled: sessionKey !== undefined && driverNumber !== undefined,
   });
 
+/**
+ * One driver's lap of telemetry. The previous answer stays on screen while the next one loads (smooth scrubbing);
+ * it may be another driver's or session's, so callers check `isPlaceholderData` against what they asked for.
+ */
 export const useLapTelemetry = (sessionKey?: number, driverNumber?: number, lapNumber?: number) =>
   useQuery({
     queryKey: ["telemetry", sessionKey, driverNumber, lapNumber],
     queryFn: () =>
       apiGet<Telemetry>("/api/telemetry", { session_key: sessionKey, driver_number: driverNumber, lap_number: lapNumber }),
     enabled: sessionKey !== undefined && driverNumber !== undefined && lapNumber !== undefined,
+    placeholderData: keepPreviousData,
   });
+
+/** The suggested questions for a persona, with any answers saved ahead of time. */
+export const useAiExamples = (sessionKey: number | undefined, persona: Persona) =>
+  useQuery({
+    queryKey: ["ai-examples", sessionKey, persona],
+    queryFn: () => apiGet<AiExamples>("/api/ai/examples", { session_key: sessionKey, persona }),
+    enabled: sessionKey !== undefined,
+  });
+
+export const useAskAssistant = () =>
+  useMutation({ mutationFn: (query: AiQuery) => apiPost<AiAnswer>("/api/ai/query", query) });
 
 export const useHealth = () =>
   useQuery({ queryKey: ["health"], queryFn: () => apiGet<Health>("/health"), refetchInterval: STATUS_POLL_MS });
+
+/** True while a replay is under way (or about to start or stop), when its progress changes quickly. */
+export const isRunActive = (status?: ReplayStatus): boolean =>
+  status?.run != null && ACTIVE_RUN_STATES.has(status.run.status);
 
 export const useReplayStatus = () =>
   useQuery({
     queryKey: ["replay-status"],
     queryFn: () => apiGet<ReplayStatus>("/api/replay/status"),
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: (query) => (isRunActive(query.state.data) ? ACTIVE_RUN_POLL_MS : STATUS_POLL_MS),
   });

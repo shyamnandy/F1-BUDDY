@@ -16,6 +16,8 @@
                                       print an Argon2id hash of the admin password, for ADMIN_PASSWORD_HASH
     python scripts/dev.py ai-eval --model gemini-3.8-flash --questions 1-6
                                       run golden questions against the Gemini free tier (uses quota; key from .env)
+    python scripts/dev.py ai-examples --session 11377 [--persona fan|engineer]
+                                      save an answer for each example question on the fallback model (uses quota; key from .env)
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
@@ -108,15 +110,24 @@ def env_file_value(name: str) -> str:
     return ""
 
 
-def ai_eval(extra: list[str]) -> int:
+def ai_module(module: str, extra: list[str], keyless: tuple[str, ...]) -> int:
+    """Run an AI module in backend-dev with the Gemini key from .env; the `keyless` options need no key."""
     key = os.environ.get("GEMINI_API_KEY") or env_file_value("GEMINI_API_KEY")
-    if not key and "--list" not in extra:
+    if not key and not any(flag in extra for flag in keyless):
         print("Set GEMINI_API_KEY in .env first (see .env.example).", file=sys.stderr)
         return 2
     cmd = COMPOSE + ["--profile", "tools", "run", "--rm", "--build", "-e", "GEMINI_API_KEY", "backend-dev",
-                     "python", "-m", "app.ai.eval"] + extra
+                     "python", "-m", module] + extra
     print("+ " + " ".join(cmd), flush=True)  # the key travels in the environment, never on the command line
     return subprocess.run(cmd, cwd=ROOT, env={**os.environ, "GEMINI_API_KEY": key}).returncode
+
+
+def ai_eval(extra: list[str]) -> int:
+    return ai_module("app.ai.eval", extra, ("--list", "--help", "-h"))
+
+
+def ai_examples(extra: list[str]) -> int:
+    return ai_module("app.ai.examples", extra, ("--help", "-h"))
 
 
 def backfill(extra: list[str]) -> int:
@@ -141,6 +152,8 @@ def main() -> int:
     p_anomalies.add_argument("--session", required=True)
     sub.add_parser("hash-password")
     sub.add_parser("ai-eval", help="options pass through: --model ..., --questions ..., --list")
+    # add_help=False so `ai-examples --help` reaches the module and prints its own usage.
+    sub.add_parser("ai-examples", add_help=False, help="options pass through: --session ..., --persona ..., --model ...")
     p_backfill = sub.add_parser("backfill")
     p_backfill.add_argument("--session", required=True)
     p_backfill.add_argument("--drivers")
@@ -149,7 +162,7 @@ def main() -> int:
     for name in ("migrate", "test", "fixtures", "contracts"):
         sub.add_parser(name)
     args, passthrough = parser.parse_known_args()
-    if passthrough and args.command != "ai-eval":
+    if passthrough and args.command not in ("ai-eval", "ai-examples"):
         parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
 
     if args.command == "up":
@@ -174,6 +187,8 @@ def main() -> int:
         return tool("backend-dev", ["python", "-m", "app.anomaly_detection.run", "--session", args.session])
     if args.command == "ai-eval":
         return ai_eval(passthrough)
+    if args.command == "ai-examples":
+        return ai_examples(passthrough)
     if args.command == "hash-password":
         return tool("backend-dev", ["python", "-m", "app.auth.passwords"])
     if args.command == "fixtures":

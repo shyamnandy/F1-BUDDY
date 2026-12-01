@@ -1,6 +1,36 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-:root {
-  color-scheme: dark;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+/*
+ * Design tokens (spec §13): "Paddock" light and "Pit Wall" dark, values from the mockups.
+ * --accent-ink is the accent for text and --accent-fill the accent behind white text: the light accent #E8452C
+ * is only 3.95:1 on white, and white text on the dark accent is only 3.28:1, so both fall back to #C2361F.
+ */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --bg: #F5F5F7; --fg: #1D1D1F; --muted: #6E6E73; --line: #E5E5EA; --card: #FFFFFF; --card-line: #ECECF0;
+  --seg: #E8E8ED; --seg-on: #FFFFFF; --strip: #FFFFFF; --dot: #C7C7CC; --bubble: #F2F2F7;
+  --accent: #E8452C; --accent-ink: #C2361F; --accent-fill: #C2361F;
+  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.04);
+  --green: #248A3D; --amber: #B25000; --red: #D70015; --tyre-hard: #FFFFFF; --tyre-hard-ring: #C7C7CC;
 }
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0C0E12; --fg: #ECEEF1; --muted: #8B93A1; --line: #252A33; --card: #151920; --card-line: #1F242D;
+  --seg: #1A1E25; --seg-on: #2C323D; --strip: #11141A; --dot: #3A414D; --bubble: #1C2129;
+  --accent: #FF4F2E; --accent-ink: #FF4F2E; --accent-fill: #C2361F; --shadow: none;
+  --green: #30D158; --amber: #FFD60A; --red: #FF453A; --tyre-hard: #ECEEF1; --tyre-hard-ring: #3A414D;
+}
+:root { --tyre-soft: #FF3B3B; --tyre-medium: #FFD12E; --tyre-inter: #43B047; --tyre-wet: #2F6ECF; --sc: #F2C230; }
+@theme inline {
+  --color-bg: var(--bg); --color-fg: var(--fg); --color-muted: var(--muted); --color-line: var(--line);
+  --color-card: var(--card); --color-card-line: var(--card-line); --color-seg: var(--seg); --color-seg-on: var(--seg-on);
+  --color-strip: var(--strip); --color-bubble: var(--bubble); --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink); --color-accent-fill: var(--accent-fill);
+  --color-green: var(--green); --color-amber: var(--amber); --color-red: var(--red); --color-sc: var(--sc);
+  --shadow-card: var(--shadow);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+}
+body { background: var(--bg); color: var(--fg); }
+.tabular { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

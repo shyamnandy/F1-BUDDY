@@ -70,3 +70,13 @@ def test_zero_track_temperature_is_flagged_as_a_placeholder():
     weather = {"date": "2026-09-26T10:11:59.518000+00:00", "session_key": 11377, "track_temperature": 0.0,
                "air_temperature": 26.2}
     assert quality_flags("weather", weather) == {"track_temperature_placeholder"}
+
+
+def test_session_result_records_get_every_field():
+    # The official classification (OpenF1 session_result); a retired car has no position, gap or duration.
+    record = {"driver_number": 77, "number_of_laps": 49, "points": 0.0, "dnf": True, "dns": False, "dsq": False,
+              "session_key": 11377, "meeting_key": 1295}
+    filled = fill_missing("session_result", record)
+    assert (filled["position"], filled["gap_to_leader"], filled["duration"]) == (None, None, None)
+    assert filled["dnf"] is True and quality_flags("session_result", filled) == set()
+

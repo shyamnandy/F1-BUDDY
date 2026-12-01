@@ -50,9 +50,10 @@ def test_reference_data_is_fetched_for_every_endpoint_of_the_session():
 
     data = Fetcher(client).reference(11377)
 
-    assert [call[0] for call in client.calls] == ["sessions", "drivers", "laps", "stints", "pit", "race_control", "weather"]
+    assert [call[0] for call in client.calls] == ["sessions", "drivers", "laps", "stints", "pit", "race_control", "weather",
+                                                  "session_result"]
     assert all(call[1:] == ("session_key=11377",) for call in client.calls)
-    assert set(data) == {"sessions", "drivers", "laps", "stints", "pit", "race_control", "weather"}
+    assert set(data) == {"sessions", "drivers", "laps", "stints", "pit", "race_control", "weather", "session_result"}
 
 
 def test_car_window_asks_per_driver_inside_the_window_and_merges_by_time():

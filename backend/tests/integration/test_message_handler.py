@@ -39,6 +39,12 @@ def test_every_reference_event_type_is_stored(pool, migrated_database):
     assert (count(migrated_database, "laps"), count(migrated_database, "stints")) == (983, 58)
     assert (count(migrated_database, "race_control_messages"), count(migrated_database, "weather")) == (141, 168)
     assert count(migrated_database, "pit_stops") == 36
+    assert count(migrated_database, "session_results") == 22
+    assert count(migrated_database, "session_results", "position = 1 AND driver_number = 63") == 1  # Russell won
+    assert count(migrated_database, "session_results", "driver_number = 3 AND gap_to_leader_s = 0.196") == 1
+    # Bottas retired but covered enough distance to be classified 16th; Norris retired unclassified.
+    assert count(migrated_database, "session_results", "driver_number = 77 AND dnf AND position = 16") == 1
+    assert count(migrated_database, "session_results", "driver_number = 1 AND dnf AND position IS NULL") == 1
     # Real stops carry stop_duration; pit-lane passes and unknowns stay NULL until analytics decides.
     assert count(migrated_database, "pit_stops", "is_stop") == 17
     assert count(migrated_database, "pit_stops", "is_stop IS NULL") == 19

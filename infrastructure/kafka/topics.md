@@ -5,7 +5,7 @@ Three topics, which uses 3 of the 5 that Aiven's free tier allows (spec §6.1).
 | Topic | Contents | Key | Partitions | Retention |
 |---|---|---|---|---|
 | `f1.telemetry.raw` | `car_data` events | `"{session_key}:{driver_number}"` | 2 | 3 days |
-| `f1.session.reference` | session, driver, lap, stint, pit, race-control and weather events | `"{session_key}"` | 2 | 3 days |
+| `f1.session.reference` | session, driver, lap, stint, pit, race-control, weather and session-result events | `"{session_key}"` | 2 | 3 days |
 | `f1.dlq` | events that failed validation or persistence, plus error headers | original key | 2 | 3 days |
 
 Names can be changed with `KAFKA_TOPIC_TELEMETRY`, `KAFKA_TOPIC_REFERENCE` and `KAFKA_TOPIC_DLQ`. The producer and consumer check at startup that their topics exist, and stop with a clear message if one doesn't.

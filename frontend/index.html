@@ -3,9 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>F1 Telemetry Intelligence</title>
+    <title>Telemetry Intelligence</title>
+    <script>
+      // Pick the theme before the first paint (same order as useTheme: link, remembered choice, device),
+      // so a dark-mode visitor never sees a flash of the light page. Storage may throw (Safari private mode).
+      (function () {
+        var valid = function (t) { return t === "light" || t === "dark"; };
+        try {
+          var theme = new URLSearchParams(location.search).get("theme");
+          if (!valid(theme)) {
+            try { theme = localStorage.getItem("ti.theme"); } catch (e) { theme = null; }
+          }
+          if (!valid(theme)) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          // Leave data-theme unset: the stylesheet's default (light) applies until React sets it.
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-zinc-950 text-zinc-100 antialiased">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

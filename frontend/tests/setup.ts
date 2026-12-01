@@ -10,8 +10,24 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+// jsdom has no matchMedia: a light device that never changes. stubDevice() in helpers.tsx swaps in a
+// controllable one, and vi.unstubAllGlobals() brings this default back.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  addListener: () => {},
+  removeListener: () => {},
+  dispatchEvent: () => false,
+})) as unknown as typeof window.matchMedia;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();  // e.g. a Storage.prototype spy that throws
   vi.useRealTimers();
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });

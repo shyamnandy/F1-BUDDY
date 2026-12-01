@@ -1,0 +1,85 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter, useLocation, useNavigationType } from "react-router";
+import { vi } from "vitest";
+
+import App from "../src/App";
+
+/** A fixture (answered as JSON with 200), or a function that builds the Response from the posted body and URL. */
+export type Answer = unknown | ((body: unknown, url: URL) => Promise<Response>);
+/** Keyed by path for GET ("/api/sessions") or by "POST /path". */
+export type Routes = Record<string, Answer>;
+
+/**
+ * Stubs fetch with the given routes; anything else answers the API's 404 envelope.
+ * `calls` holds path+search for GET and "POST /path" for POST; `posted` holds the parsed POST bodies.
+ */
+export function stubApi(routes: Routes) {
+  const calls: string[] = [];
+  const posted: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = (init?.method ?? "GET").toUpperCase();
+    const key = method === "GET" ? url.pathname : `${method} ${url.pathname}`;
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    if (method === "GET") {
+      calls.push(url.pathname + url.search);
+    } else {
+      calls.push(key);
+      posted.push(body);
+    }
+    const answer = routes[key];
+    if (typeof answer === "function") return (answer as (body: unknown, url: URL) => Promise<Response>)(body, url);
+    if (answer === undefined) {
+      return new Response(JSON.stringify({ error: { code: "not_found", message: "Not found.", details: null } }),
+        { status: 404 });
+    }
+    return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+  return { calls, posted };
+}
+
+/** The whole app at `path`, with a fresh query cache that never retries. `extra` (a LocationProbe) sits beside it. */
+export function renderApp(path = "/", extra?: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+        {extra}
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/** Prints the query string, and whether the last navigation pushed or replaced a history entry (data-nav). */
+export function LocationProbe() {
+  const location = useLocation();
+  const navigation = useNavigationType();
+  return <output data-testid="location" data-nav={navigation}>{location.search}</output>;
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** A device that prefers dark (or light); `change` flips it and notifies listeners like a real media query. */
+export function stubDevice(prefersDark: boolean) {
+  let dark = prefersDark;
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return query === DARK_QUERY ? dark : false; },
+    media: query,
+    onchange: null,
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }) as unknown as MediaQueryList);
+  return {
+    change(nextDark: boolean) {
+      dark = nextDark;
+      listeners.forEach((listener) => listener({ matches: nextDark, media: DARK_QUERY } as MediaQueryListEvent));
+    },
+  };
+}

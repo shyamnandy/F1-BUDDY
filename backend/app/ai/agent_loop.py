@@ -18,7 +18,8 @@ from typing import Any, Protocol
 
 from app.ai.grounding import Grounding, check
 from app.ai.llm_client import ModelClient, ModelUnavailable, QuotaExceeded
-from app.ai.prompts import SYSTEM_PROMPT, first_message, regrounding_message
+from app.ai.prompts import first_message, regrounding_message
+from app.ai.prompts import system_prompt as persona_prompt
 from app.ai.tools.base import ToolOutcome
 
 MAX_CALLS = 4
@@ -28,7 +29,9 @@ BUSY_MESSAGE = "The AI model is busy right now (per-minute limit). Try again in 
 INTENTS = (("compare_drivers", "driver_comparison"), ("analyze_lap", "lap_analysis"),
            ("analyze_speed", "telemetry_analysis"), ("analyze_braking", "telemetry_analysis"),
            ("analyze_throttle", "telemetry_analysis"), ("analyze_rpm", "telemetry_analysis"),
-           ("get_anomalies", "anomalies"), ("analyze_race_event", "race_event"), ("get_lap_times", "lap_times"),
+           ("get_anomalies", "anomalies"), ("analyze_race_event", "race_event"), ("get_race_result", "result"),
+           ("get_running_order", "running_order"), ("get_race_control", "race_control"),
+           ("get_lap_times", "lap_times"),
            ("lookup_knowledge", "knowledge"))
 
 
@@ -67,8 +70,10 @@ def _problem_message(problem: str) -> str:
 class AgentLoop:
     def __init__(self, client: ModelClient, quota: QuotaStore, run_tool: Callable[[str, dict[str, Any]], ToolOutcome],
                  *, declarations: list[dict[str, Any]], thinking_level: str = "low", grounding_retry: bool = True,
-                 max_calls: int = MAX_CALLS, sleep: Callable[[float], None] = time.sleep) -> None:
+                 max_calls: int = MAX_CALLS, sleep: Callable[[float], None] = time.sleep,
+                 system_prompt: str = persona_prompt("engineer")) -> None:
         self.client, self.quota, self.run_tool, self.declarations = client, quota, run_tool, declarations
+        self.system_prompt = system_prompt
         self.thinking_level, self.grounding_retry, self.max_calls, self.sleep = (thinking_level, grounding_retry,
                                                                                   max_calls, sleep)
 
@@ -94,7 +99,7 @@ class AgentLoop:
                 result.failure = "no_answer"
                 return result
             try:
-                turn = self.client.create(model=result.model, system=SYSTEM_PROMPT, history=history,
+                turn = self.client.create(model=result.model, system=self.system_prompt, history=history,
                                           tools=self.declarations, thinking_level=self.thinking_level)
             except QuotaExceeded as exc:
                 if exc.kind == "minute":

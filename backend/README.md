@@ -7,11 +7,12 @@ FastAPI, the Kafka consumer, the analytics engine, anomaly detection, the AI ass
 | Command | What it does |
 |---|---|
 | `python -m app.kafka.consumer_worker` | Consumes `f1.telemetry.raw` and `f1.session.reference` and writes them to Postgres |
-| `uvicorn app.main:app --workers 1` | The API: `/health`, sessions, drivers, laps, telemetry, replay status and analytics |
+| `uvicorn app.main:app --workers 1` | The API: `/health`, sessions, drivers, laps, the official results (`/api/sessions/{key}/results`), telemetry, replay status, analytics, anomalies and the assistant |
 | `python -m app.analytics.corners --session <key>` | Loads turn numbers for the session's circuit (fetches circuit data over the internet) |
 | `python -m app.anomaly_detection.run --session <key>` | Runs anomaly detection for a session and prints what it found |
 | `python -m app.auth.passwords` | Asks for the admin password and prints its Argon2id hash, for `ADMIN_PASSWORD_HASH` |
 | `python -m app.ai.eval --model <m> --questions 1-6` | Golden-question eval against the Gemini free tier (uses quota) |
+| `python -m app.ai.examples --session <key> [--persona fan\|engineer]` | Saves an answer for each example question that has none, on the fallback model (uses quota) |
 | `python -m app.database.migrate` | Applies `migrations/NNNN_*.sql` in order, once each |
 
 On Render all three run in one container ([deploy/render/Dockerfile](../deploy/render/Dockerfile), [scripts/start-render.sh](../scripts/start-render.sh)). In Docker Compose they're separate services.
@@ -45,6 +46,7 @@ Deterministic Python with numpy in [app/analytics/](app/analytics/). The numbers
 | `GET /api/analytics/lap-analysis?session_key=&driver_number=&lap_number=` | One lap: braking zones (turn numbers where verified), throttle, braking, gears and RPM, conditions, and the stint's consistency and degradation |
 | `GET /api/analytics/driver-comparison?session_key=&driver_a=&driver_b=&mode=&laps=` | Two laps aligned by distance: delta curve, time lost or gained per segment, per-zone braking, minimum speed and throttle pick-up, sector deltas, conditions, limitations |
 | `GET /api/analytics/race-events?session_key=` | Each SC, VSC or red-flag period: pace before and after per driver, and the pit stops made during it |
+| `GET /api/sessions/{key}/state?lap=` or `?at=` | The race at the end of a lap, or at a replay-clock instant (resolved to the leader's lap); the last lap by default. See below |
 
 **Comparison modes:**
 - `fastest_clean` (default): each driver's fastest clean lap.
@@ -54,6 +56,14 @@ Deterministic Python with numpy in [app/analytics/](app/analytics/). The numbers
 **Exclusion reasons:** `lap_1`, `pit_out_lap`, `in_lap`, `race_period:SC|VSC|RED`, `no_lap_time`, `telemetry_incomplete`. Clean laps slower than 107 % of the driver's clean median are flagged `slower_than_107pct`, not excluded.
 
 **Caveats:** every lap-level result lists them. Car data is sampled at about 3.7 Hz (20–25 m resolution), brake is on/off only, there's no fuel data, distance comes from integrated speed, and traffic is unknown. Comparisons add case-specific caveats too: different compounds or tyre ages, a recent Safety Car, a lap that isn't clean.
+
+**Race state** (Phase 8; rules in [app/analytics/race_state.py](app/analytics/race_state.py)): `lap`, `total_laps`, `moment`, `race_time_s`, `track_status` (GREEN, SC, VSC, RED or CHEQUERED, with the latest race-control message other than a blue flag), the weather at that moment, the fastest lap so far, and the `order`: per car its position, laps completed, `behind_leader_s`, `laps_behind`, `behind_car_ahead_s`, tyre compound and age, stops and `retired`. `provenance` says where the order, the track status and the weather come from.
+- **The order comes from summed lap times,** so it leaves out penalties; the official classification is `GET /api/sessions/{key}/results`. A lap without `lap_duration` is timed from the next lap's start.
+- **Not every new stint is a stop:** the same compound with the tyre age running on is the same set. OpenF1 starts a stint when the field drives through the pit lane under a Safety Car.
+- **Retired** only when a car is behind on laps and its result says DNF, DNS or DSQ (or, with no result, its last lap was never finished). A car whose latest lap isn't stored yet just ranks lower.
+- **Errors:** before the first lap is complete, 200 with lap 0 and an empty order. `lap` and `at` together, a lap past the end, or an `at` without a timezone: 422.
+
+`GET /api/sessions/{key}` also lists the race `periods` (SC, VSC, red flag, by lap) that the lap slider shades.
 
 ## Anomaly detection (spec §10)
 
@@ -85,7 +95,12 @@ The synthetic race in [tests/integration/synthetic_race.py](tests/integration/sy
 
 ## AI assistant (spec §11)
 
-`POST /api/ai/query {session_key, question, drivers?, laps?}` answers one question about one session from tool results. The numbers come from the analytics, never from the model. Code: [app/ai/](app/ai/).
+`POST /api/ai/query {session_key, question, drivers?, laps?, persona?, page?, at_lap?}` answers one question about one session from tool results. The numbers come from the analytics, never from the model. Code: [app/ai/](app/ai/).
+
+- **What the dashboard sends** (Phase 8):
+  - `persona`: `fan` (the default) or `engineer`. Shared rules and scope, then that persona's answer style ([app/ai/prompts.py](app/ai/prompts.py)). The answer reports the `persona`, and the log and the cache keep it.
+  - `page` (`overview`, `driver`, `compare`, `anomalies`, `replay`, `assistant`) and `at_lap` (1–200): one context line, e.g. "The user is on the Overview page, looking at the race at lap 30 of 51." Both are part of the cache key.
+- **Example questions:** `GET /api/ai/examples?session_key=&persona=` lists each persona's example questions ([app/ai/examples.py](app/ai/examples.py)), each with its latest verified answer of the current `ANSWER_VERSION`, or `saved: null`. A saved answer has no age limit and uses no quota. `python scripts/dev.py ai-examples --session 11377 [--persona fan|engineer]` saves the missing ones on the fallback model (`--model` to change it), pausing 13 s between questions, and prints `saved` or `not verified` per question; it stops when the day's quota is used up.
 
 - **Gemini, through google-genai's Interactions API**, the interface Google's docs recommend since June 2026:
   - **Stateless** (`store=false`): the history stays on our side, and the model's steps (including the thought signatures function calling needs) are sent back unchanged.
@@ -94,7 +109,7 @@ The synthetic race in [tests/integration/synthetic_race.py](tests/integration/sy
   - At most 4 model calls per question (usually 2: tools, then the answer). Parallel tool calls run concurrently.
   - Invalid arguments, unknown drivers and missing data go back to the model as error results.
 - **Tools:**
-  - `get_lap_times`, `compare_drivers`, `analyze_lap`, `analyze_speed`, `analyze_braking`, `analyze_throttle`, `analyze_rpm`, `get_anomalies`, `analyze_race_event` and `lookup_knowledge`.
+  - `get_lap_times`, `compare_drivers`, `analyze_lap`, `analyze_speed`, `analyze_braking`, `analyze_throttle`, `analyze_rpm`, `get_anomalies`, `analyze_race_event`, `get_race_result`, `get_running_order`, `get_race_control` and `lookup_knowledge`.
   - The session comes from the request, never from the model. Drivers can be numbers, acronyms or names, resolved through the roster; an ambiguous one makes the model ask.
   - Each result is compact (under ~2k tokens) and carries `evidence`, `limitations` and `data_used`.
   - **No signs to interpret:** comparisons name the driver who comes out ahead (`lap_gap: {faster, by_s}`, `time_gained` per driver, `brakes_later` per zone). A model once reversed a signed delta.

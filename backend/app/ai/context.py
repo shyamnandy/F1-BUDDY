@@ -16,6 +16,8 @@ from app.analytics.race_periods import RacePeriod
 from app.services.analytics_service import SessionContext, classify, load_context
 
 PERIOD_NAMES = {"SC": "Safety Car", "VSC": "Virtual Safety Car", "RED": "red flag"}
+PAGE_NAMES = {"overview": "Overview", "driver": "Driver", "compare": "Driver Comparison", "anomalies": "Anomalies",
+              "replay": "Replay", "assistant": "Assistant"}
 LIMITATIONS = (
     "Car data is sampled at about 3.7 Hz: braking points are resolvable to roughly 20-25 m at high speed.",
     "Brake is on/off only (no pressure). There is no fuel-load data, so pace trends mix fuel burn-off and tyres.",
@@ -109,7 +111,17 @@ def build_context(conn: psycopg.Connection, session_key: int) -> AiContext | Non
     return AiContext(session, analytics, classes, periods, windows, roster)
 
 
-def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[int] | None = None) -> str:
+def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:
+    """The page and race moment the user is looking at (Phase 8 design §5.3, §6), so "this lap" has a meaning."""
+    moment = f"looking at the race at lap {at_lap} of {ai.lap_count}" if at_lap is not None else None
+    if page is not None:
+        where = f"The user is on the {PAGE_NAMES.get(page, page)} page"
+        return f"{where}, {moment}." if moment else f"{where}."
+    return f"The user is {moment}." if moment else None
+
+
+def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[int] | None = None,
+                  page: str | None = None, at_lap: int | None = None) -> str:
     """The compact session description sent with every question."""
     s = ai.session
     where = ", ".join(x for x in (s.get("circuit_short_name"), s.get("country_name")) if x)
@@ -129,5 +141,8 @@ def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[in
         lines.append("The user selected drivers: " + ", ".join(f"{n} {ai.acronym(n)}" for n in drivers) + ".")
     if laps:
         lines.append("The user selected laps: " + ", ".join(str(n) for n in laps) + ".")
+    viewing = _viewing(ai, page, at_lap)
+    if viewing:
+        lines.append(viewing)
     lines.append("Known limitations: " + " ".join(LIMITATIONS))
     return "\n".join(lines)

@@ -1,4 +1,4 @@
-// Mirrors backend/app/schemas/api.py and the /health response (spec §12).
+// Mirrors backend/app/schemas/api.py, backend/app/schemas/ai.py and the /health response (spec §12).
 
 export interface SessionSummary {
   session_key: number;
@@ -17,6 +17,22 @@ export interface SessionList {
   total: number;
   limit: number;
   offset: number;
+}
+
+export interface PeriodSpan {
+  period_type: string; // SC, VSC or RED
+  start_lap: number | null;
+  end_lap: number | null;
+}
+
+export interface SessionDetail extends SessionSummary {
+  laps: number | null;
+  drivers: number;
+  race_periods: number;
+  periods: PeriodSpan[];
+  telemetry_samples: number;
+  telemetry_from: string | null;
+  telemetry_to: string | null;
 }
 
 export interface Driver {
@@ -59,6 +75,66 @@ export interface Telemetry {
   points: TelemetryPoint[];
 }
 
+export interface RaceControlNote {
+  date: string;
+  lap: number | null;
+  category: string | null;
+  flag: string | null;
+  message: string;
+}
+
+export interface TrackStatus {
+  status: "GREEN" | "SC" | "VSC" | "RED" | "CHEQUERED";
+  message: RaceControlNote | null; // the latest race-control message, blue flags skipped
+}
+
+export interface WeatherNow {
+  date: string;
+  air_temperature_c: number | null;
+  track_temperature_c: number | null;
+  humidity_pct: number | null;
+  rainfall: boolean | null;
+  wind_speed_ms: number | null;
+  wind_direction_deg: number | null;
+}
+
+export interface OrderEntry {
+  position: number;
+  driver_number: number;
+  acronym: string | null;
+  team_name: string | null;
+  team_colour: string | null;
+  laps_completed: number;
+  behind_leader_s: number | null;
+  laps_behind: number | null;
+  behind_car_ahead_s: number | null;
+  compound: string | null;
+  tyre_age_laps: number | null;
+  stops: number;
+  retired: boolean;
+}
+
+export interface FastestLap {
+  driver_number: number;
+  acronym: string | null;
+  lap: number;
+  time_s: number;
+}
+
+/** The race at a moment: a lap, or a replay-clock time resolved to the leader's lap. */
+export interface RaceState {
+  session_key: number;
+  lap: number;
+  total_laps: number;
+  moment: string | null;
+  race_time_s: number | null;
+  track_status: TrackStatus;
+  weather: WeatherNow | null;
+  order: OrderEntry[];
+  fastest_lap: FastestLap | null;
+  provenance: Record<string, string>;
+}
+
 export interface Health {
   status: "ok" | "degraded";
   db: "ok";
@@ -79,7 +155,7 @@ export interface ReplayStatus {
   run: {
     replay_id: string;
     session_key: number;
-    status: string;
+    status: RunStatus;
     mode: string;
     effective_speed: number | null;
     events_published: number;
@@ -88,4 +164,70 @@ export interface ReplayStatus {
   checkpoint: { phase: string; window_end: string | null; windows_completed: number } | null;
   progress: { processed: number; inserted: number; duplicates: number; placeholders: number } | null;
   replay_clock: string | null;
+}
+
+export type RunStatus =
+  | "STARTING" | "RUNNING" | "PAUSED" | "STOPPING" | "STOPPED" | "COMPLETED" | "FAILED" | "INTERRUPTED";
+
+// ------------------------------------------------------------------ AI assistant (spec §11.6)
+
+export type Persona = "fan" | "engineer";
+export type Page = "overview" | "driver" | "compare" | "anomalies" | "replay" | "assistant";
+
+export interface AiQuery {
+  session_key: number;
+  question: string;
+  drivers?: number[];
+  laps?: number[];
+  persona?: Persona;
+  page?: Page | null;
+  at_lap?: number | null;
+}
+
+export interface ToolCall {
+  name: string;
+  arguments: Record<string, unknown>;
+  result: Record<string, unknown>;
+  duration_ms: number;
+  is_error: boolean;
+}
+
+export interface Grounding {
+  verified: boolean;
+  unverified_numbers: string[];
+}
+
+export interface AiAnswer {
+  answer_markdown: string | null;
+  message: string | null; // shown instead of an answer when the model gave none
+  intent: string;
+  tool_calls: ToolCall[];
+  evidence: Record<string, unknown>[];
+  limitations: string[];
+  grounding: Grounding;
+  usage: Record<string, number>;
+  model: string | null;
+  fallback_used: boolean;
+  cached: boolean;
+  cached_at: string | null;
+  persona: Persona; // the persona the question was asked as
+}
+
+export interface SavedAnswer {
+  answer_markdown: string;
+  answered_at: string;
+  model: string | null;
+  limitations: string[];
+}
+
+export interface ExampleItem {
+  segment: string;
+  question: string;
+  saved: SavedAnswer | null;
+}
+
+export interface AiExamples {
+  session_key: number;
+  persona: Persona;
+  items: ExampleItem[];
 }

@@ -111,7 +111,7 @@ class BatchProcessor:
             ingest.ensure_sessions(conn, session_keys)
             inserted_keys["driver"] = ingest.write(conn, "driver", list(rows["driver"].values()))
             ingest.ensure_drivers(conn, driver_pairs)
-            for event_type in ("car_data", "lap", "stint", "pit", "race_control", "weather"):
+            for event_type in ("car_data", "lap", "stint", "pit", "race_control", "weather", "session_result"):
                 inserted_keys[event_type] = ingest.write(conn, event_type, list(rows[event_type].values()))
 
             groups: dict[tuple[Any, str, int], dict[str, Any]] = defaultdict(

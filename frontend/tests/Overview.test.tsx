@@ -1,72 +1,146 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import App from "../src/App";
-import { formatLapTime } from "../src/utils/format";
+import type { RaceState } from "../src/api/types";
 import * as fx from "./api-fixtures";
+import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
-type Routes = Record<string, unknown | (() => Promise<Response>)>;
+const json = (body: unknown) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }));
+const never = () => new Promise<Response>(() => {});
 
-/** Stubs fetch: each API path (without query string) answers with its fixture as JSON. */
-function stubApi(routes: Routes) {
-  const calls: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
-    calls.push(url.pathname + url.search);
-    const answer = routes[url.pathname];
-    if (typeof answer === "function") return (answer as () => Promise<Response>)();
-    if (answer === undefined) {
-      return new Response(JSON.stringify({ error: { code: "not_found", message: "Not found.", details: null } }), { status: 404 });
-    }
-    return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
-  }));
-  return calls;
-}
+// The same race one lap on: every running car has completed lap 31.
+const raceState31: RaceState = {
+  ...fx.raceState30, lap: 31,
+  order: fx.raceState30.order.map((row) => (row.retired ? row : { ...row, laps_completed: 31 })),
+};
 
 const allRoutes: Routes = {
   "/api/sessions": fx.sessions,
+  "/api/sessions/11377": fx.sessionDetail,
+  "/api/sessions/11377/state": fx.raceState30,
   "/api/sessions/11377/drivers": fx.drivers,
-  "/api/sessions/11377/laps": fx.laps,
   "/api/telemetry": fx.telemetry,
   "/health": fx.health,
   "/api/replay/status": fx.replayStatus,
 };
 
-function renderApp() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
+const NO_DRIVER = "Choose a driver in the header to see their speed trace at this lap.";
 
 describe("Overview page", () => {
-  it("lists the sessions in the database and picks the newest", async () => {
-    stubApi(allRoutes);
+  it("shows the race at the last lap by default", async () => {
+    const { calls } = stubApi(allRoutes);
     renderApp();
 
-    const picker = await screen.findByRole("combobox", { name: /session/i });
-    expect(await within(picker).findByRole("option", { name: /2026 Baku · Race/ })).toBeInTheDocument();
-    expect(picker).toHaveValue("11377");
+    const order = await screen.findByRole("table", { name: "Running order at lap 30" });
+    expect(within(order).getByRole("button", { name: "Select RUS" })).toBeInTheDocument();
+    expect(calls).toContain("/api/sessions/11377/state");  // no lap: the server answers the last one
+    expect(calls.some((call) => call.startsWith("/api/sessions/11377/state?"))).toBe(false);
   });
 
-  it("draws the speed trace for the chosen driver and lap", async () => {
-    const calls = stubApi(allRoutes);
+  it("draws the speed trace for the header driver at this lap", async () => {
+    const { calls } = stubApi(allRoutes);
+    renderApp("/?drivers=3");
+
+    // The figure names the lap the telemetry itself is for (the fixture is lap 28).
+    expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
+    expect(await screen.findByText(/3 samples/)).toBeInTheDocument();
+    expect(calls).toContain("/api/telemetry?session_key=11377&driver_number=3&lap_number=30");
+    expect(screen.queryByRole("combobox", { name: "Lap" })).toBeNull();  // the old pickers are gone
+    expect(screen.queryByRole("combobox", { name: "Driver" })).toBeNull();
+  });
+
+  it("asks for a driver before drawing a speed trace", async () => {
+    const { calls } = stubApi(allRoutes);
     renderApp();
 
-    await userEvent.selectOptions(await screen.findByRole("combobox", { name: /driver/i }), "3");
-    await userEvent.selectOptions(await screen.findByRole("combobox", { name: /lap/i }), "28");
+    expect(await screen.findByText(NO_DRIVER)).toBeInTheDocument();
+    expect(screen.queryByRole("figure")).toBeNull();
+    expect(calls.some((call) => call.startsWith("/api/telemetry"))).toBe(false);
+  });
 
-    const chart = await screen.findByRole("figure", { name: /speed.*VER.*lap 28/i });
-    expect(chart).toBeInTheDocument();
-    expect(await screen.findByText(/3 samples/)).toBeInTheDocument();
-    expect(calls).toContain("/api/telemetry?session_key=11377&driver_number=3&lap_number=28");
+  it("selects the header driver from the running order", async () => {
+    stubApi(allRoutes);
+    renderApp("/", <LocationProbe />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Select VER" }));
+
+    expect(screen.getByTestId("location")).toHaveTextContent("drivers=3");
+    expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Select VER" })).toHaveAttribute("aria-pressed", "true"));
+  });
+
+  it("keeps the trace on screen while the next lap's loads", async () => {
+    const { calls } = stubApi({
+      ...allRoutes,
+      "/api/sessions/11377/state": (_body: unknown, url: URL) =>
+        json(url.searchParams.get("lap") === "31" ? raceState31 : fx.raceState30),
+      "/api/telemetry": (_body: unknown, url: URL) =>
+        url.searchParams.get("lap_number") === "30" ? json(fx.telemetry) : never(),
+    });
+    renderApp("/?drivers=3");
+    expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
+
+    fireEvent.change(await screen.findByRole("slider", { name: "Lap" }), { target: { value: "31" } });
+
+    await waitFor(() => expect(calls).toContain("/api/telemetry?session_key=11377&driver_number=3&lap_number=31"));
+    expect(screen.getByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading the speed trace" })).toBeNull();
+  });
+
+  it("never shows the last driver's trace as the new driver's", async () => {
+    const { calls } = stubApi({
+      ...allRoutes,
+      "/api/telemetry": (_body: unknown, url: URL) =>
+        url.searchParams.get("driver_number") === "3" ? json(fx.telemetry) : never(),
+    });
+    renderApp("/?drivers=3,63");
+    expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
+
+    // Removing VER makes RUS the first driver; VER's trace must not stand in for his.
+    await userEvent.click(screen.getByRole("button", { name: "Remove VER" }));
+
+    await waitFor(() => expect(calls).toContain("/api/telemetry?session_key=11377&driver_number=63&lap_number=30"));
+    expect(screen.getByRole("status", { name: "Loading the speed trace" })).toBeInTheDocument();
+    expect(screen.queryByRole("figure")).toBeNull();
+  });
+
+  it("says when the chosen driver didn't complete this lap, without asking for telemetry", async () => {
+    const { calls } = stubApi(allRoutes);
+    renderApp("/?drivers=23");  // ALB retired with 29 laps
+
+    expect(await screen.findByText("ALB didn't complete lap 30.")).toBeInTheDocument();
+    expect(screen.queryByRole("figure")).toBeNull();
+    expect(calls.some((call) => call.startsWith("/api/telemetry"))).toBe(false);
+  });
+
+  it("says when a running car hasn't completed this lap yet", async () => {
+    // A lapped car (or one whose latest lap isn't stored yet) isn't retired: it just isn't there yet.
+    const lapped: RaceState = {
+      ...fx.raceState30,
+      order: fx.raceState30.order.map((row) => (row.acronym === "VER" ? { ...row, laps_completed: 29 } : row)),
+    };
+    const { calls } = stubApi({ ...allRoutes, "/api/sessions/11377/state": lapped });
+    renderApp("/?drivers=3");
+
+    expect(await screen.findByText("VER hasn't completed lap 30 yet.")).toBeInTheDocument();
+    expect(calls.some((call) => call.startsWith("/api/telemetry"))).toBe(false);
+  });
+
+  it("says when the chosen driver has no lap at all at this moment", async () => {
+    // The order lists only cars with a timed lap: one that never started, or stopped on lap 1, isn't in it.
+    const stroll = {
+      driver_number: 18, name_acronym: "STR", full_name: "Lance STROLL", broadcast_name: "L STROLL",
+      team_name: "Aston Martin", team_colour: "229971", headshot_url: null,
+    };
+    const { calls } = stubApi({ ...allRoutes, "/api/sessions/11377/drivers": [...fx.drivers, stroll] });
+    renderApp("/?drivers=18");
+
+    expect(await screen.findByText("STR has no lap 30 in the data.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.some((call) => call.startsWith("/api/telemetry"))).toBe(false);
   });
 
   it("shows the state of every part of the pipeline", async () => {
@@ -99,24 +173,13 @@ describe("Overview page", () => {
 
   it("explains a slow first response as the free backend waking up", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    stubApi({ ...allRoutes, "/health": () => new Promise<Response>(() => {}) });
+    // A sleeping backend answers nothing; the shell watches the first request, the session list.
+    const never = () => new Promise<Response>(() => {});
+    stubApi({ ...allRoutes, "/api/sessions": never, "/health": never });
     renderApp();
 
     await act(async () => { vi.advanceTimersByTime(4000); });
 
     expect(screen.getByText(/waking up the backend/i)).toBeInTheDocument();
-  });
-
-  it("shows the API's error message when a request fails", async () => {
-    stubApi({ ...allRoutes, "/api/sessions": undefined });
-    renderApp();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(/not found/i);
-  });
-});
-
-describe("formatLapTime", () => {
-  it.each([[107.37, "1:47.370"], [59.9, "0:59.900"], [null, "—"]])("formats %s as %s", (seconds, text) => {
-    expect(formatLapTime(seconds)).toBe(text);
   });
 });

@@ -11,15 +11,42 @@ npm run dev        # http://localhost:5173 (the API must be running: python scri
 
 `VITE_API_BASE_URL` is the only build-time variable (default `http://localhost:8000`; see `.env.example`). The API must list the page's origin in `CORS_ORIGINS`.
 
-## Pages
+## The frame
 
-Phase 4 (walking skeleton) has one page, **Overview**:
-- a session picker (sessions in the database);
-- driver and lap pickers;
-- the speed trace for the chosen lap (at most 2,000 points: the API downsamples beyond that, and placeholder readings appear as gaps);
+Phase 8 slice 1 (design: [docs/superpowers/specs/2026-11-30-phase8-frontend-design.md](../docs/superpowers/specs/2026-11-30-phase8-frontend-design.md)). Every page sits in the same frame:
+- **Header:** the persona switch, the session picker, the driver dropdown (two drivers at most, shown as removable chips; a third replaces the oldest), the brand, the **Assistant** button (below 1280 px) and the theme button.
+- **Race strip:** where and when, **Lap N / total**, race time, track status (Green flag, Safety Car, Virtual Safety Car, Red flag, Chequered flag) with the latest race-control message, the weather at that moment, and the **HISTORICAL REPLAY** badge, which is always shown.
+- **Lap slider:** scrubs the race from lap 1 to the last; Safety Car, VSC and red-flag laps are shaded, with a legend. During a replay run of the session the dashboard follows the replay clock (polled every 2 s) until you scrub; **Follow replay** goes back to it.
+- **Assistant:** docked on the right from 1280 px; below that, a drawer (from 768 px) or a full-screen sheet, opened from the header. It answers as the current persona, lists that persona's example questions (a saved answer shows without using quota), and sends the page, the lap and the chosen drivers with each question. One question at a time; the free-tier notice sits under the question box.
+
+If the first request takes more than 3 s, the frame says the free backend is waking up.
+
+**Overview** (slice 1):
+- the running order at the lap, from summed lap times ("Derived from lap times"): tyre and its age, stops, the gap to the leader, OUT for a retired car, and the fastest lap so far. A driver's name adds them to the header's selection; **Ask about this** asks the assistant to explain the order;
+- the speed trace of the first chosen driver on that lap (at most 2,000 points: the API downsamples beyond that, and placeholder readings appear as gaps);
 - pipeline status (API, database, Kafka broker, consumer with lag, producer, latest replay), polled every 5 s.
 
-If the first request takes more than 3 s, the page says the free backend is waking up. The remaining pages arrive in Phase 8.
+The remaining pages arrive in later slices.
+
+## Personas and themes
+
+- **Fan** (the default) and **Race Engineer**. One switch drives the dashboard and the assistant; the choice is remembered in the browser and put in the URL.
+- **Pit Wall** (dark) and **Paddock** (light). The theme follows the device until you flip the sun/moon button; that choice is remembered.
+- If browser storage is blocked (Safari private mode), both switches still work for the visit.
+
+## URL parameters
+
+Views are shareable, e.g. `/?session=11377&persona=engineer&lap=33&drivers=3,63&theme=dark`.
+
+| Parameter | Meaning |
+|---|---|
+| `session` | Session key. Default: the newest session in the database |
+| `persona` | `fan` or `engineer`. Wins over the remembered choice |
+| `lap` | The lap every card shows (1 to the last). Default: the last lap, or the replay clock during a run |
+| `drivers` | Up to two car numbers, comma-separated, in the order chosen |
+| `theme` | `light` or `dark`. Overrides the device and the remembered choice; flipping the theme button drops it |
+
+Changing the session or the drivers adds a history entry, so Back undoes it; scrubbing the lap replaces the entry. Invalid values are ignored.
 
 ## Checks
 
@@ -31,3 +58,12 @@ npm run build
 ```
 
 CI runs all four. On Windows, run them from a path with an upper-case drive letter (`C:\…`): a lower-case `c:\…` working directory makes Vitest load itself twice and fail with "failed to find the current suite". See CHALLENGES.md.
+
+**Browser check** on the real race, in the Playwright container ([scripts/browser_check.py](../scripts/browser_check.py)); the result is in [docs/verification-notes.md](../docs/verification-notes.md) §13:
+
+```
+CORS_ORIGINS=http://localhost:5173,http://host.docker.internal:5173 python scripts/dev.py up
+# Vite refuses unknown Host headers, so allow the container's name for the host:
+__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=host.docker.internal VITE_API_BASE_URL=http://host.docker.internal:8000 npx vite --host 0.0.0.0 --port 5173 --strictPort
+MSYS_NO_PATHCONV=1 docker run --rm --ipc=host -v "C:/dev/F1-BUDDY/docs/screenshots:/out" -v "C:/dev/F1-BUDDY/scripts:/scripts" mcr.microsoft.com/playwright/python:v1.65.2-noble sh -c "pip install -q playwright==1.65.2; python /scripts/browser_check.py"
+```

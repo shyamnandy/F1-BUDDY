@@ -23,6 +23,7 @@ from app.ai.agent_loop import QUOTA_MESSAGE, AgentLoop
 from app.ai.context import build_context, context_block
 from app.ai.golden import SESSION, score, select, summary
 from app.ai.llm_client import GeminiClient
+from app.ai.prompts import system_prompt
 from app.ai.quota import mark_exhausted, record_call
 from app.ai.tools import ToolEnv, declarations, execute
 
@@ -62,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     questions = select(args.questions)
     if args.list:
         for g in questions:
-            print(f"{g.qid:2}. {g.question}\n    tools: {[sorted(t) for t in g.tools]}  facts: {list(g.facts)}")
+            print(f"{g.qid:2}. [{g.persona}] {g.question}\n"
+                  f"    tools: {[sorted(t) for t in g.tools]}  facts: {list(g.facts)}")
         return 0
     key, url = os.environ.get("GEMINI_API_KEY", "").strip(), os.environ.get("DATABASE_URL")
     if not (key and url and args.model):
@@ -77,18 +79,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Session {SESSION} is not in the database.", file=sys.stderr)
             return 2
         env = ToolEnv(pool, ai)
-        loop = AgentLoop(client, EvalQuota(pool, args.model), lambda name, a: execute(name, a, env),
-                         declarations=declarations(), thinking_level=args.thinking, grounding_retry=True)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         for i, g in enumerate(questions):
             if i:
                 time.sleep(PAUSE_S)
+            loop = AgentLoop(client, EvalQuota(pool, args.model), lambda name, a: execute(name, a, env),
+                             declarations=declarations(), thinking_level=args.thinking, grounding_retry=True,
+                             system_prompt=system_prompt(g.persona))
             started = time.perf_counter()
             result = loop.run(g.question, context_block(ai, list(g.drivers)))
             if result.failure == "unavailable":
                 unavailable_in_a_row += 1
                 skip = {"date": datetime.now(UTC).isoformat(timespec="seconds"), "model": args.model, "qid": g.qid,
-                        "question": g.question, "skipped": True, "message": result.message}
+                        "persona": g.persona, "question": g.question, "skipped": True, "message": result.message}
                 with args.out.open("a", encoding="utf-8") as f:
                     f.write(json.dumps(skip, ensure_ascii=False) + "\n")
                 print(f"Q{g.qid:2} SKIP {result.message}", flush=True)
@@ -100,7 +103,8 @@ def main(argv: list[str] | None = None) -> int:
             tools = [o.name for o in result.tool_calls]
             s = score(g, result.answer, tools, bool(result.grounding and result.grounding.verified))
             row = {"date": datetime.now(UTC).isoformat(timespec="seconds"), "model": args.model,
-                   "thinking": args.thinking, "qid": g.qid, "question": g.question, "passed": s.passed,
+                   "thinking": args.thinking, "qid": g.qid, "persona": g.persona, "question": g.question,
+                   "passed": s.passed,
                    "checks": s.checks, "tools": tools, "tool_errors": [o.name for o in result.tool_calls if o.is_error],
                    "model_calls": result.model_calls, "usage": result.usage,
                    "latency_s": round(time.perf_counter() - started, 1),

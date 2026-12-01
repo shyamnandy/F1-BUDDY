@@ -13,6 +13,9 @@ SESSION_COLUMNS = ("session_key, session_name, session_type, year, location, cou
                    "date_start, date_end")
 
 
+STATUS = "CASE WHEN r.dsq THEN 'DSQ' WHEN r.dns THEN 'DNS' WHEN r.dnf THEN 'DNF' ELSE 'Finished' END AS status"
+
+
 def _rows(conn: psycopg.Connection, query: str, params: Any = None) -> list[dict[str, Any]]:
     return conn.cursor(row_factory=dict_row).execute(query, params).fetchall()
 
@@ -46,6 +49,32 @@ def session_exists(conn: psycopg.Connection, session_key: int) -> bool:
 def drivers(conn: psycopg.Connection, session_key: int) -> list[dict[str, Any]]:
     return _rows(conn, "SELECT driver_number, name_acronym, full_name, broadcast_name, team_name, team_colour, headshot_url "
                        "FROM session_drivers WHERE session_key = %s ORDER BY driver_number", (session_key,))
+
+
+def session_results(conn: psycopg.Connection, session_key: int) -> list[dict[str, Any]]:
+    """The official classification in finishing order; unclassified cars last, most laps first."""
+    return _rows(conn, "SELECT r.position, r.driver_number, d.name_acronym AS acronym, d.full_name, d.team_name, "
+                       "d.team_colour, r.number_of_laps AS laps, r.points, r.duration_s, r.gap_to_leader_s, "
+                       "r.gap_to_leader, " + STATUS + " FROM session_results r JOIN session_drivers d "
+                       "ON d.session_key = r.session_key AND d.driver_number = r.driver_number "
+                       "WHERE r.session_key = %s ORDER BY r.position NULLS LAST, r.number_of_laps DESC NULLS LAST, "
+                       "r.driver_number", (session_key,))
+
+
+def race_control_messages(conn: psycopg.Connection, session_key: int) -> list[dict[str, Any]]:
+    return _rows(conn, "SELECT date, lap_number, category, flag, scope, sector, driver_number, message "
+                       "FROM race_control_messages WHERE session_key = %s ORDER BY date", (session_key,))
+
+
+def weather_at(conn: psycopg.Connection, session_key: int, moment: datetime) -> dict[str, Any] | None:
+    """The latest weather row at or before `moment`. A track temperature of 0.0 is OpenF1's placeholder
+    (verification notes §3.8), so it comes back as null rather than 0 °C."""
+    rows = _rows(conn, "SELECT date, air_temperature AS air_temperature_c, "
+                       "NULLIF(track_temperature, 0) AS track_temperature_c, humidity AS humidity_pct, "
+                       "rainfall <> 0 AS rainfall, wind_speed AS wind_speed_ms, wind_direction AS wind_direction_deg "
+                       "FROM weather WHERE session_key = %s AND date <= %s ORDER BY date DESC LIMIT 1",
+                 (session_key, moment))
+    return rows[0] if rows else None
 
 
 def lap_window(conn: psycopg.Connection, session_key: int, driver_number: int,

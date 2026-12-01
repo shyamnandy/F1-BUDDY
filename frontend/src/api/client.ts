@@ -9,17 +9,31 @@ export class ApiError extends Error {
 
 type Params = Record<string, string | number | null | undefined>;
 
-/** GET a JSON resource; errors carry the API's envelope message ({"error": {"code", "message"}}). */
-export async function apiGet<T>(path: string, params: Params = {}): Promise<T> {
-  const url = new URL(path, BASE_URL);
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
-  }
-  const response = await fetch(url);
+/** The JSON body, or an ApiError carrying the API's envelope message ({"error": {"code", "message"}}). */
+async function readBody<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     throw new ApiError(response.status, body?.error?.code ?? "http_error",
       body?.error?.message ?? `The API answered ${response.status}.`);
   }
   return body as T;
+}
+
+/** GET a JSON resource. A request that never reaches the API rejects with fetch's TypeError, not an ApiError. */
+export async function apiGet<T>(path: string, params: Params = {}): Promise<T> {
+  const url = new URL(path, BASE_URL);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  }
+  return readBody<T>(await fetch(url));
+}
+
+/** POST a JSON body; errors are handled as in apiGet. */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(new URL(path, BASE_URL), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return readBody<T>(response);
 }

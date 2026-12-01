@@ -22,7 +22,7 @@ def migrated_database(empty_database):
 def test_migrations_create_every_mvp_table(migrated_database):
     spec_tables = {
         "sessions", "session_drivers", "telemetry", "laps", "stints", "pit_stops",
-        "race_control_messages", "weather", "race_periods", "anomaly_runs", "anomalies",
+        "race_control_messages", "weather", "session_results", "race_periods", "anomaly_runs", "anomalies",
         "producer_commands", "producer_status", "producer_runs", "replay_checkpoints",
         "replay_progress", "consumer_status", "ai_usage", "ai_query_log",
     }

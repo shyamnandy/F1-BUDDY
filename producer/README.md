@@ -22,7 +22,7 @@ Commands older than 60 s are marked `expired` and never run.
 
 ## How a replay works
 
-1. **Reference data:** the session, drivers, laps, stints, pit, race control and weather go to `f1.session.reference`, keyed `"{session_key}"`. Once Kafka confirms them, a checkpoint is written.
+1. **Reference data:** the session, drivers, laps, stints, pit, race control, weather and the official classification (`session_result`) go to `f1.session.reference`, keyed `"{session_key}"`. Once Kafka confirms them, a checkpoint is written.
 2. **Car data:** window by window (300 s by default) inside the session's start and end times. Each driver is fetched separately, then the rows are merged by time and published to `f1.telemetry.raw`, keyed `"{session_key}:{driver_number}"`. The next window is fetched while the current one is published.
 3. **After each window:** a flush that confirms every message, then a checkpoint. If any delivery failed, the run is `FAILED` and the checkpoint stays where it was.
 4. **Paced mode:** samples are released at their real spacing divided by the speed. **Backfill:** as fast as the publish cap (`MAX_PUBLISH_MSGS_PER_S`, default 250) and OpenF1's rate limit allow. The speed is clamped so that `drivers × 3.8 Hz × speed` stays under the cap.

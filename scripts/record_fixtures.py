@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE_URL = "https://api.openf1.org/v1/"
-SMALL_ENDPOINTS = ("sessions", "drivers", "laps", "stints", "pit", "race_control", "weather")
+SMALL_ENDPOINTS = ("sessions", "drivers", "laps", "stints", "pit", "race_control", "weather", "session_result")
 MAX_PER_SECOND = 2
 MAX_PER_MINUTE = 25
 MAX_ATTEMPTS = 5

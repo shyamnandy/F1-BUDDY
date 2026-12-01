@@ -119,7 +119,21 @@ class WeatherPayload(Payload):
     wind_speed: float | None = None
 
 
-EventType = Literal["car_data", "session", "driver", "lap", "stint", "pit", "race_control", "weather"]
+class SessionResultPayload(Payload):
+    """The official classification. Races give numbers; OpenF1 also uses "+1 LAP" and lists (qualifying)."""
+    driver_number: int
+    position: int | None = None
+    number_of_laps: int | None = None
+    points: float | None = None
+    dnf: bool | None = None
+    dns: bool | None = None
+    dsq: bool | None = None
+    duration: float | str | list[float | None] | None = None
+    gap_to_leader: float | str | list[float | str | None] | None = None
+
+
+EventType = Literal["car_data", "session", "driver", "lap", "stint", "pit", "race_control", "weather",
+                    "session_result"]
 
 PAYLOAD_MODELS: dict[str, type[Payload]] = {
     "car_data": CarDataPayload,
@@ -130,15 +144,17 @@ PAYLOAD_MODELS: dict[str, type[Payload]] = {
     "pit": PitPayload,
     "race_control": RaceControlPayload,
     "weather": WeatherPayload,
+    "session_result": SessionResultPayload,
 }
 
 SOURCE_ENDPOINT = {
     "car_data": "car_data", "session": "sessions", "driver": "drivers", "lap": "laps",
     "stint": "stints", "pit": "pit", "race_control": "race_control", "weather": "weather",
+    "session_result": "session_result",
 }
 
 AnyPayload = (CarDataPayload | SessionPayload | DriverPayload | LapPayload | StintPayload
-              | PitPayload | RaceControlPayload | WeatherPayload)
+              | PitPayload | RaceControlPayload | WeatherPayload | SessionResultPayload)
 
 
 class Event(BaseModel):

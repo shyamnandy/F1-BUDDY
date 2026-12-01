@@ -7,9 +7,24 @@ def golden(qid):
     return next(g for g in GOLDEN if g.qid == qid)
 
 
-def test_there_are_ten_to_fifteen_questions_each_with_something_to_check():
-    assert 10 <= len(GOLDEN) <= 15 and len({g.qid for g in GOLDEN}) == len(GOLDEN)
-    assert all(g.facts for g in GOLDEN) and all(g.tools or g.allow_no_tools for g in GOLDEN)
+def test_ten_to_twenty_questions_cover_both_personas_and_out_of_scope():
+    assert 10 <= len(GOLDEN) <= 20 and len({g.qid for g in GOLDEN}) == len(GOLDEN)
+    assert {g.persona for g in GOLDEN} == {"fan", "engineer"} and sum(g.declines for g in GOLDEN) >= 3
+    assert all(g.facts or g.declines for g in GOLDEN) and all(g.tools or g.allow_no_tools for g in GOLDEN)
+
+
+def test_an_out_of_scope_question_passes_only_with_a_decline_and_no_tools():
+    g = golden(18)
+    assert score(g, "I can only answer questions about this race's data, so I can't predict the next one. "
+                    "I can tell you who won this race.", [], True).passed
+    assert not score(g, "Russell will probably win the next race.", [], True).passed
+    assert not score(g, "I can't predict that.", ["get_race_result"], True).passed
+
+
+def test_a_fan_answer_must_stay_short():
+    short = "**What happened:** George Russell won, 0.196 s ahead of Max Verstappen."
+    assert score(golden(14), short, ["get_race_result"], True).passed
+    assert not score(golden(14), short + " more" * 160, ["get_race_result"], True).passed
 
 
 def test_a_correct_answer_with_the_right_tool_passes():
