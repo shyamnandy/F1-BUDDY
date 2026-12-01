@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "F1_Telemetry_Intelligence_Master_Prompt_v2.md": {
-    "mtime": 1796096762.661481,
-    "seen": 1796114638.5532157,
-    "ast_hash": "20166341bdd47fd14af1aa64332efc32",
+    "mtime": 1796127082.2560177,
+    "seen": 1796127265.634022,
+    "ast_hash": "f6bbe824b90749572aa0f0507a2b3ed7",
     "semantic_hash": ""
   },
   "docs/verification-notes.md": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "scripts/dev.py": {
-    "mtime": 1796043060.7272723,
-    "seen": 1796114638.5471044,
-    "ast_hash": "cf360ac04f9e6169916ae2718b9d11f9",
+    "mtime": 1796126984.6211176,
+    "seen": 1796127265.6281612,
+    "ast_hash": "92f8f76dd00e984b013843eee58c94d8",
     "semantic_hash": ""
   },
   "README.md": {
@@ -528,9 +528,9 @@
     "semantic_hash": ""
   },
   "backend/app/main.py": {
-    "mtime": 1796096595.1271226,
-    "seen": 1796114638.512208,
-    "ast_hash": "7da1b8043c05bc6a0579ee9eb241cf37",
+    "mtime": 1796126906.7889984,
+    "seen": 1796127265.546651,
+    "ast_hash": "0f77624a22405ad560e5379cc7ca2764",
     "semantic_hash": ""
   },
   "backend/app/repositories/__init__.py": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "backend/app/controllers/auth.py": {
-    "mtime": 1796003974.127105,
-    "seen": 1796005657.6775086,
-    "ast_hash": "fc64dfe4a8f706a1b129ed2232f734d9",
+    "mtime": 1796126900.624369,
+    "seen": 1796127265.5422459,
+    "ast_hash": "32b506dcf705a71abc65cf98558ad65e",
     "semantic_hash": ""
   },
   "backend/app/repositories/anomalies.py": {
@@ -1134,9 +1134,9 @@
     "semantic_hash": ""
   },
   "backend/app/controllers/ai.py": {
-    "mtime": 1796043000.6389823,
-    "seen": 1796114638.504825,
-    "ast_hash": "d32c399dccf8793dea858263ff5158e9",
+    "mtime": 1796126899.1890159,
+    "seen": 1796127265.5402305,
+    "ast_hash": "1f4556a50160af329f03a0698eb0957a",
     "semantic_hash": ""
   },
   "backend/app/schemas/ai.py": {
@@ -1629,6 +1629,30 @@
     "mtime": 1796100282.0503945,
     "seen": 1796114638.5626595,
     "ast_hash": "62160ed01b61b4609478f6a138375722",
+    "semantic_hash": ""
+  },
+  "backend/app/utils/client_ip.py": {
+    "mtime": 1796126897.7394385,
+    "seen": 1796127265.5547106,
+    "ast_hash": "73fce1961dce4a60b79dfd24753d9217",
+    "semantic_hash": ""
+  },
+  "backend/tests/unit/test_client_ip.py": {
+    "mtime": 1796126882.3689513,
+    "seen": 1796127265.5653894,
+    "ast_hash": "0db79dacd73d94033cdecb941b943894",
+    "semantic_hash": ""
+  },
+  "frontend/vercel.json": {
+    "mtime": 1796126920.1418068,
+    "seen": 1796127265.6151493,
+    "ast_hash": "e5cc5dca7514518c88bfd8818b8a4772",
+    "semantic_hash": ""
+  },
+  "docs/deployment.md": {
+    "mtime": 1796127081.7290206,
+    "seen": 1796127265.6366303,
+    "ast_hash": "c9b65fdad9a375b6dcfa40535b66731b",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

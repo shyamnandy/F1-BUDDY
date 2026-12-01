@@ -10,6 +10,7 @@ from app.auth.admin import BEARER, AuthSettings, not_configured
 from app.auth.passwords import verify_password
 from app.auth.tokens import create_token
 from app.schemas.anomalies import AccessToken, LoginRequest
+from app.utils.client_ip import client_ip
 from app.utils.errors import ApiError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -20,8 +21,7 @@ def login(request: Request, body: LoginRequest):
     settings: AuthSettings = request.app.state.auth
     if not settings.configured:
         raise not_configured()
-    client = request.client.host if request.client else "unknown"
-    wait = request.app.state.login_limiter.hit(client)
+    wait = request.app.state.login_limiter.hit(client_ip(request))
     if wait is not None:
         seconds = max(1, math.ceil(wait))
         raise ApiError(429, "rate_limited", f"Too many sign-in attempts. Try again in {seconds} s.",

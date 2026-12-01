@@ -21,6 +21,11 @@
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
+Production (spec §16): add --cloud to migrate, corners, anomalies, ai-examples or backfill to run it against
+Supabase (and, for backfill, Aiven Kafka) using the settings in .env.cloud, which is git-ignored. Values from it
+reach the container through the environment only; they never appear on a command line or in the output.
+See docs/deployment.md.
+
 Python services and their tests run inside Docker, as in CI (spec §15).
 """
 
@@ -36,11 +41,56 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE = ["docker", "compose", "--project-directory", str(ROOT)]
 MVP_FIXTURES = ["--session", "11377", "--drivers", "3,63", "--laps", "28-32"]
+CLOUD_ENV_FILE = ROOT / ".env.cloud"
+CLOUD_KAFKA_KEYS = ("KAFKA_BOOTSTRAP_SERVERS", "KAFKA_SASL_USERNAME", "KAFKA_SASL_PASSWORD", "KAFKA_SSL_CA_FILE")
 
 
-def run(args: list[str]) -> int:
+def run(args: list[str], env: dict[str, str] | None = None) -> int:
+    """Run a command; `env` adds variables for it (their values are never printed)."""
     print("+ " + " ".join(args), flush=True)
-    return subprocess.run(args, cwd=ROOT).returncode
+    return subprocess.run(args, cwd=ROOT, env={**os.environ, **env} if env else None).returncode
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    values = {}
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() and not key.strip().startswith("#"):
+            values[key.strip()] = value.strip().strip("'\"")
+    return values
+
+
+def cloud_env(kafka: bool = False) -> dict[str, str] | None:
+    """Production settings from .env.cloud: the database URL, plus Aiven's SASL settings when `kafka` is set.
+    Errors name the missing settings, never their values."""
+    if not CLOUD_ENV_FILE.exists():
+        print(f"{CLOUD_ENV_FILE.name} not found. Create it as described in docs/deployment.md.", file=sys.stderr)
+        return None
+    values = read_env_file(CLOUD_ENV_FILE)
+    missing = [key for key in ("DATABASE_URL",) + (CLOUD_KAFKA_KEYS if kafka else ()) if not values.get(key)]
+    if missing:
+        print(f"Set {', '.join(missing)} in {CLOUD_ENV_FILE.name}.", file=sys.stderr)
+        return None
+    env = {"DATABASE_URL": values["DATABASE_URL"]}
+    if kafka:
+        ca_file = Path(values["KAFKA_SSL_CA_FILE"])
+        if not ca_file.is_file():
+            print(f"KAFKA_SSL_CA_FILE in {CLOUD_ENV_FILE.name} doesn't point to a file.", file=sys.stderr)
+            return None
+        env.update({
+            "KAFKA_BOOTSTRAP_SERVERS": values["KAFKA_BOOTSTRAP_SERVERS"],
+            "KAFKA_SECURITY_PROTOCOL": values.get("KAFKA_SECURITY_PROTOCOL") or "SASL_SSL",
+            "KAFKA_SASL_MECHANISM": values.get("KAFKA_SASL_MECHANISM") or "SCRAM-SHA-256",
+            "KAFKA_SASL_USERNAME": values["KAFKA_SASL_USERNAME"],
+            "KAFKA_SASL_PASSWORD": values["KAFKA_SASL_PASSWORD"],
+            "KAFKA_SSL_CA_PEM": ca_file.read_text(encoding="utf-8"),
+        })
+    return env
+
+
+def env_flags(env: dict[str, str] | None) -> list[str]:
+    """`-e NAME` for each variable: Docker reads the value from our environment, so it stays off the command line."""
+    return [flag for name in sorted(env or {}) for flag in ("-e", name)]
 
 
 def infrastructure(localdb: bool = True) -> int:
@@ -66,12 +116,12 @@ def down(volumes: bool) -> int:
     return run(COMPOSE + ["--profile", "localdb", "--profile", "tools", "down"] + (["--volumes"] if volumes else []))
 
 
-def tool(service: str, command: list[str]) -> int:
-    return run(COMPOSE + ["--profile", "tools", "run", "--rm", "--build", service] + command)
+def tool(service: str, command: list[str], env: dict[str, str] | None = None) -> int:
+    return run(COMPOSE + ["--profile", "tools", "run", "--rm", "--build"] + env_flags(env) + [service] + command, env)
 
 
-def migrate() -> int:
-    return tool("backend-dev", ["python", "-m", "app.database.migrate"])
+def migrate(env: dict[str, str] | None = None) -> int:
+    return tool("backend-dev", ["python", "-m", "app.database.migrate"], env)
 
 
 def test() -> int:
@@ -110,30 +160,34 @@ def env_file_value(name: str) -> str:
     return ""
 
 
-def ai_module(module: str, extra: list[str], keyless: tuple[str, ...]) -> int:
+def ai_module(module: str, extra: list[str], keyless: tuple[str, ...], env: dict[str, str] | None = None) -> int:
     """Run an AI module in backend-dev with the Gemini key from .env; the `keyless` options need no key."""
     key = os.environ.get("GEMINI_API_KEY") or env_file_value("GEMINI_API_KEY")
     if not key and not any(flag in extra for flag in keyless):
         print("Set GEMINI_API_KEY in .env first (see .env.example).", file=sys.stderr)
         return 2
-    cmd = COMPOSE + ["--profile", "tools", "run", "--rm", "--build", "-e", "GEMINI_API_KEY", "backend-dev",
-                     "python", "-m", module] + extra
-    print("+ " + " ".join(cmd), flush=True)  # the key travels in the environment, never on the command line
-    return subprocess.run(cmd, cwd=ROOT, env={**os.environ, "GEMINI_API_KEY": key}).returncode
+    return tool("backend-dev", ["python", "-m", module] + extra, {**(env or {}), "GEMINI_API_KEY": key})
 
 
 def ai_eval(extra: list[str]) -> int:
     return ai_module("app.ai.eval", extra, ("--list", "--help", "-h"))
 
 
-def ai_examples(extra: list[str]) -> int:
-    return ai_module("app.ai.examples", extra, ("--help", "-h"))
+def ai_examples(extra: list[str], env: dict[str, str] | None = None) -> int:
+    return ai_module("app.ai.examples", extra, ("--help", "-h"), env)
 
 
-def backfill(extra: list[str]) -> int:
+def backfill(extra: list[str], env: dict[str, str] | None = None) -> int:
+    """One replay in the foreground. Locally it uses Docker's Kafka and Postgres; with `env` (--cloud) it publishes
+    to Aiven and records the run in Supabase, and Render's consumer writes the events."""
+    replay = ["producer", "python", "-m", "app.main", "run", "--mode", "backfill"] + extra
     # Its own producer ID, so a restarting worker never marks this run INTERRUPTED.
-    return run(COMPOSE + ["--profile", "localdb", "run", "--rm", "--build", "-e", "PRODUCER_ID=producer-backfill",
-                          "producer", "python", "-m", "app.main", "run", "--mode", "backfill"] + extra)
+    if env is None:
+        return run(COMPOSE + ["--profile", "localdb", "run", "--rm", "--build", "-e", "PRODUCER_ID=producer-backfill"]
+                   + replay)
+    env = {**env, "PRODUCER_ID": "producer-backfill"}
+    # --no-deps: don't start the local Kafka the producer service depends on.
+    return run(COMPOSE + ["run", "--rm", "--build", "--no-deps"] + env_flags(env) + replay, env)
 
 
 def main() -> int:
@@ -153,24 +207,35 @@ def main() -> int:
     sub.add_parser("hash-password")
     sub.add_parser("ai-eval", help="options pass through: --model ..., --questions ..., --list")
     # add_help=False so `ai-examples --help` reaches the module and prints its own usage.
-    sub.add_parser("ai-examples", add_help=False, help="options pass through: --session ..., --persona ..., --model ...")
+    p_examples = sub.add_parser("ai-examples", add_help=False,
+                                help="options pass through: --session ..., --persona ..., --model ...")
     p_backfill = sub.add_parser("backfill")
     p_backfill.add_argument("--session", required=True)
     p_backfill.add_argument("--drivers")
     p_backfill.add_argument("--from", dest="since")
     p_backfill.add_argument("--until")
-    for name in ("migrate", "test", "fixtures", "contracts"):
+    p_migrate = sub.add_parser("migrate")
+    for name in ("test", "fixtures", "contracts"):
         sub.add_parser(name)
+    for cloud_capable in (p_migrate, p_corners, p_anomalies, p_examples, p_backfill):
+        cloud_capable.add_argument("--cloud", action="store_true",
+                                   help="run against production (Supabase, and Aiven for backfill) using .env.cloud")
     args, passthrough = parser.parse_known_args()
     if passthrough and args.command not in ("ai-eval", "ai-examples"):
         parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
+
+    env = None
+    if getattr(args, "cloud", False):
+        env = cloud_env(kafka=args.command == "backfill")
+        if env is None:
+            return 2
 
     if args.command == "up":
         return up(localdb=not args.no_localdb)
     if args.command == "down":
         return down(args.volumes)
     if args.command == "migrate":
-        return migrate()
+        return migrate(env)
     if args.command == "test":
         return test()
     if args.command == "command":
@@ -180,15 +245,15 @@ def main() -> int:
         for flag, value in (("--drivers", args.drivers), ("--from", args.since), ("--until", args.until)):
             if value:
                 extra += [flag, value]
-        return backfill(extra)
+        return backfill(extra, env)
     if args.command == "corners":
-        return tool("backend-dev", ["python", "-m", "app.analytics.corners", "--session", args.session])
+        return tool("backend-dev", ["python", "-m", "app.analytics.corners", "--session", args.session], env)
     if args.command == "anomalies":
-        return tool("backend-dev", ["python", "-m", "app.anomaly_detection.run", "--session", args.session])
+        return tool("backend-dev", ["python", "-m", "app.anomaly_detection.run", "--session", args.session], env)
     if args.command == "ai-eval":
         return ai_eval(passthrough)
     if args.command == "ai-examples":
-        return ai_examples(passthrough)
+        return ai_examples(passthrough, env)
     if args.command == "hash-password":
         return tool("backend-dev", ["python", "-m", "app.auth.passwords"])
     if args.command == "fixtures":

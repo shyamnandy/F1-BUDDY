@@ -53,6 +53,7 @@ def create_app(database_url: str | None = None, cors_origins: list[str] | None =
     app.state.telemetry_topic = telemetry_topic or os.environ.get("KAFKA_TOPIC_TELEMETRY", "f1.telemetry.raw")
     app.state.auth = auth_settings(admin_password_hash, jwt_secret)
     app.state.login_limiter = RateLimiter(limit=LOGIN_ATTEMPTS_PER_MINUTE, window_s=60)
+    app.state.client_ip_header = os.environ.get("CLIENT_IP_HEADER", "").strip()  # True-Client-IP on Render
     app.state.ai_settings = ai_settings or AiSettings.from_env()
     if ai_client is FROM_ENV:
         key = os.environ.get("GEMINI_API_KEY", "").strip()
