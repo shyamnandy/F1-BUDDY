@@ -168,6 +168,44 @@ class Sectors(BaseModel):
     provenance: dict[str, str]
 
 
+class StintPace(BaseModel):
+    stint_number: int | None
+    compound: str | None
+    lap_start: int | None
+    lap_end: int | None
+    clean_laps: int
+    median_clean_s: float | None
+    degradation_s_per_lap: float | None  # Theil-Sen over the stint's clean laps; None under 3 laps
+
+
+class PaceRow(BaseModel):
+    driver_number: int
+    acronym: str | None
+    team_colour: str | None
+    laps: int  # laps with a classification
+    clean_laps: int
+    excluded_laps: int
+    excluded: dict[str, int]  # reason (as in ClassifiedLap.reasons) -> laps; a lap counts once per reason
+    best_clean_s: float | None
+    best_clean_lap: int | None
+    median_clean_s: float | None
+    std_s: float | None
+    mad_s: float | None
+    rank: int | None  # by median clean lap among drivers with >= 3 clean laps; 1 = quickest
+    behind_best_median_s: float | None
+    stints: list[StintPace]
+
+
+class Pace(BaseModel):
+    """Race pace per driver from clean laps (feeds the Pace card on the Race Analysis page)."""
+    session_key: int
+    total_laps: int
+    clean_laps: int
+    ranked: int
+    drivers: list[PaceRow]
+    provenance: dict[str, str]
+
+
 class StoryMoment(BaseModel):
     lap: int
     kind: Literal["start", "safety_car", "vsc", "red_flag", "retirement", "penalty", "fastest_lap", "finish"]

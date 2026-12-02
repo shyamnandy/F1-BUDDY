@@ -13,15 +13,17 @@ export type Routes = Record<string, Answer>;
 
 /**
  * Stubs fetch with the given routes; anything else answers the API's 404 envelope.
- * `calls` holds path+search for GET and "POST /path" for POST; `posted` holds the parsed POST bodies.
+ * `calls` holds path+search for GET and "POST /path" for POST; `posted` holds the parsed POST bodies; `headers` holds each call's request headers (lower-case names).
  */
 export function stubApi(routes: Routes) {
   const calls: string[] = [];
   const posted: unknown[] = [];
+  const headers: Record<string, string>[] = [];  // request headers, one entry per call, in step with `calls`
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
     const key = method === "GET" ? url.pathname : `${method} ${url.pathname}`;
+    headers.push(Object.fromEntries(new Headers(init?.headers).entries()));
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     if (method === "GET") {
       calls.push(url.pathname + url.search);
@@ -37,7 +39,7 @@ export function stubApi(routes: Routes) {
     }
     return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
-  return { calls, posted };
+  return { calls, posted, headers };
 }
 
 /** The whole app at `path`, with a fresh query cache that never retries. `extra` (a LocationProbe) sits beside it. */

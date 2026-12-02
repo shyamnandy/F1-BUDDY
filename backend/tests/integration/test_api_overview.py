@@ -79,3 +79,23 @@ def test_engineer_takeaways_name_the_numbers(client):
 
 def test_a_bad_persona_is_refused(client):
     assert client.get("/api/sessions/11377/takeaways", params={"persona": "boss"}).status_code == 422
+
+
+def test_pace_matches_the_classified_laps(client):
+    r = client.get("/api/sessions/11377/pace")
+    assert r.status_code == 200
+    pace = r.json()
+    laps = client.get("/api/sessions/11377/laps").json()
+    assert pace["total_laps"] == len(laps)
+    assert pace["clean_laps"] == sum(1 for lap in laps if lap["clean"])
+    for row in pace["drivers"]:
+        mine = [lap for lap in laps if lap["driver_number"] == row["driver_number"]]
+        assert row["clean_laps"] == sum(1 for lap in mine if lap["clean"])
+        assert row["laps"] == len(mine)
+    assert pace["ranked"] == sum(1 for row in pace["drivers"] if row["rank"] is not None)
+    assert "clean laps only" in pace["provenance"]["pace"]
+
+
+def test_pace_unknown_session_is_404(client):
+    r = client.get("/api/sessions/999999/pace")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"

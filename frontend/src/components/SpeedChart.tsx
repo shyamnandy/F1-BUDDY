@@ -3,7 +3,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import type { Telemetry } from "../api/types";
 import { useTheme } from "../state/preferences";
 import { CARD_SURFACE, readableOn } from "../utils/colour";
-import { formatCount } from "../utils/format";
+import { formatCount, placeholderReadings } from "../utils/format";
 
 interface Props {
   telemetry: Telemetry;
@@ -53,7 +53,7 @@ export function SpeedChart({ telemetry, driverLabel, colour }: Props) {
       <figcaption className="mt-2 text-[12px] text-muted">
         {formatCount(telemetry.total_points)} samples
         {telemetry.downsampled && `, shown as ${formatCount(telemetry.points.length)} (downsampled)`}
-        {telemetry.placeholder_samples > 0 && ` · ${telemetry.placeholder_samples} placeholder readings shown as gaps`}
+        {telemetry.placeholder_samples > 0 && ` · ${placeholderReadings(telemetry.placeholder_samples).text} shown as ${telemetry.placeholder_samples === 1 ? "a gap" : "gaps"}`}
       </figcaption>
     </figure>
   );

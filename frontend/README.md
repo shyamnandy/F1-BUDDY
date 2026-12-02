@@ -37,7 +37,16 @@ If the first request takes more than 3 s, the frame says the free backend is wak
 
 It reads `/api/sessions/{key}/takeaways`, `/results`, `/story`, `/race-progress` and `/sectors`.
 
-The remaining pages arrive in later slices.
+**Engineer Overview** (`/?persona=engineer`): data at a glance (clean laps, race periods, anomalies, telemetry samples), **Race pace** (best and median clean lap, rank, gap to the quickest median, consistency; sortable), the running order, the speed trace of the chosen driver, the strongest anomalies and data trust. It reads `/api/sessions/{key}/pace`.
+
+**Other pages** (the persona switch changes only the Overview; these show the same material for both). Every route keeps `?session=`, `?drivers=` and `?lap=` in the link:
+- **Driver** (`/driver?drivers=63&lap=30`): summary, lap-times chart (select a lap), laps table, stints, and the chosen lap in detail (speed, throttle, brake and gear against distance, braking zones). Without a driver it offers a picker.
+- **Compare** (`/compare?drivers=63,3`): two drivers' laps (fastest clean, same lap or median clean), delta over the lap, speed, throttle and brake traces (the second driver dashed), where the time went, and corner by corner.
+- **Anomalies** (`/anomalies`) and **Anomaly detail** (`/anomalies/:id`): filterable, paged list of detected anomalies with severity; the detail explains the method and shows the speed against the baseline where the type has one.
+- **Replay** (`/replay`): replay status (producer, run, checkpoint, persisted rows, consumer) and the chosen driver's telemetry on the lap.
+- **Admin** (`/admin`): the page is public; signed out it shows only the sign-in. With the admin password (kept in memory, sessionStorage as the fallback) it starts and stops replays and runs anomaly detection.
+
+Screenshots: `docs/screenshots/phase8-s3-*.png` (made by `scripts/browser_check.py`).
 
 ## Personas and themes
 

@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-type Params = Record<string, string | number | null | undefined>;
+type Params = Record<string, string | number | string[] | null | undefined>;
 
 /** The JSON body, or an ApiError carrying the API's envelope message ({"error": {"code", "message"}}). */
 async function readBody<T>(response: Response): Promise<T> {
@@ -22,25 +22,26 @@ async function readBody<T>(response: Response): Promise<T> {
 }
 
 /** GET a JSON resource. A request that never reaches the API rejects with fetch's TypeError, not an ApiError. */
-export async function apiGet<T>(path: string, params: Params = {}): Promise<T> {
+export async function apiGet<T>(path: string, params: Params = {}, token?: string): Promise<T> {
   const url = new URL(path, BASE_URL);
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+    if (Array.isArray(value)) value.forEach((item) => url.searchParams.append(key, item));  // repeated keys
+    else if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
   }
-  return readBody<T>(await fetch(url));
+  return readBody<T>(await fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined));
 }
 
-function post(path: string, body: unknown): Promise<Response> {
+function post(path: string, body: unknown, token?: string): Promise<Response> {
   return fetch(new URL(path, BASE_URL), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
 }
 
 /** POST a JSON body; errors are handled as in apiGet. */
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  return readBody<T>(await post(path, body));
+export async function apiPost<T>(path: string, body: unknown, token?: string): Promise<T> {
+  return readBody<T>(await post(path, body, token));
 }
 
 /** One server-sent event: its name and data, or null for a keepalive comment. */

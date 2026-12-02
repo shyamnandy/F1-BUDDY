@@ -1,3 +1,5 @@
+import { tyreAge } from "../../utils/format";
+
 const COMPOUNDS: Record<string, { letter: string; name: string; colour: string }> = {
   SOFT: { letter: "S", name: "Soft", colour: "var(--tyre-soft)" },
   MEDIUM: { letter: "M", name: "Medium", colour: "var(--tyre-medium)" },
@@ -10,7 +12,7 @@ const COMPOUNDS: Record<string, { letter: string; name: string; colour: string }
 export function TyreIcon({ compound, age }: { compound: string | null | undefined; age?: number | null }) {
   const known = compound ? COMPOUNDS[compound.toUpperCase()] : undefined;
   const label = known
-    ? `${known.name} tyre${age != null ? `, ${age} ${age === 1 ? "lap" : "laps"} old` : ""}`
+    ? `${known.name} tyre${age != null ? `, ${tyreAge(age)}` : ""}`
     : "Unknown tyre";
   return (
     <span

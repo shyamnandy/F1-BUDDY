@@ -1,0 +1,284 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import * as fx from "./api-fixtures";
+import { renderApp, stubApi, type Routes } from "./helpers";
+
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+const apiError = (status: number, code: string, message: string) =>
+  json({ error: { code, message, details: null } }, status);
+
+const baseRoutes: Routes = {
+  "/api/sessions": fx.sessions,
+  "/api/sessions/11377": fx.sessionDetail,
+  "/api/sessions/11377/state": fx.raceState30,
+  "/api/sessions/11377/drivers": fx.drivers,
+  "/api/ai/examples": fx.examplesFan,
+  "/health": fx.health,
+  "/api/replay/status": fx.replayStatus,
+  "/api/anomalies": fx.anomalyList,
+};
+const TOKEN = "tok-secret";
+
+const signedIn = () =>
+  sessionStorage.setItem("f1.admin", JSON.stringify({ token: TOKEN, expiresAt: Date.now() + 14 * 60_000 }));
+const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
+
+beforeEach(() => sessionStorage.clear());
+afterEach(() => sessionStorage.clear());
+
+describe("Admin page: signing in", () => {
+  it("shows the form, and a wrong password says so and clears the field", async () => {
+    stubApi({ ...baseRoutes, "POST /api/auth/login": () => apiError(401, "invalid_credentials", "Wrong password.") });
+    renderApp("/admin");
+    const login = await card("Admin sign-in");
+    expect(login.getByText(/Admin controls start and stop replays/)).toBeInTheDocument();
+    const field = login.getByLabelText("Admin password");
+    expect(field).toHaveAttribute("autocomplete", "current-password");
+    await userEvent.type(field, "nope");
+    await userEvent.click(login.getByRole("button", { name: "Sign in" }));
+    expect(await login.findByText("Wrong password.")).toBeInTheDocument();
+    expect(login.getByLabelText("Admin password")).toHaveValue("");
+  });
+
+  it("opens the controls after a good password and keeps the token in sessionStorage", async () => {
+    stubApi({ ...baseRoutes,
+      "POST /api/auth/login": { access_token: TOKEN, token_type: "bearer", expires_in: 900 } });
+    renderApp("/admin");
+    const login = await card("Admin sign-in");
+    await userEvent.type(login.getByLabelText("Admin password"), "right");
+    await userEvent.click(login.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("heading", { name: "Replay control" })).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem("f1.admin")!).token).toBe(TOKEN);
+    expect(screen.getByText(/Signed in · expires in 15 min/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Admin sign-in" })).toBeInTheDocument();
+  });
+
+  it("asks for a sign-in again when an admin call is refused", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": () => apiError(401, "unauthorized", "Expired.") });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await screen.findByText("Your sign-in expired. Sign in again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Admin password")).toBeInTheDocument();
+  });
+});
+
+describe("Admin page: replay control", () => {
+  it("disables every replay button while the producer is offline", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "/api/replay/status": { ...fx.replayStatus,
+      producer: { alive: false, age_s: 90, state: null, active_replay_id: null } } });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    expect(await control.findByText(/Producer offline: replay controls are disabled until it's back\./))
+      .toBeInTheDocument();
+    for (const name of ["Start replay", "Pause", "Resume", "Stop"]) {
+      expect(control.getByRole("button", { name })).toBeDisabled();
+    }
+  });
+
+  it("enables only the buttons the run allows", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "/api/replay/status": fx.replayStatusRunning });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await waitFor(() => expect(control.getByRole("button", { name: "Pause" })).toBeEnabled());
+    expect(control.getByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(control.getByRole("button", { name: "Resume" })).toBeDisabled();
+    expect(control.getByRole("button", { name: "Start replay" })).toBeDisabled();
+  });
+
+  it("starts a replay with the token and follows the command to accepted", async () => {
+    signedIn();
+    let polls = 0;
+    const { posted, headers, calls } = stubApi({ ...baseRoutes,
+      "POST /api/admin/producer/commands": () => json({ command_id: 7, command: "start", status: "pending" }, 202),
+      "/api/admin/producer/commands/7": () => {
+        polls += 1;
+        return json({ command_id: 7, command: "start", args: {}, status: polls < 2 ? "pending" : "accepted",
+          result: polls < 2 ? null : { effective_speed: 1 }, error: null, created_at: "2026-12-02T10:00:00Z",
+          finished_at: null });
+      } });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(posted).toContainEqual({ command: "start", args: { session_key: 11377, mode: "paced", speed: 1 } });
+    const at = calls.indexOf("POST /api/admin/producer/commands");
+    expect(headers[at].authorization).toBe(`Bearer ${TOKEN}`);
+    expect(await control.findByText(/Start · pending/)).toBeInTheDocument();
+    expect(await control.findByText(/Start · accepted ×1\.0/, undefined, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it("shows why a command was rejected", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes,
+      "POST /api/admin/producer/commands": () => json({ command_id: 8, command: "start", status: "pending" }, 202),
+      "/api/admin/producer/commands/8": () => json({ command_id: 8, command: "start", args: {}, status: "rejected",
+        result: null, error: "a replay is already active", created_at: "2026-12-02T10:00:00Z",
+        finished_at: "2026-12-02T10:00:01Z" }) });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await control.findByText(/rejected: a replay is already active/, undefined, { timeout: 4000 }))
+      .toBeInTheDocument();
+  });
+
+  it("says so when the producer can't take the command", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": () =>
+      apiError(503, "producer_offline", "The producer is offline, so it can't take commands.") });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await control.findByText("The producer is offline, so it can't take commands.")).toBeInTheDocument();
+  });
+
+  it("sends the chosen mode and drivers, and no speed for a backfill", async () => {
+    signedIn();
+    const { posted } = stubApi({ ...baseRoutes,
+      "POST /api/admin/producer/commands": () => json({ command_id: 9, command: "start", status: "pending" }, 202) });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("radio", { name: "Backfill" }));
+    expect(control.queryByLabelText("Speed")).not.toBeInTheDocument();
+    await userEvent.click(control.getByRole("radio", { name: "Only:" }));
+    await userEvent.click(await control.findByRole("button", { name: "VER" }));
+    await userEvent.click(control.getByRole("button", { name: "Start replay" }));
+    expect(posted).toContainEqual({ command: "start", args: { session_key: 11377, mode: "backfill", drivers: [3] } });
+  });
+});
+
+const queued = (id: number, name = "start") => () => json({ command_id: id, command: name, status: "pending" }, 202);
+const answer = (id: number, status: string, extra: Record<string, unknown> = {}) => () =>
+  json({ command_id: id, command: "start", args: {}, status, result: null, error: null,
+    created_at: "2026-12-02T10:00:00Z", finished_at: null, ...extra });
+
+describe("Admin page: command follow-up", () => {
+  it("shows an API error from the status poll and stops polling", async () => {
+    signedIn();
+    const { calls } = stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": queued(10),
+      "/api/admin/producer/commands/10": () => apiError(404, "not_found", "No such command.") });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await control.findByText(/Start · No such command\./)).toBeInTheDocument();
+    const polls = () => calls.filter((c) => c.startsWith("/api/admin/producer/commands/10")).length;
+    const before = polls();
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(polls()).toBe(before);
+    expect(control.queryByText(/No answer from the producer/)).not.toBeInTheDocument();
+  });
+
+  it("shows a poll error that follows a pending answer, not 'No answer from the producer'", async () => {
+    signedIn();
+    let polls = 0;
+    stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": queued(13),
+      "/api/admin/producer/commands/13": () => {
+        polls += 1;
+        return polls < 2 ? answer(13, "pending")() : apiError(500, "internal_error", "The database is busy.");
+      } });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await control.findByText(/Start · pending/)).toBeInTheDocument();
+    expect(await control.findByText(/Start · The database is busy\./, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(control.queryByText(/No answer from the producer/)).not.toBeInTheDocument();
+  });
+
+  it("says the API couldn't be reached when the poll fails to connect", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": queued(11),
+      "/api/admin/producer/commands/11": () => Promise.reject(new TypeError("Failed to fetch")) });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await control.findByText(/Couldn't reach the API to check this command\./)).toBeInTheDocument();
+  });
+
+  it("signs out when the status poll is refused", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": queued(12),
+      "/api/admin/producer/commands/12": () => apiError(401, "unauthorized", "Expired.") });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    expect(await screen.findByText("Your sign-in expired. Sign in again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Admin password")).toBeInTheDocument();
+  });
+
+  it("posts Pause for a running replay and refreshes the replay status once it is accepted", async () => {
+    signedIn();
+    const { posted, calls } = stubApi({ ...baseRoutes, "/api/replay/status": fx.replayStatusRunning,
+      "POST /api/admin/producer/commands": queued(13, "pause"),
+      "/api/admin/producer/commands/13": answer(13, "accepted") });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    const pause = await control.findByRole("button", { name: "Pause" });
+    await waitFor(() => expect(pause).toBeEnabled());
+    const statusCalls = () => calls.filter((c) => c === "/api/replay/status").length;
+    const beforeClick = statusCalls();
+    await userEvent.click(pause);
+    expect(posted).toContainEqual({ command: "pause", args: {} });
+    expect(await control.findByText(/Pause · accepted/)).toBeInTheDocument();
+    // One refetch when the command is sent and another when the producer accepts it.
+    await waitFor(() => expect(statusCalls()).toBeGreaterThanOrEqual(beforeClick + 2));
+  });
+
+  it("accepts a speed from 0.1 to 100 only", async () => {
+    signedIn();
+    stubApi(baseRoutes);
+    renderApp("/admin");
+    const control = await card("Replay control");
+    const speed = await control.findByLabelText("Speed");
+    const start = control.getByRole("button", { name: "Start replay" });
+    await waitFor(() => expect(start).toBeEnabled());
+    for (const bad of ["0", "0.05", "100.5"]) {
+      await userEvent.clear(speed);
+      await userEvent.type(speed, bad);
+      expect(start).toBeDisabled();
+      expect(control.getByText("Speed must be from 0.1 to 100.")).toBeInTheDocument();
+    }
+    for (const good of ["0.1", "100"]) {
+      await userEvent.clear(speed);
+      await userEvent.type(speed, good);
+      expect(start).toBeEnabled();
+    }
+  });
+});
+
+describe("Admin page: anomaly detection", () => {
+  it("runs detection for the session and shows a 409 as already running", async () => {
+    signedIn();
+    const { posted } = stubApi({ ...baseRoutes, "POST /api/admin/anomalies/run": () =>
+      apiError(409, "detection_running", "Detection is already running for this session.") });
+    renderApp("/admin");
+    const detection = await card("Anomaly detection");
+    expect(await detection.findByText(/Detection run 1 Dec 2026/)).toBeInTheDocument();
+    await userEvent.click(detection.getByRole("button", { name: "Run detection for 2026 Baku · Race" }));
+    expect(posted).toContainEqual({ session_key: 11377 });
+    expect(await detection.findByText("A detection run is already in progress.")).toBeInTheDocument();
+  });
+
+  it("disables the button while a run is in progress", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "/api/anomalies": { ...fx.anomalyList,
+      latest_run: { ...fx.anomalyList.latest_run!, status: "RUNNING" } } });
+    renderApp("/admin");
+    const detection = await card("Anomaly detection");
+    expect(await detection.findByRole("button", { name: /Run detection for/ })).toBeDisabled();
+  });
+
+  it("says when the latest run can't be checked and keeps the button off", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "/api/anomalies": () => apiError(500, "internal", "Detection data is unavailable.") });
+    renderApp("/admin");
+    const detection = await card("Anomaly detection");
+    expect(await detection.findByText(/Detection data is unavailable\./)).toBeInTheDocument();
+    expect(detection.getByRole("button", { name: /Run detection for/ })).toBeDisabled();
+  });
+});

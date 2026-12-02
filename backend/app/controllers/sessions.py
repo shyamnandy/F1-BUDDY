@@ -12,6 +12,7 @@ from app.schemas.analytics import ClassifiedLap
 from app.schemas.ai import Persona
 from app.schemas.api import (
     Driver,
+    Pace,
     RaceProgress,
     RaceState,
     RaceStory,
@@ -22,7 +23,7 @@ from app.schemas.api import (
     Takeaways,
 )
 from app.services.analytics_service import classify, load_context
-from app.services.race_state_service import key_takeaways, race_progress, race_state, sectors, story
+from app.services.race_state_service import key_takeaways, pace, race_progress, race_state, sectors, story
 from app.utils.errors import invalid, not_found
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
@@ -81,6 +82,16 @@ def get_sectors(request: Request, session_key: int):
     if summary is None:
         raise not_found(f"Session {session_key} is not in the database.")
     return summary
+
+
+@router.get("/{session_key}/pace", response_model=Pace)
+def get_pace(request: Request, session_key: int):
+    """Each driver's clean-lap pace, consistency, rank and per-stint degradation."""
+    with request.app.state.pool.connection() as conn:
+        result = pace(conn, session_key)
+    if result is None:
+        raise not_found(f"Session {session_key} is not in the database.")
+    return result
 
 
 @router.get("/{session_key}/story", response_model=RaceStory)

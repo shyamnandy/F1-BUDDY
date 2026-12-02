@@ -1,14 +1,21 @@
 /**
- * Race Engineer overview (spec §5.3, §13 Overview): the race at the dashboard's moment. The running order at that
- * lap, the speed trace of the header's first chosen driver on that lap, and the pipeline status.
+ * Race Engineer overview (spec §5.3, §13 Overview): the numbers behind the race first (takeaways, data summary, race
+ * pace), then the race at the dashboard's moment (running order, the header's first driver's speed trace), and what
+ * detection found and how far the data can be trusted.
  */
 import { ApiError } from "../api/client";
-import type { Driver, OrderEntry, RaceState } from "../api/types";
+import type { Driver, RaceState } from "../api/types";
 import { AskAboutThis } from "../components/assistant/AskAboutThis";
-import { PipelineStatus } from "../components/PipelineStatus";
+import { DataTrustCard } from "../components/engineer/DataTrustCard";
+import { KpiCard } from "../components/engineer/KpiCard";
+import { PaceTable } from "../components/engineer/PaceTable";
+import { StrongestAnomalies } from "../components/engineer/StrongestAnomalies";
+import { TakeawaysCard } from "../components/overview/TakeawaysCard";
+import { missedLap } from "../components/race/missedLap";
 import { RunningOrderCard } from "../components/race/RunningOrderCard";
 import { SpeedChart } from "../components/SpeedChart";
 import { Card } from "../components/ui/Card";
+import { Cell } from "../components/ui/Cell";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -32,16 +39,6 @@ interface SpeedTraceProps {
   driverNumber?: number;
   state?: RaceState;
   loading: boolean;
-}
-
-/**
- * Why a car has no trace for this lap. The order lists only cars with a timed lap, so a car missing from it (it
- * never started, or stopped before completing one) has no lap here at all; a retired car didn't complete this one;
- * any other car isn't there yet (lapped, or its lap isn't stored yet).
- */
-function missedLap(row: OrderEntry | undefined, acronym: string, lap: number): string {
-  if (!row) return `${acronym} has no lap ${lap} in the data.`;
-  return row.retired ? `${acronym} didn't complete lap ${lap}.` : `${acronym} hasn't completed lap ${lap} yet.`;
 }
 
 function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTraceProps) {
@@ -94,15 +91,21 @@ export function EngineerOverview() {
   // Without a session (the list failed or is empty) there is nothing to load; the shell says why.
   const loading = sessionKey === undefined ? sessions.isPending : state.isPending;
 
-  // Two grid items: the shell lays them out as its two card columns.
   return (
     <>
-      <RunningOrderCard state={state.data} loading={loading} error={state.error} selected={drivers}
-        onToggleDriver={toggleDriver} />
+      <Cell><TakeawaysCard persona="engineer" /></Cell>
+      <Cell><KpiCard /></Cell>
+      <Cell wide><PaceTable /></Cell>
+      <Cell>
+        <RunningOrderCard state={state.data} loading={loading} error={state.error} selected={drivers}
+          onToggleDriver={toggleDriver} />
+      </Cell>
+      {/* With two drivers chosen, the trace follows the first. The right column stacks from the top, so a card
+          with little to say (no driver chosen yet) isn't stretched to the running order's height. */}
       <div className="grid min-w-0 content-start gap-4">
-        {/* With two drivers chosen, the trace follows the first. */}
         <SpeedTraceCard sessionKey={sessionKey} driverNumber={drivers[0]} state={state.data} loading={loading} />
-        <PipelineStatus />
+        <StrongestAnomalies />
+        <DataTrustCard />
       </div>
     </>
   );

@@ -7,7 +7,7 @@ import type { CardId } from "../../api/types";
 import { useOptionalAssistant } from "../../state/assistant";
 import { CARD_ASKS, CARD_TITLES } from "./cardAsks";
 
-const BUTTON = "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] "
+const BUTTON = "inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 text-[13px] "
   + "font-semibold text-accent-ink transition-colors hover:bg-bubble active:scale-[0.98] "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
@@ -18,14 +18,24 @@ export const Sparkle = ({ className = "size-3.5" }: { className?: string }) => (
   </svg>
 );
 
-export function AskAboutThis({ card, lap, driver }: { card: CardId; lap?: number; driver?: string }) {
+interface AskAboutThisProps {
+  card: CardId;
+  lap?: number;  // fills the question, and (for lap-bound cards) is what the question is about
+  driver?: string;
+  other?: string;  // the second driver of a comparison
+  subject?: string;  // what an anomaly question is about
+  drivers?: number[];  // sent instead of the header's drivers
+  laps?: number[];  // the laps the question is about, sent with it
+}
+
+export function AskAboutThis({ card, lap, driver, other, subject, drivers, laps }: AskAboutThisProps) {
   const assistant = useOptionalAssistant();
   if (!assistant) return null;
   const { pending, ask, setOpen } = assistant;
   const { question, atLap, withDrivers } = CARD_ASKS[card];
   return (
     <button type="button" aria-label={`Ask the assistant about ${CARD_TITLES[card]}`} className={BUTTON}
-      onClick={() => (pending ? setOpen(true) : ask(question({ lap, driver }), { card, atLap, withDrivers }))}>
+      onClick={() => (pending ? setOpen(true) : ask(question({ lap, driver, other, subject }), { card, atLap, withDrivers, drivers, laps }))}>
       <Sparkle />
       Ask about this
     </button>

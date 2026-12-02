@@ -10,6 +10,7 @@
   color-scheme: light;
   --bg: #F5F5F7; --fg: #1D1D1F; --muted: #6E6E73; --line: #E5E5EA; --card: #FFFFFF; --card-line: #ECECF0;
   --seg: #E8E8ED; --seg-on: #FFFFFF; --strip: #FFFFFF; --dot: #C7C7CC; --bubble: #F2F2F7;
+  --field-line: #8E8E93;  /* input borders: 3.3:1 against the card (WCAG 1.4.11) */
   --accent: #E8452C; --accent-ink: #C2361F; --accent-fill: #C2361F;
   --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.04);
   --green: #248A3D; --amber: #B25000; --red: #D70015; --tyre-hard: #FFFFFF; --tyre-hard-ring: #C7C7CC;
@@ -22,6 +23,7 @@
   color-scheme: dark;
   --bg: #0C0E12; --fg: #ECEEF1; --muted: #8B93A1; --line: #252A33; --card: #151920; --card-line: #1F242D;
   --seg: #1A1E25; --seg-on: #2C323D; --strip: #11141A; --dot: #3A414D; --bubble: #1C2129;
+  --field-line: #6B7280;  /* 3.6:1 against the card */
   --accent: #FF4F2E; --accent-ink: #FF4F2E; --accent-fill: #C2361F; --shadow: none;
   --green: #30D158; --amber: #FFD60A; --red: #FF453A; --tyre-hard: #ECEEF1; --tyre-hard-ring: #3A414D;
   --heat: #A6503F;  /* 3.2:1 against the card, 4.7:1 for --fg text on it */
@@ -29,7 +31,7 @@
 }
 :root { --tyre-soft: #FF3B3B; --tyre-medium: #FFD12E; --tyre-inter: #43B047; --tyre-wet: #2F6ECF; --sc: #F2C230; }
 @theme inline {
-  --color-bg: var(--bg); --color-fg: var(--fg); --color-muted: var(--muted); --color-line: var(--line);
+  --color-bg: var(--bg); --color-fg: var(--fg); --color-muted: var(--muted); --color-line: var(--line); --color-field-line: var(--field-line);
   --color-card: var(--card); --color-card-line: var(--card-line); --color-seg: var(--seg); --color-seg-on: var(--seg-on);
   --color-strip: var(--strip); --color-bubble: var(--bubble); --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink); --color-accent-fill: var(--accent-fill);

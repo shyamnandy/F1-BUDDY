@@ -24,6 +24,13 @@ export function formatRaceTime(seconds: number | null | undefined): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+/** A tyre's age in words: "1 lap old", "7 laps old". */
+export const tyreAge = (laps: number): string => `${laps} ${laps === 1 ? "lap" : "laps"} old`;
+
+/** "1 placeholder reading is" / "3 placeholder readings are": a count with the right noun and verb. */
+export const placeholderReadings = (n: number, formatted: string = String(n)): { text: string; verb: string } =>
+  n === 1 ? { text: `${formatted} placeholder reading`, verb: "is" } : { text: `${formatted} placeholder readings`, verb: "are" };
+
 /** Gap to the leader as a named state, never a signed number. */
 export function formatGap(row: Pick<OrderEntry, "position" | "retired" | "laps_behind" | "behind_leader_s">): string {
   if (row.retired) return "OUT";

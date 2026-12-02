@@ -37,6 +37,8 @@ export interface AskOptions {
   atLap?: boolean;  // send the dashboard's lap (default true)
   withDrivers?: boolean;  // send the chosen drivers (default true)
   standalone?: boolean;  // start a new topic: carry no history (default false)
+  drivers?: number[];  // send these cars instead of the header's
+  laps?: number[];  // the laps the question is about
 }
 
 export interface Assistant {
@@ -140,7 +142,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         page: pageOf(pathname),
         // lap 0: the replay has only just started, so there's no lap to ask about
         at_lap: atLap ? lap || undefined : undefined,
-        drivers: withDrivers && drivers.length ? drivers : undefined,
+        drivers: options.drivers ?? (withDrivers && drivers.length ? drivers : undefined),
+        laps: options.laps?.length ? options.laps : undefined,
         history: standalone || !history.length ? undefined : history,
         card,
       },

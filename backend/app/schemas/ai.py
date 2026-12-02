@@ -11,7 +11,10 @@ MAX_QUESTION = 500
 
 Persona = Literal["fan", "engineer"]
 CardId = Literal["takeaways", "result", "race_story", "running_order", "positions", "gaps", "highlights",
-                 "tyre_strategy", "teammates", "sectors", "speed_trace"]
+                 "tyre_strategy", "teammates", "sectors", "speed_trace", "kpis", "pace", "strongest_anomalies",
+                 "data_trust", "driver_summary", "lap_times", "driver_laps", "driver_stints", "lap_analysis",
+                 "comparison", "comparison_delta", "comparison_traces", "comparison_segments",
+                 "comparison_corners", "anomaly_list", "anomaly_detail", "replay_status", "telemetry"]
 Page = Literal["overview", "driver", "compare", "anomalies", "replay", "assistant"]
 
 

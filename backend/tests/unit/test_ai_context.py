@@ -1,9 +1,11 @@
 """Driver references resolve through the session roster (spec §11.3); ambiguity is an error, never a guess."""
 
+import typing
 from types import SimpleNamespace
 
 import pytest
 
+from app.schemas.ai import CardId
 from app.ai.context import CARDS, DriverRefError, RosterEntry, context_block, resolve_driver
 
 ROSTER = [
@@ -50,9 +52,16 @@ def test_no_card_means_no_card_line():
 
 
 def test_every_card_id_has_a_title_and_a_description():
-    assert set(CARDS) == {"takeaways", "result", "race_story", "running_order", "positions", "gaps", "highlights",
-                          "tyre_strategy", "teammates", "sectors", "speed_trace"}
     assert all(title and what for title, what in CARDS.values())
+
+
+def test_every_card_id_has_a_card_line():
+    assert set(typing.get_args(CardId)) == set(CARDS)
+
+
+def test_new_card_line_names_the_card():
+    text = context_block(fake_ai(), card="pace")
+    assert 'The user pressed "Ask about this" on the Race pace card, which shows each driver' in text
 
 
 def test_the_official_podium_line_names_the_top_three_and_nothing_else():

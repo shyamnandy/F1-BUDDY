@@ -4,6 +4,7 @@
  * car that isn't in this session is dropped.
  */
 import { useCallback } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import type { Evidence } from "../api/types";
 import { useDrivers } from "../hooks/queries";
@@ -17,17 +18,26 @@ export function useEvidence(): (evidence: Evidence) => void {
   const roster = useDrivers(sessionKey).data;
   const totalLaps = session.data?.laps ?? undefined;
   const update = useUpdateSearch();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // One edit, so the lap and cars land in a single history entry. Anomaly evidence will route to /anomalies/:id
-  // once that page exists (slice 4); until then it only sets the lap and cars like the rest.
+  // One edit, so the lap and cars land in a single history entry. Anomaly evidence also opens that anomaly's page.
   return useCallback((evidence) => {
     const lap = evidence.lap === null ? undefined
       : Math.max(1, totalLaps ? Math.min(evidence.lap, totalLaps) : evidence.lap);
     const known = new Set(roster?.map((d) => d.driver_number));
     const drivers = evidence.drivers.filter((n) => known.has(n)).slice(0, MAX_DRIVERS);
-    update((p) => {
+    const edit = (p: URLSearchParams) => {
       if (lap !== undefined) p.set("lap", String(lap));
       if (drivers.length) p.set("drivers", drivers.join(","));
-    }, { replace: false });
-  }, [roster, totalLaps, update]);
+    };
+    if (evidence.kind === "anomaly" && evidence.anomaly_id) {
+      const params = new URLSearchParams(location.search);
+      edit(params);
+      const search = params.toString().replace(/%2C/gi, ",");
+      navigate({ pathname: `/anomalies/${evidence.anomaly_id}`, search: search ? `?${search}` : "" }, { replace: false });
+      return;
+    }
+    update(edit, { replace: false });
+  }, [roster, totalLaps, update, navigate, location.search]);
 }

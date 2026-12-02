@@ -50,6 +50,12 @@ export interface Lap {
   lap_number: number;
   date_start: string | null;
   lap_duration: number | null;
+  duration_sector_1: number | null;
+  duration_sector_2: number | null;
+  duration_sector_3: number | null;
+  i1_speed: number | null;
+  i2_speed: number | null;
+  st_speed: number | null;
   is_pit_out_lap: boolean | null;
 }
 
@@ -176,7 +182,11 @@ export type Page = "overview" | "driver" | "compare" | "anomalies" | "replay" | 
 
 export type CardId =
   | "takeaways" | "result" | "race_story" | "running_order" | "positions" | "gaps" | "highlights"
-  | "tyre_strategy" | "teammates" | "sectors" | "speed_trace";
+  | "tyre_strategy" | "teammates" | "sectors" | "speed_trace"
+  | "kpis" | "pace" | "strongest_anomalies" | "data_trust" | "driver_summary" | "lap_times" | "driver_laps"
+  | "driver_stints" | "lap_analysis" | "comparison" | "comparison_delta" | "comparison_traces"
+  | "comparison_segments" | "comparison_corners" | "anomaly_list" | "anomaly_detail" | "replay_status"
+  | "telemetry";
 
 /** An earlier question and its answer, sent so a follow-up can refer back to it. */
 export interface HistoryTurn {
@@ -402,4 +412,282 @@ export interface SessionResult {
   gap_to_leader_s: number | null;
   gap_to_leader: string | null;
   status: string; // Finished, DNF, DNS or DSQ
+}
+
+// ------------------------------------------------------------------ Remaining pages (phase 8)
+// Mirrors backend/app/schemas/analytics.py, anomalies.py and producer.py.
+
+export interface ClassifiedLap extends Lap {
+  clean: boolean;
+  reasons: string[]; // lap_1, pit_out_lap, in_lap, race_period:SC|VSC|RED, no_lap_time, telemetry_incomplete
+  flags: string[]; // slower_than_107pct
+  valid_samples: number | null;
+  max_gap_s: number | null;
+}
+
+export interface StintPace {
+  stint_number: number | null;
+  compound: string | null;
+  lap_start: number | null;
+  lap_end: number | null;
+  clean_laps: number;
+  median_clean_s: number | null;
+  degradation_s_per_lap: number | null;
+}
+
+export interface PaceRow {
+  driver_number: number;
+  acronym: string | null;
+  team_colour: string | null;
+  laps: number;
+  clean_laps: number;
+  excluded_laps: number;
+  excluded: Record<string, number>; // reason -> laps
+  best_clean_s: number | null;
+  best_clean_lap: number | null;
+  median_clean_s: number | null;
+  std_s: number | null;
+  mad_s: number | null;
+  rank: number | null;
+  behind_best_median_s: number | null;
+  stints: StintPace[];
+}
+
+export interface Pace {
+  session_key: number;
+  total_laps: number;
+  clean_laps: number;
+  ranked: number;
+  drivers: PaceRow[];
+  provenance: Record<string, string>;
+}
+
+export interface Conditions {
+  compound: string | null;
+  tyre_age_laps: number | null;
+  track_temperature_c: number | null;
+}
+
+export interface ZoneMetrics {
+  onset_m: number | null;
+  braking_distance_m: number | null;
+  braking_duration_s: number | null;
+  min_speed_kmh: number | null;
+  min_speed_m: number | null;
+  throttle_pickup_m: number | null;
+  min_gear: number | null;
+  avg_speed_kmh: number | null;
+  max_speed_kmh: number | null;
+}
+
+export interface LapZone extends ZoneMetrics {
+  number: number;
+  label: string; // "Turn N" where verified circuit data matches, otherwise "Zone N"
+  start_m: number;
+  min_m: number;
+}
+
+export interface Consistency {
+  laps: number;
+  std_s: number | null;
+  mad_s: number | null;
+}
+
+export interface StintSummary {
+  stint_number: number | null;
+  compound: string | null;
+  clean_laps: number[];
+  consistency: Consistency;
+  degradation_s_per_lap: number | null;
+  note: string;
+}
+
+export interface LapDetail {
+  driver_number: number;
+  acronym: string | null;
+  lap_number: number;
+  lap_duration: number | null;
+  sectors: (number | null)[];
+  speed_traps: Record<string, number | null>;
+  clean: boolean | null;
+  reasons: string[];
+  flags: string[];
+  conditions: Conditions;
+}
+
+export interface LapTrace {
+  distance_m: (number | null)[];
+  speed: (number | null)[];
+  throttle: (number | null)[];
+  brake: (number | null)[];
+  gear: (number | null)[];
+}
+
+export interface LapAnalysis {
+  lap: LapDetail;
+  zones: LapZone[];
+  full_throttle_share: number | null;
+  braking_events: number;
+  max_speed_kmh: number | null;
+  max_rpm: number | null;
+  gear_usage: Record<string, number>;
+  rpm_by_gear: Record<string, number>;
+  stint: StintSummary | null;
+  trace: LapTrace;
+  resolution_m: number;
+  limitations: string[];
+}
+
+export type ComparisonMode = "fastest_clean" | "same_lap" | "median_clean";
+
+export interface ComparedLap {
+  driver_number: number;
+  acronym: string | null;
+  lap_number: number;
+  lap_duration: number | null;
+  clean: boolean | null;
+  reasons: string[];
+  conditions: Conditions;
+}
+
+export interface ComparedLaps {
+  a: ComparedLap;
+  b: ComparedLap;
+  selection: string;
+  reference: string;
+}
+
+export interface Segment {
+  kind: string;
+  label: string;
+  start_m: number;
+  end_m: number;
+  time_delta_s: number; // positive: driver A lost time in this segment
+}
+
+export interface ZoneDeltas {
+  onset_m: number | null; // positive: A brakes later
+  braking_duration_s: number | null;
+  min_speed_kmh: number | null;
+  throttle_pickup_m: number | null;
+}
+
+export interface ComparedZone {
+  number: number;
+  label: string;
+  start_m: number;
+  min_m: number;
+  a: ZoneMetrics;
+  b: ZoneMetrics;
+  deltas: ZoneDeltas;
+}
+
+export interface ComparisonTrace {
+  distance_m: (number | null)[];
+  delta_s: (number | null)[];
+  speed_a: (number | null)[];
+  speed_b: (number | null)[];
+  throttle_a: (number | null)[];
+  throttle_b: (number | null)[];
+  brake_a: (number | null)[];
+  brake_b: (number | null)[];
+}
+
+export interface Comparison {
+  laps: ComparedLaps;
+  lap_delta_s: number | null;
+  sector_deltas_s: (number | null)[];
+  speed_trap_deltas_kmh: Record<string, number | null>;
+  segments: Segment[];
+  biggest_losses: Segment[];
+  biggest_gains: Segment[];
+  zones: ComparedZone[];
+  full_throttle_share: Record<string, number | null>;
+  trace: ComparisonTrace;
+  resolution_m: number;
+  limitations: string[];
+}
+
+export type Severity = "low" | "medium" | "high";
+
+export interface DetectionRun {
+  detection_run_id: string;
+  status: string; // RUNNING, COMPLETED or FAILED
+  method_version: string;
+  started_at: string;
+  finished_at: string | null;
+  error: string | null;
+  summary: {
+    by_severity?: Record<Severity, number>;
+    by_type?: Record<string, number>;
+    laps_analysed?: number;
+    drivers_analysed?: number;
+    anomalies?: number;
+  };
+}
+
+export interface AnomalyContext {
+  segment?: { distance_m: (number | null)[]; observed_kmh: (number | null)[]; baseline_kmh: (number | null)[] };
+  race_situation?: string;
+  where?: string[];
+  threshold?: string;
+  conditions?: Conditions;
+  flags?: string[];
+}
+
+export interface Anomaly {
+  anomaly_id: string;
+  detection_run_id: string;
+  driver_number: number;
+  acronym: string | null;
+  lap_number: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  start_distance_m: number | null;
+  end_distance_m: number | null;
+  anomaly_type: string;
+  observed_value: number | null;
+  baseline_value: number | null;
+  robust_z: number | null;
+  severity: Severity;
+  method: string;
+  method_version: string;
+  context: AnomalyContext;
+  explanation: string;
+}
+
+export interface AnomalyList {
+  session_key: number;
+  method_version: string;
+  latest_run: DetectionRun | null; // the most recent run in any state
+  last_completed_run: DetectionRun | null; // the run whose results are listed
+  total: number;
+  limit: number;
+  offset: number;
+  items: Anomaly[]; // without context.segment; the single-anomaly endpoint has it
+}
+
+export interface AccessToken {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+}
+
+export type CommandName = "start" | "pause" | "resume" | "stop";
+
+export interface CommandQueued {
+  command_id: number;
+  command: string;
+  status: string;
+}
+
+export interface ProducerCommand {
+  command_id: number;
+  command: string;
+  args: Record<string, unknown>;
+  status: "pending" | "accepted" | "rejected" | "expired" | "done" | "failed";
+  result: Record<string, unknown> | null;
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
 }

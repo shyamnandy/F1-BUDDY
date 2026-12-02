@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { OrderEntry } from "../src/api/types";
-import { compass, formatDate, formatGap, formatLapTime, formatRaceTime, formatTemp } from "../src/utils/format";
+import { compass, formatDate, formatGap, formatLapTime, formatRaceTime, formatTemp, placeholderReadings, tyreAge } from "../src/utils/format";
 
 const row = (over: Partial<OrderEntry>): OrderEntry => ({
   position: 2,
@@ -54,4 +54,17 @@ it("formats temperature and dates", () => {
   expect(formatDate("2026-09-26T13:00:00Z")).toBe("26 Sep 2026");
   expect(formatDate(null)).toBe("—");
   expect(formatDate("nope")).toBe("—");
+});
+
+describe("tyreAge", () => {
+  it("is singular for one lap", () => {
+    expect([tyreAge(0), tyreAge(1), tyreAge(7)]).toEqual(["0 laps old", "1 lap old", "7 laps old"]);
+  });
+});
+
+describe("placeholderReadings", () => {
+  it("agrees the noun and the verb with the count", () => {
+    expect(placeholderReadings(1)).toEqual({ text: "1 placeholder reading", verb: "is" });
+    expect(placeholderReadings(3, "3")).toEqual({ text: "3 placeholder readings", verb: "are" });
+  });
 });

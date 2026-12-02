@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { NAV } from "../src/components/layout/nav";
 import { SETTLE_MS } from "../src/components/race/LapSlider";
 import * as fx from "./api-fixtures";
 import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
@@ -160,5 +161,18 @@ describe("the shell", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not found.");
     expect(screen.getByText("HISTORICAL REPLAY")).toBeInTheDocument();  // the honesty badge never goes away
+  });
+
+  it("lists the pages in a row of their own and keeps the race in every link", async () => {
+    stubApi(routes);
+    renderApp("/?session=11377&drivers=3,63");
+
+    const nav = await screen.findByRole("navigation", { name: "Pages" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(NAV.map((item) => item.label));
+    for (const link of links) {
+      expect(link.getAttribute("href")).toContain("session=11377&drivers=3,63");
+    }
+    expect(nav.className).toContain("overflow-x-auto");
   });
 });

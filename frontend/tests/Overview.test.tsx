@@ -26,6 +26,8 @@ const allRoutes: Routes = {
   "/api/replay/status": fx.replayStatus,
   "/api/sessions/11377/takeaways": fx.takeawaysFan,
   "/api/sessions/11377/results": fx.results,
+  "/api/sessions/11377/pace": fx.pace,
+  "/api/anomalies": fx.anomalyList,
 };
 
 const NO_DRIVER = "Choose a driver in the header to see their speed trace at this lap.";
@@ -42,7 +44,8 @@ describe("Overview page", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Race Engineer" }));
 
     expect(await screen.findByRole("heading", { name: "Speed trace" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Key takeaways" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Race pace" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Result" })).toBeNull();
   });
 
   it("shows the race at the last lap by default", async () => {
@@ -185,9 +188,9 @@ describe("Overview page", () => {
     stubApi(allRoutes);
     renderApp("/?persona=engineer");
 
-    const status = await screen.findByRole("region", { name: /pipeline status/i });
+    const status = await screen.findByRole("region", { name: /data trust/i });
     expect(await within(status).findByText(/consumer/i)).toBeInTheDocument();
-    expect(await within(status).findByText(/5,909 events persisted/i)).toBeInTheDocument();
+    expect(await within(status).findByText(/5,906/)).toBeInTheDocument();
     expect(within(status).getAllByText(/online/i).length).toBeGreaterThanOrEqual(2);
   });
 
@@ -197,7 +200,7 @@ describe("Overview page", () => {
       "/health": async () => new Response(JSON.stringify({ status: "down", db: "down" }), { status: 503 }),
     });
     renderApp("/?persona=engineer");
-    const status = await screen.findByRole("region", { name: /pipeline status/i });
+    const status = await screen.findByRole("region", { name: /data trust/i });
     expect(await within(status).findByText("Down")).toBeInTheDocument();
     expect(within(status).getByText("API").nextElementSibling).toHaveTextContent("Online");
   });
@@ -205,7 +208,7 @@ describe("Overview page", () => {
   it("reports the API as unreachable when the request itself fails", async () => {
     stubApi({ ...allRoutes, "/health": async () => { throw new TypeError("Failed to fetch"); } });
     renderApp("/?persona=engineer");
-    const status = await screen.findByRole("region", { name: /pipeline status/i });
+    const status = await screen.findByRole("region", { name: /data trust/i });
     expect(await within(status).findByText("Unreachable")).toBeInTheDocument();
   });
 

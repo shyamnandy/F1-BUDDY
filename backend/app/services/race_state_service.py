@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,13 +16,15 @@ import psycopg
 from app.analytics import race_progress as rp
 from app.analytics import race_state as rs
 from app.analytics import race_story as story_mod
+from app.analytics import pace as pace_mod
 from app.analytics import sectors as sec
 from app.analytics import takeaways as takeaways_mod
 from app.analytics.race_periods import derive_race_periods
 from app.anomaly_detection.methods import METHOD_VERSION
 from app.repositories import anomalies as anomaly_repo
 from app.repositories import reads
-from app.services.analytics_service import SessionContext, load_context
+from app.services import session_cache
+from app.services.analytics_service import SessionContext, classify, load_context
 
 PROVENANCE = {
     "order": "Derived from summed lap times; penalties appear in the final classification.",
@@ -185,6 +188,37 @@ def sectors(conn: psycopg.Connection, session_key: int) -> dict[str, Any] | None
     return {"session_key": session_key,
             "field_best": [{**b, "acronym": acronym(b["driver_number"])} for b in summary["field_best"]],
             "drivers": drivers, "provenance": SECTOR_PROVENANCE}
+
+
+PACE_PROVENANCE = {
+    "pace": "Derived from official lap times; clean laps only (lap 1, pit in/out laps, SC/VSC/red-flag laps and "
+            "laps with incomplete telemetry are left out).",
+    "degradation": "Trend of clean-lap times within a stint; fuel burn-off is mixed in (fuel load isn't in the data).",
+}
+
+
+def pace(conn: psycopg.Connection, session_key: int, clock=time.monotonic) -> dict[str, Any] | None:
+    """The Pace response; None for an unknown session. Cached per session like the AI context (classifying every
+    driver took about 6 s on Render's 0.1 CPU); rebuilt when the row counts change or after the cache's TTL."""
+    return session_cache.cached("pace", conn, session_key, lambda: _pace(conn, session_key), clock)[0]
+
+
+def _pace(conn: psycopg.Connection, session_key: int) -> dict[str, Any] | None:
+    ctx = load_context(conn, session_key)
+    if ctx is None:
+        return None
+    results = reads.session_results(conn, session_key)
+    statuses = {r["driver_number"]: r["status"] for r in results}
+    times = rs.lap_times(ctx.laps)
+    total_laps = max((len(t) for t in times.values()), default=0)
+    order = _official_order(ctx, results, times, total_laps, statuses, rs.unfinished_laps(ctx.laps))
+    classes, _, _ = classify(conn, ctx, sorted({lap["driver_number"] for lap in ctx.laps}))
+    table = pace_mod.pace_table(classes, ctx.stints, order)
+    for row in table["drivers"]:
+        info = ctx.drivers.get(row["driver_number"]) or {}
+        row["acronym"] = info.get("name_acronym")
+        row["team_colour"] = info.get("team_colour")
+    return {"session_key": session_key, **table, "provenance": PACE_PROVENANCE}
 
 
 STORY_PROVENANCE = {"official": "Official (race control, results).",

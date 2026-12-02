@@ -24,7 +24,7 @@ export function Card({ title, subtitle, actions, provenance, children, className
           </h2>
           {subtitle && <p className="text-[13px] text-muted">{subtitle}</p>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {provenance}
           {actions}
         </div>

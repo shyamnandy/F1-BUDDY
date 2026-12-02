@@ -3,12 +3,12 @@ import { useHealth, useReplayStatus } from "../hooks/queries";
 import { formatCount } from "../utils/format";
 import { Card } from "./ui/Card";
 
-type Tone = "good" | "bad" | "neutral";
+export type Tone = "good" | "bad" | "neutral";
 
 // Status colours mark the dot only: the words carry the meaning and stay in text-fg for contrast.
 const DOT: Record<Tone, string> = { good: "bg-green", bad: "bg-red", neutral: "bg-muted" };
 
-function Row({ label, value, tone }: { label: string; value: string; tone: Tone }) {
+export function Row({ label, value, tone }: { label: string; value: string; tone: Tone }) {
   return (
     <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
       <dt className="text-[13px] text-muted">{label}</dt>
@@ -20,11 +20,10 @@ function Row({ label, value, tone }: { label: string; value: string; tone: Tone 
   );
 }
 
-/** API, database, Kafka, consumer and producer at a glance, polled every 5 s (spec §13 Overview). */
-export function PipelineStatus() {
+/** The five status rows (API, database, Kafka, consumer, producer), polled every 5 s. */
+export function PipelineRows() {
   const health = useHealth();
-  const replay = useReplayStatus();
-  const status = replay.data;
+  const status = useReplayStatus().data;
   const lag = status ? Object.values(status.consumer.lag).reduce((a, b) => a + b, 0) : 0;
   const pending = health.isPending;
   // An HTTP error (e.g. 503) means the API answered and the database is down; a failed request means no API.
@@ -34,21 +33,29 @@ export function PipelineStatus() {
   const producer = status?.producer.alive;
 
   return (
+    <dl className="tabular divide-y divide-line">
+      <Row label="API" value={pending ? "Checking…" : apiUnreachable ? "Unreachable" : "Online"}
+        tone={pending ? "neutral" : apiUnreachable ? "bad" : "good"} />
+      <Row label="Database"
+        value={pending ? "Checking…" : health.data ? "Online" : apiUnreachable ? "Unknown" : "Down"}
+        tone={pending || apiUnreachable ? "neutral" : health.data ? "good" : "bad"} />
+      <Row label="Kafka broker" value={broker ? "Connected" : status ? "Not reachable" : "—"}
+        tone={broker ? "good" : status ? "bad" : "neutral"} />
+      <Row label="Consumer" value={consumer ? `Online · lag ${formatCount(lag)}` : status ? "Offline" : "—"}
+        tone={consumer ? "good" : status ? "bad" : "neutral"} />
+      <Row label="Producer"
+        value={producer ? `Online · ${status?.producer.state ?? "idle"}` : status ? "Offline" : "—"}
+        tone={producer ? "good" : status ? "bad" : "neutral"} />
+    </dl>
+  );
+}
+
+/** API, database, Kafka, consumer and producer at a glance (spec §13 Overview). */
+export function PipelineStatus() {
+  const status = useReplayStatus().data;
+  return (
     <Card title="Pipeline status" className="min-w-0">
-      <dl className="tabular divide-y divide-line">
-        <Row label="API" value={pending ? "Checking…" : apiUnreachable ? "Unreachable" : "Online"}
-          tone={pending ? "neutral" : apiUnreachable ? "bad" : "good"} />
-        <Row label="Database"
-          value={pending ? "Checking…" : health.data ? "Online" : apiUnreachable ? "Unknown" : "Down"}
-          tone={pending || apiUnreachable ? "neutral" : health.data ? "good" : "bad"} />
-        <Row label="Kafka broker" value={broker ? "Connected" : status ? "Not reachable" : "—"}
-          tone={broker ? "good" : status ? "bad" : "neutral"} />
-        <Row label="Consumer" value={consumer ? `Online · lag ${formatCount(lag)}` : status ? "Offline" : "—"}
-          tone={consumer ? "good" : status ? "bad" : "neutral"} />
-        <Row label="Producer"
-          value={producer ? `Online · ${status?.producer.state ?? "idle"}` : status ? "Offline" : "—"}
-          tone={producer ? "good" : status ? "bad" : "neutral"} />
-      </dl>
+      <PipelineRows />
       {status?.run && (
         <p className="tabular mt-3 text-[13px] text-muted">
           Latest replay {status.run.status.toLowerCase()} ·{" "}

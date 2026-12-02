@@ -256,4 +256,22 @@ data: ${JSON.stringify(data)}
     expect(current.fullPage).toBe(true);
     expect(modal).toBe(false);
   });
+
+  it("posts explicit drivers and laps over the URL's drivers", async () => {
+    const api = await renderAssistant(answering(["a"]), "/?drivers=3,63");
+    await settled();
+    act(() => current.ask("Analyse lap 12.", { card: "lap_analysis", drivers: [44], laps: [12] }));
+    await settled();
+    const body = lastPosted(api.posted);
+    expect(body.drivers).toEqual([44]);
+    expect(body.laps).toEqual([12]);
+  });
+
+  it("sends no laps when none are given", async () => {
+    const api = await renderAssistant(answering(["a"]), "/?drivers=3,63");
+    await settled();
+    act(() => current.ask("Pace?", { card: "pace", laps: [] }));
+    await settled();
+    expect(lastPosted(api.posted)).not.toHaveProperty("laps");
+  });
 });

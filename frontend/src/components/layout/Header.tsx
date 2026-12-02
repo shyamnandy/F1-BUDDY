@@ -1,27 +1,25 @@
 /**
  * The header (spec §5.4): persona switch, session picker and driver dropdown on the left; the brand, the
- * assistant button (below xl, where the panel is a drawer) and the theme button on the right. The admin entry
- * joins it with slice 5.
+ * assistant button (below xl, where the panel is a drawer) and the theme button on the right. The page links
+ * (including Admin) sit in their own row below.
  */
 import { NavLink, useLocation } from "react-router";
 
-import type { Persona, SessionSummary } from "../../api/types";
+import type { Persona } from "../../api/types";
 import { useDrivers, useSessions } from "../../hooks/queries";
 import { ASSISTANT_PANEL_ID, ASSISTANT_TOGGLE_ID, useOptionalAssistant } from "../../state/assistant";
 import { usePersona, useTheme } from "../../state/preferences";
 import { useUrlState } from "../../state/urlState";
+import { sessionLabel } from "../../utils/labels";
 import { Sparkle } from "../assistant/AskAboutThis";
 import { DriverSelect, selectClass } from "../race/DriverSelect";
+import { NAV } from "./nav";
 import { SegmentedControl } from "../ui/SegmentedControl";
 
 const PERSONAS: { value: Persona; label: string }[] = [
   { value: "fan", label: "Fan" },
   { value: "engineer", label: "Race Engineer" },
 ];
-
-/** "2026 Baku · Race". */
-const sessionLabel = (s: SessionSummary): string =>
-  [[s.year, s.location].filter((part) => part !== null).join(" "), s.session_name].filter(Boolean).join(" · ");
 
 const THEME_BUTTON = "inline-flex size-10 items-center justify-center rounded-full text-fg transition-colors "
   + "hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -84,10 +82,6 @@ export function Header({ sessionKey }: { sessionKey?: number }) {
           <h1 className="sr-only text-[13px] font-semibold tracking-wide text-muted sm:not-sr-only sm:px-2">
             Telemetry Intelligence
           </h1>
-          <nav aria-label="Pages" className="flex items-center gap-1">
-            <NavLink to={{ pathname: "/", search }} end className={navClass}>Overview</NavLink>
-            <NavLink to={{ pathname: "/assistant", search }} className={navClass}>Assistant</NavLink>
-          </nav>
           {assistant && !assistant.fullPage && (
             <button id={ASSISTANT_TOGGLE_ID} type="button" aria-expanded={assistant.open}
               aria-controls={ASSISTANT_PANEL_ID} onClick={() => assistant.setOpen(!assistant.open)}
@@ -106,6 +100,14 @@ export function Header({ sessionKey }: { sessionKey?: number }) {
           </button>
         </div>
       </div>
+      <nav aria-label="Pages" className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-1 px-4 sm:flex-nowrap sm:overflow-x-auto py-1.5 sm:px-6">
+        {NAV.map((item) => (
+          <NavLink key={item.to} to={{ pathname: item.to, search }} end={item.end}
+            className={({ isActive }) => `${navClass({ isActive })} shrink-0 whitespace-nowrap`}>
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
     </header>
   );
 }

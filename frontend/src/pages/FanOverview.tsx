@@ -3,8 +3,6 @@
  * order at the dashboard's moment, the charts, the highlights, the tyre strategy, the teammates and the sector times.
  * The shell's grid has two columns from lg; each card is a grid item, and the wide charts span both.
  */
-import type { ReactNode } from "react";
-
 import { GapChart } from "../components/overview/GapChart";
 import { HighlightsCard } from "../components/overview/HighlightsCard";
 import { PositionChart } from "../components/overview/PositionChart";
@@ -15,14 +13,10 @@ import { TakeawaysCard } from "../components/overview/TakeawaysCard";
 import { TeammateBattlesCard } from "../components/overview/TeammateBattlesCard";
 import { TyreStrategyCard } from "../components/overview/TyreStrategyCard";
 import { RunningOrderCard } from "../components/race/RunningOrderCard";
+import { Cell } from "../components/ui/Cell";
 import { useSessions } from "../hooks/queries";
 import { useDashboard } from "../state/dashboard";
 import { useUrlState } from "../state/urlState";
-
-/** One grid cell that lets its card fill the row's height (cards in a row line up). */
-function Cell({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
-  return <div className={`min-w-0 *:h-full ${wide ? "lg:col-span-2" : ""}`}>{children}</div>;
-}
 
 export function FanOverview() {
   const { sessionKey, state } = useDashboard();

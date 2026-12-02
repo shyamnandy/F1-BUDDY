@@ -4,7 +4,6 @@ references ("VER", "Verstappen", "3", "car 3") resolve through the session's ros
 from __future__ import annotations
 
 import re
-import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,6 +15,7 @@ from psycopg.rows import dict_row
 from app.analytics.laps import LapClass
 from app.analytics.race_periods import RacePeriod
 from app.repositories import reads
+from app.services import session_cache
 from app.services.analytics_service import SessionContext, classify, load_context
 
 PERIOD_NAMES = {"SC": "Safety Car", "VSC": "Virtual Safety Car", "RED": "red flag"}
@@ -33,6 +33,24 @@ CARDS = {  # card id -> (the card's heading, what it shows), for the "Ask about 
     "teammates": ("Teammate battles", "how each pair of teammates compared on pace and result"),
     "sectors": ("Sector times", "each driver's best sector times and where they were gained or lost"),
     "speed_trace": ("Speed trace", "speed around a lap, for the drivers and lap chosen"),
+    "kpis": ("Data at a glance", "how much data backs this analysis: clean laps, race periods, anomalies found and telemetry samples"),
+    "pace": ("Race pace", "each driver's best and median clean lap, consistency, rank in the field and laps left out, from lap times"),
+    "strongest_anomalies": ("Strongest anomalies", "the highest-severity anomalies the detector found in this race"),
+    "data_trust": ("Data trust", "pipeline health, replay progress, consumer lag and failed messages, and where each number comes from"),
+    "driver_summary": ("Driver summary", "one driver's result, pace rank, best lap and stints"),
+    "lap_times": ("Lap times", "one driver's lap times over the race, clean laps marked, with Safety Car periods"),
+    "driver_laps": ("Laps", "one driver's laps with sector times and why each excluded lap was left out"),
+    "driver_stints": ("Stints", "one driver's stints: compound, laps, median clean lap and degradation per lap"),
+    "lap_analysis": ("Lap analysis", "one lap in detail: speed, throttle and brake over distance, braking zones, gears and speed traps"),
+    "comparison": ("Laps compared", "which laps of two drivers are compared, their conditions, the lap and sector deltas"),
+    "comparison_delta": ("Delta over the lap", "the time gap between two drivers along the lap distance"),
+    "comparison_traces": ("Speed, throttle and brake", "two drivers' speed, throttle and brake traces overlaid along the lap"),
+    "comparison_segments": ("Where the time went", "the corners and straights where one driver gained or lost time against the other"),
+    "comparison_corners": ("Corner by corner", "braking points, minimum speeds and throttle pick-up of two drivers per braking zone"),
+    "anomaly_list": ("Anomalies", "the anomalies the detector found, filtered by driver, lap, type and severity"),
+    "anomaly_detail": ("Anomaly", "one anomaly: what was observed against the driver's baseline, where and in what situation"),
+    "replay_status": ("Replay status", "the historical replay's progress: producer, run, checkpoint, rows persisted and consumer lag"),
+    "telemetry": ("Telemetry", "one driver's speed, RPM, throttle, brake and gear over a lap"),
 }
 LIMITATIONS = (
     "Car data is sampled at about 3.7 Hz: braking points are resolvable to roughly 20-25 m at high speed.",
@@ -136,37 +154,11 @@ def _display_name(full_name: str | None) -> str:
     return " ".join(w.capitalize() if len(w) > 1 and w.isupper() else w for w in (full_name or "").split())
 
 
-CACHE_TTL_S = 600.0
-CACHE_SESSIONS = 3
-_cache: dict[int, tuple[tuple, float, AiContext]] = {}
-_cache_lock = threading.Lock()
-
-
-def _fingerprint(conn: psycopg.Connection, session_key: int) -> tuple:
-    """Row counts that change whenever a replay adds data (laps, stops, race control, the classification)."""
-    return tuple(conn.execute(
-        "SELECT (SELECT count(*) FROM laps WHERE session_key = %(s)s), "
-        "(SELECT count(*) FROM pit_stops WHERE session_key = %(s)s), "
-        "(SELECT count(*) FROM race_control_messages WHERE session_key = %(s)s), "
-        "(SELECT count(*) FROM session_results WHERE session_key = %(s)s)", {"s": session_key}).fetchone())
-
-
 def cached_context(conn: psycopg.Connection, session_key: int, clock=time.monotonic) -> tuple[AiContext | None, bool]:
     """build_context, kept in memory per session: building it joins every lap to the session's telemetry (about
-    6 s on Render's 0.1 CPU). Rebuilt when the row counts change (a replay adds data) or after CACHE_TTL_S. In
-    memory: the API runs one worker. The context is only read by the tools, never changed. Returns (context, hit)."""
-    fingerprint, now = _fingerprint(conn, session_key), clock()
-    with _cache_lock:
-        entry = _cache.get(session_key)
-        if entry is not None and entry[0] == fingerprint and now - entry[1] < CACHE_TTL_S:
-            return entry[2], True
-    ai = build_context(conn, session_key)
-    if ai is not None:
-        with _cache_lock:
-            _cache[session_key] = (fingerprint, now, ai)
-            while len(_cache) > CACHE_SESSIONS:
-                _cache.pop(min(_cache, key=lambda k: _cache[k][1]))
-    return ai, False
+    6 s on Render's 0.1 CPU). Rebuilt when the row counts change or after the cache's TTL (see session_cache).
+    The context is only read by the tools, never changed. Returns (context, hit)."""
+    return session_cache.cached("context", conn, session_key, lambda: build_context(conn, session_key), clock)
 
 
 def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:

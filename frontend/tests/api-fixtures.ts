@@ -1,6 +1,6 @@
 // Shapes copied from the real API responses for session 11377 (backend/app/schemas/api.py and ai.py).
 import type {
-  AiAnswer, AiExamples, AnswerTrace, RaceProgress, RaceState, RaceStory, Sectors, SessionDetail, SessionResult, Takeaways,
+  AiAnswer, AiExamples, Anomaly, AnomalyList, AnswerTrace, ClassifiedLap, Comparison, LapAnalysis, Pace, RaceProgress, ReplayStatus, RaceState, RaceStory, Sectors, SessionDetail, SessionResult, Takeaways,
 } from "../src/api/types";
 
 export const sessions = {
@@ -1249,3 +1249,151 @@ export const results = [
   }
 ] as SessionResult[];
 
+
+// ------------------------------------------------------------------ Remaining pages (phase 8): hand-made, small
+
+const REASON_BY_LAP: Record<number, string[]> = {
+  1: ["lap_1", "no_lap_time"], 2: [], 3: [], 4: ["race_period:SC"], 5: ["pit_out_lap"], 6: [], 7: [], 8: ["in_lap"],
+};
+const LAP_TIMES = [null, 107.62, 107.37, 131.9, 118.2, 107.45, 107.9, 112.3];
+
+/** GET /api/sessions/11377/laps?driver_number=3: eight laps with a mix of reasons. */
+export const classifiedLaps = LAP_TIMES.map((time, i) => {
+  const lap = i + 1;
+  const reasons = REASON_BY_LAP[lap];
+  return {
+    driver_number: 3, lap_number: lap, date_start: `2026-09-26T11:${String(i * 2).padStart(2, "0")}:00Z`,
+    lap_duration: time, duration_sector_1: time ? 35.1 : null, duration_sector_2: time ? 45.2 : null,
+    duration_sector_3: time ? Math.round((time - 80.3) * 1000) / 1000 : null, i1_speed: 300, i2_speed: 210,
+    st_speed: 331, is_pit_out_lap: lap === 5, clean: reasons.length === 0, reasons,
+    flags: lap === 4 ? ["slower_than_107pct"] : [], valid_samples: 400, max_gap_s: 0.3,
+  };
+}) as ClassifiedLap[];
+
+const stint = (n: number, compound: string, start: number, end: number, median: number, deg: number | null) => ({
+  stint_number: n, compound, lap_start: start, lap_end: end, clean_laps: end - start, median_clean_s: median,
+  degradation_s_per_lap: deg,
+});
+
+/** GET /api/sessions/11377/pace */
+export const pace = {
+  session_key: 11377, total_laps: 102, clean_laps: 78, ranked: 2,
+  drivers: [
+    { driver_number: 3, acronym: "VER", team_colour: "3671C6", laps: 51, clean_laps: 40, excluded_laps: 11,
+      excluded: { lap_1: 1, pit_out_lap: 1, in_lap: 1, "race_period:SC": 8 }, best_clean_s: 107.37,
+      best_clean_lap: 27, median_clean_s: 107.9, std_s: 0.41, mad_s: 0.3, rank: 1, behind_best_median_s: 0,
+      stints: [stint(1, "MEDIUM", 1, 24, 107.8, 0.021), stint(2, "HARD", 25, 51, 108.0, null)] },
+    { driver_number: 63, acronym: "RUS", team_colour: "00D7B6", laps: 51, clean_laps: 38, excluded_laps: 13,
+      excluded: { lap_1: 1, pit_out_lap: 2, in_lap: 2, "race_period:SC": 8 }, best_clean_s: 107.61,
+      best_clean_lap: 30, median_clean_s: 108.35, std_s: 0.52, mad_s: 0.4, rank: 2, behind_best_median_s: 0.45,
+      stints: [stint(1, "MEDIUM", 1, 30, 108.2, 0.03)] },
+  ],
+  provenance: { pace: "derived", degradation: "Trend of clean-lap times within a stint; fuel burn-off is mixed in." },
+} as Pace;
+
+const ramp = (n: number, f: (i: number) => number | null) => Array.from({ length: n }, (_, i) => f(i));
+const zoneMetrics = (onset: number, speed: number) => ({
+  onset_m: onset, braking_distance_m: 95, braking_duration_s: 2.1, min_speed_kmh: speed, min_speed_m: onset + 110,
+  throttle_pickup_m: onset + 140, min_gear: 2, avg_speed_kmh: 160, max_speed_kmh: 318,
+});
+
+/** GET /api/analytics/lap-analysis?driver_number=3&lap_number=27 */
+export const lapAnalysis = {
+  lap: { driver_number: 3, acronym: "VER", lap_number: 27, lap_duration: 107.37, sectors: [35.1, 45.2, 27.07],
+         speed_traps: { i1: 300, i2: 210, st: 331 }, clean: true, reasons: [], flags: [],
+         conditions: { compound: "MEDIUM", tyre_age_laps: 12, track_temperature_c: 38.4 } },
+  zones: [
+    { number: 1, label: "Turn 1", start_m: 820, min_m: 930, ...zoneMetrics(820, 92) },
+    { number: 2, label: "Turn 3", start_m: 1650, min_m: 1760, ...zoneMetrics(1650, 78) },
+  ],
+  full_throttle_share: 0.63, braking_events: 2, max_speed_kmh: 331, max_rpm: 11843,
+  gear_usage: { "2": 0.08, "7": 0.35, "8": 0.57 }, rpm_by_gear: { "2": 9800, "8": 11100 },
+  stint: { stint_number: 1, compound: "MEDIUM", clean_laps: [2, 3, 6], consistency: { laps: 3, std_s: 0.12, mad_s: 0.1 },
+           degradation_s_per_lap: 0.021, note: "Three clean laps in the stint." },
+  trace: {
+    distance_m: ramp(40, (i) => i * 150),
+    speed: ramp(40, (i) => 120 + (i % 10) * 20), throttle: ramp(40, (i) => (i % 8 < 5 ? 100 : 20)),
+    brake: ramp(40, (i) => (i % 8 === 6 ? 100 : 0)), gear: ramp(40, (i) => 3 + (i % 6)),
+  },
+  resolution_m: 25, limitations: ["Distance is integrated from speed, so positions along the lap are approximate."],
+} as LapAnalysis;
+
+/** GET /api/analytics/driver-comparison?driver_a=3&driver_b=63 */
+export const comparison = {
+  laps: {
+    a: { driver_number: 3, acronym: "VER", lap_number: 27, lap_duration: 107.37, clean: true, reasons: [],
+         conditions: { compound: "MEDIUM", tyre_age_laps: 12, track_temperature_c: 38.4 } },
+    b: { driver_number: 63, acronym: "RUS", lap_number: 30, lap_duration: 107.61, clean: true, reasons: [],
+         conditions: { compound: "MEDIUM", tyre_age_laps: 15, track_temperature_c: 38.9 } },
+    selection: "Each driver's fastest clean lap.", reference: "VER",
+  },
+  lap_delta_s: -0.24, sector_deltas_s: [-0.05, -0.12, -0.07], speed_trap_deltas_kmh: { i1: 2, i2: -1, st: 3 },
+  segments: [
+    { kind: "corner", label: "Turn 1", start_m: 800, end_m: 1000, time_delta_s: -0.08 },
+    { kind: "straight", label: "Straight 1", start_m: 1000, end_m: 1600, time_delta_s: 0.03 },
+  ],
+  biggest_losses: [{ kind: "straight", label: "Straight 1", start_m: 1000, end_m: 1600, time_delta_s: 0.03 }],
+  biggest_gains: [{ kind: "corner", label: "Turn 1", start_m: 800, end_m: 1000, time_delta_s: -0.08 }],
+  zones: [{ number: 1, label: "Turn 1", start_m: 820, min_m: 930, a: zoneMetrics(820, 92), b: zoneMetrics(832, 90),
+            deltas: { onset_m: -12, braking_duration_s: 0.05, min_speed_kmh: 2, throttle_pickup_m: -6 } }],
+  full_throttle_share: { "3": 0.63, "63": 0.61 },
+  trace: {
+    distance_m: ramp(40, (i) => i * 150), delta_s: ramp(40, (i) => -0.006 * i),
+    speed_a: ramp(40, (i) => 120 + (i % 10) * 20), speed_b: ramp(40, (i) => 118 + (i % 10) * 20),
+    throttle_a: ramp(40, (i) => (i % 8 < 5 ? 100 : 20)), throttle_b: ramp(40, (i) => (i % 8 < 5 ? 100 : 25)),
+    brake_a: ramp(40, (i) => (i % 8 === 6 ? 100 : 0)), brake_b: ramp(40, (i) => (i % 8 === 6 ? 100 : 0)),
+  },
+  resolution_m: 25, limitations: [],
+} as Comparison;
+
+const detectionRun = (status: string) => ({
+  detection_run_id: "6b1d6a0e-52a1-4b57-9b53-7f1b6a0f9a11", status, method_version: "robust-z-1",
+  started_at: "2026-12-01T10:00:00Z", finished_at: status === "RUNNING" ? null : "2026-12-01T10:00:09Z", error: null,
+  summary: { by_severity: { low: 3, medium: 2, high: 1 }, by_type: { speed_deficit: 2, lap_time_outlier: 4 },
+             laps_analysed: 102, drivers_analysed: 2, anomalies: 6 },
+});
+
+export const anomalyItem = {
+  anomaly_id: "0f7c1d52-8a2e-4c0e-9a3c-3c5f4d6e7a01", detection_run_id: "6b1d6a0e-52a1-4b57-9b53-7f1b6a0f9a11",
+  driver_number: 3, acronym: "VER", lap_number: 27, start_date: "2026-09-26T11:50:12Z", end_date: "2026-09-26T11:50:14Z",
+  start_distance_m: 1650, end_distance_m: 1900, anomaly_type: "speed_deficit", observed_value: 182.4,
+  baseline_value: 204.8, robust_z: 4.7, severity: "high", method: "robust_z", method_version: "robust-z-1",
+  context: { race_situation: "Green flag running", where: ["Turn 3"], threshold: "z above 3.5",
+             conditions: { compound: "MEDIUM", tyre_age_laps: 12, track_temperature_c: 38.4 }, flags: [] },
+  explanation: "VER was 22.4 km/h slower than their own baseline through Turn 3 on lap 27. "
+    + "Speed was 182.4 km/h against a baseline of 204.8 km/h.",
+} as Anomaly;
+
+/** GET /api/anomalies?session_key=11377 */
+export const anomalyList = {
+  session_key: 11377, method_version: "robust-z-1", latest_run: detectionRun("COMPLETED"),
+  last_completed_run: detectionRun("COMPLETED"), total: 1, limit: 50, offset: 0, items: [anomalyItem],
+} as AnomalyList;
+
+/** A session nobody has run detection on. */
+export const anomalyListEmpty = {
+  session_key: 11377, method_version: "robust-z-1", latest_run: null, last_completed_run: null, total: 0, limit: 50,
+  offset: 0, items: [],
+} as AnomalyList;
+
+/** GET /api/anomalies/{id}: the single anomaly carries the speed segment. */
+export const anomaly = {
+  ...anomalyItem,
+  context: {
+    ...anomalyItem.context,
+    segment: {
+      distance_m: ramp(10, (i) => 1650 + i * 25), observed_kmh: ramp(10, (i) => 190 - i * 4),
+      baseline_kmh: ramp(10, (i) => 205 - i * 3),
+    },
+  },
+} as Anomaly;
+
+/** A replay under way: the producer is publishing and the consumer is a little behind. */
+export const replayStatusRunning = {
+  ...replayStatus,
+  producer: { alive: true, age_s: 1.2, state: "running", active_replay_id: "16f41ef0-bcc2-4568-a687-683214ad0042" },
+  consumer: { ...replayStatus.consumer, lag: { "f1.telemetry.raw[0]": 120 } },
+  run: { ...replayStatus.run, status: "RUNNING", mode: "paced", events_published: 2100, finished_at: null },
+  progress: { processed: 2000, inserted: 1998, duplicates: 2, placeholders: 1 },
+  replay_clock: "2026-09-26T12:01:10Z",
+} as ReplayStatus;

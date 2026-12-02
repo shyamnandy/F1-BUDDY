@@ -31,6 +31,8 @@ from playwright.sync_api import Locator, Page, sync_playwright
 BASE = os.environ.get("BASE_URL", "http://host.docker.internal:5173")
 OUT = os.environ.get("OUT_DIR", "/out")
 DESKTOP = {"width": 1280, "height": 900}
+WIDE = {"width": 1440, "height": 900}  # the remaining pages (Task 11 of the remaining-pages slice)
+WINNER, SECOND = 63, 3  # race 11377's P1 and P2 (RUS, VER), from /api/sessions/11377/results
 TABLET = {"width": 820, "height": 1180}  # md: the assistant is a drawer on the right
 PHONE = {"width": 390, "height": 844}
 TIMEOUT_MS = 30_000
@@ -83,6 +85,10 @@ def expectations(result: dict) -> list[str]:
     """Each expectation that isn't met, in words."""
     checks = {
         "no console errors": result.get("console_errors") == [],
+        "no failed requests": result.get("failed_requests") == [],
+        "the anomalies list has rows": result.get("anomaly_rows", 0) > 0,
+        "nothing wider than the phone on Compare": result.get("compare_phone_overflow_px") == 0,
+        "Admin signed out": result.get("admin_signed_out") is True,
         "Lap 51 / 51 and Chequered flag by default": "Lap 51 / 51" in result.get("strip_default", "")
         and "Chequered flag" in result.get("strip_default", ""),
         "Safety Car at lap 33": "Lap 33 / 51" in result.get("strip_lap33", "")
@@ -111,6 +117,7 @@ def expectations(result: dict) -> list[str]:
 
 def main() -> int:
     errors: list[str] = []
+    failed_requests: list[str] = []
     result: dict = {}
     with sync_playwright() as p:
         # CHROMIUM_ARGS (shell-quoted): e.g. --host-resolver-rules="MAP localhost host.docker.internal" lets the container
@@ -122,6 +129,8 @@ def main() -> int:
             page.set_default_timeout(TIMEOUT_MS)
             page.on("console", lambda msg: errors.append(f"{path}: {msg.text}") if msg.type == "error" else None)
             page.on("pageerror", lambda exc: errors.append(f"{path}: page error: {exc}"))
+            page.on("requestfailed", lambda req: failed_requests.append(f"{path}: {req.method} {req.url} {req.failure}"))
+            page.on("response", lambda res: failed_requests.append(f"{path}: {res.status} {res.url}") if res.status >= 400 else None)
             page.goto(BASE + path)
             return page
 
@@ -273,9 +282,66 @@ def main() -> int:
         page.screenshot(path=f"{OUT}/phase8-ai-mobile.png")
         page.close()
 
+        # 9. The remaining pages at 1440x900, dark: each must render its main card with no console error and no failed
+        # request. Never presses an Ask button, never types the admin password, never starts a replay or a detection.
+        def shot(page: Page, name: str, full: bool = True) -> None:
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(500)
+            page.screenshot(path=f"{OUT}/phase8-s3-{name}.png", full_page=full)
+
+        page = open_page("/?session=11377&persona=engineer&theme=dark", WIDE)
+        page.get_by_role("region", name="Race at this moment").get_by_text("Lap ", exact=False).first.wait_for()
+        shot(page, "engineer")
+        page.close()
+
+        page = open_page(f"/driver?session=11377&drivers={WINNER}&lap=30&theme=dark", WIDE)
+        page.locator("main figure").first.wait_for()
+        shot(page, "driver")
+        page.close()
+
+        page = open_page(f"/driver?session=11377&drivers={WINNER}&lap=30&theme=light", WIDE)
+        page.locator("main figure").first.wait_for()
+        shot(page, "driver-light")
+        page.close()
+
+        page = open_page(f"/compare?session=11377&drivers={WINNER},{SECOND}&lap=30&theme=dark", WIDE)
+        page.locator("main figure").first.wait_for()
+        shot(page, "compare")
+        page.close()
+
+        page = open_page(f"/compare?session=11377&drivers={WINNER},{SECOND}&lap=30&theme=dark", PHONE)
+        page.locator("main figure").first.wait_for()
+        result["compare_phone_overflow_px"] = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        shot(page, "compare-phone")
+        page.close()
+
+        page = open_page("/anomalies?session=11377&theme=dark", WIDE)
+        detail = page.locator("main a[href^='/anomalies/']").first
+        detail.wait_for()
+        result["anomaly_rows"] = page.locator("main table tbody tr").count()
+        shot(page, "anomalies")
+        detail.click()
+        page.wait_for_url(re.compile(r"/anomalies/[0-9a-f-]{36}"))
+        page.get_by_text("Speed against the baseline").first.wait_for()  # the segment card always renders (chart or why not)
+        shot(page, "anomaly-detail")
+        page.close()
+
+        page = open_page(f"/replay?session=11377&drivers={WINNER}&lap=30&theme=dark", WIDE)
+        page.locator("main figure").first.wait_for()
+        shot(page, "replay")
+        page.close()
+
+        page = open_page("/admin?theme=dark", WIDE)
+        page.get_by_label("Password", exact=False).first.wait_for()  # signed out: look only, never type
+        result["admin_signed_out"] = page.get_by_text("Signed in", exact=False).count() == 0
+        shot(page, "admin")
+        page.close()
+
         browser.close()
 
     result["console_errors"] = errors
+    result["failed_requests"] = failed_requests
     result["failed_expectations"] = expectations(result)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 1 if result["failed_expectations"] else 0

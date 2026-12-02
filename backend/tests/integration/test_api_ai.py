@@ -331,9 +331,10 @@ def test_history_and_card_are_capped(api, extra):
 
 def test_the_race_context_is_built_once_and_reused(api):
     from app.ai import context as context_module
+    from app.services import session_cache
 
     client, model, _ = api
-    context_module._cache.clear()
+    session_cache.clear()
     model.script += [answer("Russell won."), answer("Leclerc was fourth.")]
     first = ask(client, "Who won?").json()["trace"]["timeline"][0]
     second = ask(client, "Where did Leclerc finish?").json()["trace"]["timeline"][0]
@@ -342,11 +343,12 @@ def test_the_race_context_is_built_once_and_reused(api):
 
 def test_the_cached_context_is_rebuilt_when_the_data_changes(monkeypatch):
     from app.ai import context as context_module
+    from app.services import session_cache
 
-    context_module._cache.clear()
+    session_cache.clear()
     counts, built = iter([(10, 1, 1, 0), (10, 1, 1, 0), (11, 1, 1, 0)]), []
-    monkeypatch.setattr(context_module, "_fingerprint", lambda conn, key: next(counts))
+    monkeypatch.setattr(session_cache, "fingerprint", lambda conn, key: next(counts))
     monkeypatch.setattr(context_module, "build_context", lambda conn, key: built.append(key) or object())
     hits = [context_module.cached_context(None, 7, clock=lambda: 0.0)[1] for _ in range(3)]
     assert hits == [False, True, False] and built == [7, 7]  # a new lap rebuilds it
-    context_module._cache.clear()
+    session_cache.clear()

@@ -6,6 +6,7 @@ import { useDrivers } from "../src/hooks/queries";
 import { useDashboard } from "../src/state/dashboard";
 import { useEvidence } from "../src/state/evidence";
 import * as fx from "./api-fixtures";
+import { useLocation } from "react-router";
 import { LocationProbe, renderApp, stubApi } from "./helpers";
 
 const routes = {
@@ -20,6 +21,10 @@ const routes = {
   "/health": fx.health,
   "/api/replay/status": fx.replayStatus,
 };
+
+function PathProbe() {
+  return <output data-testid="path">{useLocation().pathname}</output>;
+}
 
 function Probe({ evidence }: { evidence: Parameters<ReturnType<typeof useEvidence>>[0] }) {
   const follow = useEvidence();
@@ -48,5 +53,19 @@ describe("useEvidence", () => {
     expect(search).toContain("lap=51");
     expect(search).toContain("drivers=3");
     expect(search).not.toContain("7");
+  });
+
+  it("takes anomaly evidence to the anomaly's page, with the lap and cars set, in one history entry", async () => {
+    stubApi(routes);
+    renderApp("/?persona=engineer", <>
+      <Probe evidence={{ kind: "anomaly", lap: 27, drivers: [3], anomaly_id: "abc-123" }} /><PathProbe /><LocationProbe />
+    </>);
+    await userEvent.click(await screen.findByRole("button", { name: "go" }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/anomalies/abc-123");
+    const probe = screen.getByTestId("location");
+    expect(probe.textContent).toContain("persona=engineer");
+    expect(probe.textContent).toContain("lap=27");
+    expect(probe.textContent).toContain("drivers=3");
+    expect(probe.dataset.nav).toBe("PUSH");
   });
 });
