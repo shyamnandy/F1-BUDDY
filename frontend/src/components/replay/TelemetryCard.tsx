@@ -5,7 +5,6 @@
  */
 import { useMemo } from "react";
 
-import { ApiError } from "../../api/client";
 import type { Telemetry } from "../../api/types";
 import { useDrivers, useLapTelemetry } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
@@ -17,7 +16,7 @@ import { missedLap } from "../race/missedLap";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 function Traces({ trace, acronym, colour }: { trace: Telemetry; acronym: string; colour: string }) {
@@ -81,8 +80,7 @@ export function TelemetryCard() {
   } else if (missed) {
     body = <EmptyState title={missedLap(row, acronym, lap)} />;
   } else if (telemetry.isError) {
-    const retry = telemetry.error instanceof ApiError ? undefined : () => void telemetry.refetch();
-    body = <ErrorState error={telemetry.error} onRetry={retry} />;
+    body = <ErrorState error={telemetry.error} onRetry={retryFor(telemetry)} />;
   } else if (!trace) {
     body = <Skeleton className="h-80" label="Loading the telemetry" />;
   } else if (trace.points.length === 0) {

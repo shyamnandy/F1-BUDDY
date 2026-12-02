@@ -11,7 +11,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 import { SOURCE_LABEL } from "./TakeawaysCard";
 
@@ -35,7 +35,7 @@ export function RaceStoryCard() {
 
   let body;
   if (story.isError) {
-    body = <ErrorState error={story.error} onRetry={() => void story.refetch()} />;
+    body = <ErrorState error={story.error} onRetry={retryFor(story)} />;
   } else if (!story.data) {
     body = <Skeleton className="h-64" label="Loading the race story" />;
   } else if (story.data.moments.length === 0) {

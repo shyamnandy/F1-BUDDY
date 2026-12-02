@@ -20,7 +20,7 @@ import { ROUND_BUTTON } from "./styles";
 const DOCKED_GAP = 16;  // px between the docked panel and the window's edges (xl:top-4)
 const DOCKED_MIN_HEIGHT = 360;  // px: on a very short window the panel may run past the fold rather than shrink
 
-// One element in every layout, so the draft, the scroll position and focus survive a resize across xl.
+// One element in every layout, so the scroll position and focus survive a resize across xl.
 const PANEL = [
   // Phones: a full-screen sheet.
   "fixed inset-0 z-50 flex flex-col bg-card text-fg",
@@ -112,7 +112,7 @@ export function AssistantPanel() {
       )}
       <div ref={panel} id={ASSISTANT_PANEL_ID} className={PANEL} hidden={!docked && !open}
         // role="complementary" is what <aside> means; an <aside> can't take role="dialog", and swapping the tag
-        // would remount the panel and lose the draft.
+        // would remount the panel and lose its scroll position and focus.
         role={modal ? "dialog" : "complementary"} aria-modal={modal || undefined} aria-label="Assistant">
         <div className="shrink-0 border-b border-line px-4 py-3">
           <div className="flex min-h-10 items-center justify-between gap-2">

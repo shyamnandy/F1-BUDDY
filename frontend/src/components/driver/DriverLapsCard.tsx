@@ -9,7 +9,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 import { acronymOf, statusText, type DriverProps } from "./shared";
 
@@ -24,7 +24,7 @@ export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap
 
   let body;
   if (laps.isError) {
-    body = <ErrorState error={laps.error} onRetry={() => void laps.refetch()} />;
+    body = <ErrorState error={laps.error} onRetry={retryFor(laps)} />;
   } else if (!laps.data) {
     body = <Skeleton className="h-64" label="Loading the laps" />;
   } else if (laps.data.length === 0) {

@@ -40,6 +40,21 @@ describe("Compare page", () => {
     expect(screen.queryByRole("heading", { name: "Laps compared" })).toBeNull();
   });
 
+  it("shows the roster error instead of endless skeletons", async () => {
+    stubApi({
+      ...routes,
+      "/api/sessions/11377/drivers": () => json(
+        { error: { code: "internal_error", message: "Driver list unavailable.", details: null } }, 500),
+    });
+    renderApp("/compare?drivers=1,4");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByLabelText(/Loading/)).toBeNull());
+    // The picker's own roster refetch must not send the page back to skeletons.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText("The driver list didn't load.")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Loading/)).toBeNull();
+  });
+
   it("names the car the session doesn't have", async () => {
     stubApi(routes);
     renderApp("/compare?drivers=99,3");

@@ -87,10 +87,24 @@ export function traceView(turn: Turn): TraceView | null {
 
 const MAX_ARGUMENTS = 80;
 
-/** {driver: "VER", lap: 28} -> "driver VER · lap 28" (arrays joined, at most 80 characters). */
+/** A value as plain words: lists joined with ", ", objects as "(key value, ...)", empty values as "". */
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) return value.map(formatValue).filter((part) => part !== "").join(", ");
+  if (typeof value === "object") {
+    const parts = Object.entries(value).map(([key, inner]) => entryText(key, inner)).filter((part) => part !== "");
+    return parts.length ? `(${parts.join(", ")})` : "";
+  }
+  return String(value);
+}
+
+const entryText = (key: string, value: unknown) => {
+  const text = formatValue(value);
+  return text === "" ? "" : `${key.replace(/_/g, " ")} ${text}`;
+};
+
+/** {driver: "VER", lap: 28} -> "driver VER · lap 28" (lists and objects spelled out, empty values left out, at most 80 characters). */
 export function formatArguments(args: Record<string, unknown>): string {
-  const text = Object.entries(args)
-    .map(([key, value]) => `${key.replace(/_/g, " ")} ${Array.isArray(value) ? value.join(", ") : String(value)}`)
-    .join(" · ");
+  const text = Object.entries(args).map(([key, value]) => entryText(key, value)).filter((part) => part !== "").join(" · ");
   return text.length > MAX_ARGUMENTS ? `${text.slice(0, MAX_ARGUMENTS - 1)}…` : text;
 }

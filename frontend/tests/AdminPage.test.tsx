@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CONNECTION_HINT } from "../src/components/ui/ErrorState";
 import * as fx from "./api-fixtures";
 import { renderApp, stubApi, type Routes } from "./helpers";
 
@@ -27,7 +28,15 @@ const signedIn = () =>
 const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
 
 beforeEach(() => sessionStorage.clear());
-afterEach(() => sessionStorage.clear());
+afterEach(() => {
+  vi.useRealTimers();
+  sessionStorage.clear();
+});
+const fakeClock = () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+};
+const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 describe("Admin page: signing in", () => {
   it("shows the form, and a wrong password says so and clears the field", async () => {
@@ -82,6 +91,26 @@ describe("Admin page: replay control", () => {
     }
   });
 
+  it("replay control says why it can't check the producer", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "/api/replay/status": () => apiError(500, "internal_error", "Replay status unavailable.") });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    expect(await control.findByText("Replay status unavailable.")).toBeInTheDocument();
+    expect(control.queryByText("Checking the producer…")).toBeNull();
+    expect(control.getByRole("button", { name: "Start replay" })).toBeDisabled();
+  });
+
+  it("replay control shows the connection hint when the status can't be reached", async () => {
+    signedIn();
+    stubApi({ ...baseRoutes, "/api/replay/status": () => Promise.reject(new TypeError("Failed to fetch")) });
+    renderApp("/admin");
+    const control = await card("Replay control");
+    expect(await control.findByText(CONNECTION_HINT)).toBeInTheDocument();
+    expect(control.queryByText("Checking the producer…")).toBeNull();
+    expect(control.getByRole("button", { name: "Start replay" })).toBeDisabled();
+  });
+
   it("enables only the buttons the run allows", async () => {
     signedIn();
     stubApi({ ...baseRoutes, "/api/replay/status": fx.replayStatusRunning });
@@ -95,6 +124,7 @@ describe("Admin page: replay control", () => {
 
   it("starts a replay with the token and follows the command to accepted", async () => {
     signedIn();
+    const user = fakeClock();
     let polls = 0;
     const { posted, headers, calls } = stubApi({ ...baseRoutes,
       "POST /api/admin/producer/commands": () => json({ command_id: 7, command: "start", status: "pending" }, 202),
@@ -106,16 +136,18 @@ describe("Admin page: replay control", () => {
       } });
     renderApp("/admin");
     const control = await card("Replay control");
-    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    await user.click(await control.findByRole("button", { name: "Start replay" }));
     expect(posted).toContainEqual({ command: "start", args: { session_key: 11377, mode: "paced", speed: 1 } });
     const at = calls.indexOf("POST /api/admin/producer/commands");
     expect(headers[at].authorization).toBe(`Bearer ${TOKEN}`);
     expect(await control.findByText(/Start · pending/)).toBeInTheDocument();
-    expect(await control.findByText(/Start · accepted ×1\.0/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    await tick(1000);
+    expect(await control.findByText(/Start · accepted ×1\.0/)).toBeInTheDocument();
   });
 
   it("shows why a command was rejected", async () => {
     signedIn();
+    const user = fakeClock();
     stubApi({ ...baseRoutes,
       "POST /api/admin/producer/commands": () => json({ command_id: 8, command: "start", status: "pending" }, 202),
       "/api/admin/producer/commands/8": () => json({ command_id: 8, command: "start", args: {}, status: "rejected",
@@ -123,9 +155,9 @@ describe("Admin page: replay control", () => {
         finished_at: "2026-12-02T10:00:01Z" }) });
     renderApp("/admin");
     const control = await card("Replay control");
-    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
-    expect(await control.findByText(/rejected: a replay is already active/, undefined, { timeout: 4000 }))
-      .toBeInTheDocument();
+    await user.click(await control.findByRole("button", { name: "Start replay" }));
+    await tick(1000);
+    expect(await control.findByText(/rejected: a replay is already active/)).toBeInTheDocument();
   });
 
   it("says so when the producer can't take the command", async () => {
@@ -161,21 +193,23 @@ const answer = (id: number, status: string, extra: Record<string, unknown> = {})
 describe("Admin page: command follow-up", () => {
   it("shows an API error from the status poll and stops polling", async () => {
     signedIn();
+    const user = fakeClock();
     const { calls } = stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": queued(10),
       "/api/admin/producer/commands/10": () => apiError(404, "not_found", "No such command.") });
     renderApp("/admin");
     const control = await card("Replay control");
-    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    await user.click(await control.findByRole("button", { name: "Start replay" }));
     expect(await control.findByText(/Start · No such command\./)).toBeInTheDocument();
     const polls = () => calls.filter((c) => c.startsWith("/api/admin/producer/commands/10")).length;
     const before = polls();
-    await new Promise((r) => setTimeout(r, 1300));
+    await tick(1300);
     expect(polls()).toBe(before);
     expect(control.queryByText(/No answer from the producer/)).not.toBeInTheDocument();
   });
 
   it("shows a poll error that follows a pending answer, not 'No answer from the producer'", async () => {
     signedIn();
+    const user = fakeClock();
     let polls = 0;
     stubApi({ ...baseRoutes, "POST /api/admin/producer/commands": queued(13),
       "/api/admin/producer/commands/13": () => {
@@ -184,9 +218,10 @@ describe("Admin page: command follow-up", () => {
       } });
     renderApp("/admin");
     const control = await card("Replay control");
-    await userEvent.click(await control.findByRole("button", { name: "Start replay" }));
+    await user.click(await control.findByRole("button", { name: "Start replay" }));
     expect(await control.findByText(/Start · pending/)).toBeInTheDocument();
-    expect(await control.findByText(/Start · The database is busy\./, undefined, { timeout: 4000 })).toBeInTheDocument();
+    await tick(1000);
+    expect(await control.findByText(/Start · The database is busy\./)).toBeInTheDocument();
     expect(control.queryByText(/No answer from the producer/)).not.toBeInTheDocument();
   });
 

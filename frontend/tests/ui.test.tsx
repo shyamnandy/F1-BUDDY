@@ -8,7 +8,7 @@ import { TyreIcon } from "../src/components/race/TyreIcon";
 import { Badge } from "../src/components/ui/Badge";
 import { Card } from "../src/components/ui/Card";
 import { EmptyState } from "../src/components/ui/EmptyState";
-import { ErrorState } from "../src/components/ui/ErrorState";
+import { ErrorState, retryFor } from "../src/components/ui/ErrorState";
 import { SegmentedControl } from "../src/components/ui/SegmentedControl";
 import { Skeleton } from "../src/components/ui/Skeleton";
 import { WakingBanner } from "../src/components/ui/WakingBanner";
@@ -79,6 +79,19 @@ describe("ErrorState", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't reach the API. Check your connection and try again.");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("retryFor", () => {
+  it("offers a retry for a lost connection or a server error only", () => {
+    const refetch = vi.fn();
+    const lost = retryFor({ error: new TypeError("Failed to fetch"), refetch });
+    expect(lost).toBeTypeOf("function");
+    lost!();
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(retryFor({ error: new ApiError(503, "unavailable", "Waking up."), refetch })).toBeTypeOf("function");
+    expect(retryFor({ error: new ApiError(404, "not_found", "No."), refetch })).toBeUndefined();
+    expect(retryFor({ error: new ApiError(422, "invalid", "Bad."), refetch })).toBeUndefined();
   });
 });
 

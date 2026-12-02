@@ -60,15 +60,6 @@ export const useLaps = (sessionKey?: number, driverNumber?: number) =>
     enabled: sessionKey !== undefined && driverNumber !== undefined,
   });
 
-/** Every classified lap of the session, all drivers (for counts across the field). */
-export const useAllLaps = (sessionKey?: number) =>
-  useQuery({
-    queryKey: ["laps", sessionKey, "all"],
-    queryFn: () => apiGet<ClassifiedLap[]>(`/api/sessions/${sessionKey}/laps`),
-    enabled: sessionKey !== undefined,
-    staleTime: Infinity,
-  });
-
 export const usePace = (sessionKey?: number) => useQuery(historical<Pace>(sessionKey, "pace"));
 
 /** One lap in detail; the previous lap stays on screen while the next loads. */

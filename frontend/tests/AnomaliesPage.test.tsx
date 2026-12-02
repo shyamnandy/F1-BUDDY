@@ -1,7 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useNavigate } from "react-router";
+
+import { LAP_FILTER_DELAY_MS } from "../src/components/anomalies/AnomalyFilters";
 import * as fx from "./api-fixtures";
 import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
@@ -20,6 +23,8 @@ const run = fx.anomalyList.latest_run!;
 const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
 
 describe("Anomalies page", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it("lists the anomalies under the run's own line", async () => {
     stubApi(routes);
     renderApp("/anomalies");
@@ -145,6 +150,7 @@ describe("Anomalies page", () => {
   });
 
   it("keeps the rows and says so when a refresh fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let calls = 0;
     stubApi({
       ...routes,
@@ -159,8 +165,98 @@ describe("Anomalies page", () => {
     renderApp("/anomalies");
     const list = await card("Anomalies");
     expect(await list.findByRole("row", { name: /Speed deficit/ })).toBeInTheDocument();
-    expect(await list.findByText("Couldn't refresh the list; showing the last results.", {}, { timeout: 8000 }))
-      .toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });  // the poll while the run is in progress
+    expect(await list.findByText("Couldn't refresh the list; showing the last results.")).toBeInTheDocument();
     expect(list.getByRole("row", { name: /Speed deficit/ })).toBeInTheDocument();
-  }, 12000);
+  });
+});
+
+describe("Anomaly filters: stale driver and lap typing", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("keeps a driver from the link that isn't in this session", async () => {
+    stubApi(routes);
+    renderApp("/anomalies?adriver=99");
+    const filters = await card("Filter anomalies");
+    const select = filters.getByLabelText("Driver") as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe("99"));
+    expect(select.selectedOptions[0].textContent).toBe("Car 99 (not in this session)");
+  });
+
+  it("updates the lap filter once typing stops", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { calls } = stubApi(routes);
+    renderApp("/anomalies", <LocationProbe />);
+    const filters = await card("Filter anomalies");
+    const lap = filters.getByLabelText("Lap");
+    await user.type(lap, "2");
+    await user.type(lap, "3");
+    expect(lap).toHaveValue(23);
+    expect(calls.some((c) => /lap_number=2(&|$)/.test(c))).toBe(false);
+    expect(screen.getByTestId("location").textContent).not.toContain("alap");
+    await vi.advanceTimersByTimeAsync(LAP_FILTER_DELAY_MS);
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toContain("alap=23"));
+    await waitFor(() => expect(calls.filter((c) => c.startsWith("/api/anomalies") && /[?&]lap_number=23(&|$)/.test(c))).toHaveLength(1));
+    expect(calls.some((c) => /[?&]lap_number=2(&|$)/.test(c))).toBe(false);
+  });
+
+  it("a link change from outside cancels a pending lap edit", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    stubApi(routes);
+    function Outside() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate("/anomalies?page=2")}>Outside change</button>;
+    }
+    renderApp("/anomalies", <><LocationProbe /><Outside /></>);
+    const filters = await card("Filter anomalies");
+    await user.type(filters.getByLabelText("Lap"), "7");
+    await user.click(screen.getByRole("button", { name: "Outside change" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(LAP_FILTER_DELAY_MS * 2); });
+    expect(screen.getByTestId("location").textContent).toBe("?page=2");
+  });
+
+  it("another filter control cancels a pending lap edit", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    stubApi(routes);
+    renderApp("/anomalies", <LocationProbe />);
+    const filters = await card("Filter anomalies");
+    await user.type(filters.getByLabelText("Lap"), "7");
+    await user.click(filters.getByRole("button", { name: "High" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(LAP_FILTER_DELAY_MS * 2); });
+    expect(screen.getByTestId("location").textContent).toContain("sev=high");
+    expect(screen.getByTestId("location").textContent).not.toContain("alap");
+  });
+
+  it("clearing the filters cancels a pending lap edit", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    stubApi(routes);
+    renderApp("/anomalies?alap=5", <LocationProbe />);
+    const filters = await card("Filter anomalies");
+    const lap = filters.getByLabelText("Lap");
+    expect(lap).toHaveValue(5);
+    await user.clear(lap);
+    await user.type(lap, "7");
+    await user.click(filters.getByRole("button", { name: "Clear filters" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(LAP_FILTER_DELAY_MS * 2); });
+    expect(screen.getByTestId("location").textContent).not.toContain("alap");
+    expect(lap).toHaveValue(null);
+  });
+
+  it("clearing the filters cancels a pending lap edit when the link had no lap", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    stubApi(routes);
+    renderApp("/anomalies?types=speed_deficit", <LocationProbe />);
+    const filters = await card("Filter anomalies");
+    const lap = filters.getByLabelText("Lap");
+    await user.type(lap, "7");
+    await user.click(filters.getByRole("button", { name: "Clear filters" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(LAP_FILTER_DELAY_MS * 2); });
+    expect(screen.getByTestId("location").textContent).not.toContain("alap");
+    expect(lap).toHaveValue(null);
+  });
 });

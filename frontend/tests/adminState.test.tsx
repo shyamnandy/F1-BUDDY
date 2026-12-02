@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiPost } from "../src/api/client";
@@ -21,6 +21,7 @@ const login = { "POST /api/auth/login": { access_token: "tok-1", token_type: "be
 
 beforeEach(() => sessionStorage.clear());
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
@@ -97,10 +98,12 @@ describe("the admin state", () => {
   });
 
   it("signs out by itself when the token runs out", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     stubApi({ "POST /api/auth/login": { access_token: "tok-1", token_type: "bearer", expires_in: 1 } });
     render(<AdminProvider><Probe /></AdminProvider>);
     await act(() => admin.signIn("secret"));
-    await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent(EXPIRED), { timeout: 3000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.getByTestId("notice")).toHaveTextContent(EXPIRED);
     expect(screen.getByTestId("token")).toHaveTextContent("none");
   });
 

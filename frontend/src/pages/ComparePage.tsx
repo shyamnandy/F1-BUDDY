@@ -45,6 +45,17 @@ export function ComparePage() {
   const both = roster.data !== undefined && drivers.length >= 2 && valid.length >= 2;  // only real roster cars
   const query = useComparison(sessionKey, both ? carA : undefined, both ? carB : undefined, mode, laps);
 
+  // errorUpdatedAt survives a refetch of an errored query: the picker's own roster query refetches on mount, which
+  // flips `isError` back to pending, and gating on that would loop between the picker and the skeletons.
+  const rosterFailed = roster.errorUpdatedAt > 0 && !roster.data;
+  if (rosterFailed) {
+    return (
+      <Cell wide>
+        <DriverPicker title="Choose two drivers to compare" reason="The driver list didn't load." count={2} selected={[]} />
+      </Cell>
+    );
+  }
+
   if (drivers.length < 2 || valid.length < 2) {
     const reason = drivers.length === 0 ? "Pick two cars here or in the header's driver menu."
       : drivers.length === 1 && valid.length === 1 ? "Pick one more car to compare with."

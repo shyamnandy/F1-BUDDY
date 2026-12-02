@@ -12,7 +12,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 const STEPS = 5;  // 0 = at the best (no tint) ... 4 = the slowest in the field
@@ -109,7 +109,7 @@ export function SectorHeatMap() {
 
   let body;
   if (sectors.isError) {
-    body = <ErrorState error={sectors.error} onRetry={() => void sectors.refetch()} />;
+    body = <ErrorState error={sectors.error} onRetry={retryFor(sectors)} />;
   } else if (!sectors.data) {
     body = <Skeleton className="h-72" label="Loading the sector times" />;
   } else if (sectors.data.drivers.length === 0) {

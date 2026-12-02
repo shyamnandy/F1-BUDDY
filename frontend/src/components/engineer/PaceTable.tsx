@@ -16,7 +16,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 type Sort = "official" | "median" | "best";
@@ -100,7 +100,7 @@ export function PaceTable() {
 
   let body;
   if (pace.isError) {
-    body = <ErrorState error={pace.error} onRetry={() => void pace.refetch()} />;
+    body = <ErrorState error={pace.error} onRetry={retryFor(pace)} />;
   } else if (!pace.data) {
     body = <Skeleton className="h-64" label="Loading the race pace" />;
   } else if (rows.length === 0) {

@@ -1,5 +1,4 @@
 /** The stretch of lap an anomaly covers: the car's speed against its own baseline, over distance. */
-import { ApiError } from "../../api/client";
 import { useAnomaly, useDrivers } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { teamColour } from "../../utils/format";
@@ -7,7 +6,7 @@ import { StackedChart } from "../charts/StackedChart";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 export function AnomalySegmentCard({ id }: { id: string }) {
@@ -20,7 +19,7 @@ export function AnomalySegmentCard({ id }: { id: string }) {
   let body;
   if (anomaly.isError) {
     const error = anomaly.error;
-    body = <ErrorState error={error} onRetry={error instanceof ApiError ? undefined : () => void anomaly.refetch()} />;
+    body = <ErrorState error={error} onRetry={retryFor(anomaly)} />;
   } else if (!a) {
     body = <Skeleton className="h-52" label="Loading the speed trace" />;
   } else if (!segment || segment.distance_m.length === 0) {

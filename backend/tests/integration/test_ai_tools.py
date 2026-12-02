@@ -313,6 +313,13 @@ def test_without_drivers_the_benchmark_lists_the_top_three(env):
     assert [x["best_s"] for x in leaders["sector_1"]] == sorted(x["best_s"] for x in leaders["sector_1"])
 
 
+def test_the_sector_benchmark_says_top_speed_comes_from_every_lap(env):
+    result = call(env, "get_sector_benchmark")
+    assert any("every lap" in note for note in result["limitations"])
+    assert not any(note == "The top speed is the highest speed-trap reading, at one point of the lap."
+                   for note in result["limitations"])
+
+
 def test_the_whole_field_fits_in_one_benchmark_call(env):
     # A model asked "who had the highest top speed" once paged through the field five drivers at a time and ran out
     # of model calls; one call must cover all 22 cars.

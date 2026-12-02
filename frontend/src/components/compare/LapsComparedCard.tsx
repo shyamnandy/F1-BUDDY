@@ -4,7 +4,6 @@
  */
 import { useState } from "react";
 
-import { ApiError } from "../../api/client";
 import type { ComparedLap, ComparisonMode } from "../../api/types";
 import { formatLapTime, formatTemp, tyreAge } from "../../utils/format";
 import { reasonLabel } from "../../utils/labels";
@@ -13,7 +12,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { TyreIcon } from "../race/TyreIcon";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Skeleton } from "../ui/Skeleton";
 import { lapsOf, type CompareProps } from "./shared";
@@ -127,7 +126,7 @@ export function LapsComparedCard({ props, settings }: { props: CompareProps; set
     body = <p className="text-[14px] text-muted">Choose the laps to compare.</p>;
   } else if (query.isError) {
     const error = query.error;
-    body = <ErrorState error={error} onRetry={error instanceof ApiError ? undefined : () => void query.refetch()} />;
+    body = <ErrorState error={error} onRetry={retryFor(query)} />;
   } else if (!current) {
     body = <Skeleton className="h-40" label="Loading the comparison" />;
   } else {

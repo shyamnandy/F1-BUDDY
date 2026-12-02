@@ -10,7 +10,7 @@ import { TyreIcon } from "../race/TyreIcon";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 import { acronymOf, degradationText, stintRange, type DriverProps } from "./shared";
 
@@ -24,7 +24,7 @@ export function DriverStintsCard({ car, driver }: DriverProps) {
 
   let body;
   if (pace.isError) {
-    body = <ErrorState error={pace.error} onRetry={() => void pace.refetch()} />;
+    body = <ErrorState error={pace.error} onRetry={retryFor(pace)} />;
   } else if (!pace.data) {
     body = <Skeleton className="h-40" label="Loading the stints" />;
   } else if (!row || row.stints.length === 0) {

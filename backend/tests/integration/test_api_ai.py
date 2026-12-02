@@ -299,7 +299,8 @@ def test_a_follow_up_sends_the_history_and_gets_its_own_cache_entry(api):
     body = ask(client, Q, drivers=[3], history=history).json()
     assert body["cached"] is False and model.requests == 3  # the same question with history is a new run
     text = json.dumps(model.last["history"][0])
-    assert "Earlier in this conversation" in text and "Q: Who won?" in text and "A: Russell won." in text
+    assert ("Earlier in this conversation" in text and "<question>Who won?</question>" in text
+            and "<answer>Russell won.</answer>" in text)
     assert body["trace"]["follow_ups"] == 1
     again = ask(client, Q, drivers=[3], history=history).json()
     assert again["cached"] is True and again["answer_markdown"] == "Follow-up answer."

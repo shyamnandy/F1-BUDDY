@@ -3,7 +3,6 @@
  * got, how many rows were kept against dropped as duplicates, and the consumer's lag. Polls through the hook (2 s
  * during a run). Also shown on the Admin page.
  */
-import { ApiError } from "../../api/client";
 import type { ReplayStatus } from "../../api/types";
 import { useReplayStatus, useSessions } from "../../hooks/queries";
 import { formatCount } from "../../utils/format";
@@ -11,7 +10,7 @@ import { sessionLabel } from "../../utils/labels";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Row } from "../PipelineStatus";
 import { Card } from "../ui/Card";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { HistoricalReplayBadge } from "../ui/HistoricalReplayBadge";
 import { Skeleton } from "../ui/Skeleton";
 
@@ -127,8 +126,7 @@ export function ReplayStatusCard() {
 
   let body;
   if (replay.isError && !status) {
-    const retry = replay.error instanceof ApiError ? undefined : () => void replay.refetch();
-    body = <ErrorState error={replay.error} onRetry={retry} />;
+    body = <ErrorState error={replay.error} onRetry={retryFor(replay)} />;
   } else if (!status) {
     body = <Skeleton className="h-48" label="Loading the replay status" />;
   } else {

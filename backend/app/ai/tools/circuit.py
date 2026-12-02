@@ -120,7 +120,9 @@ def run_benchmark(args: BenchmarkArgs, env: ToolEnv) -> dict:
         "limitations": ["Sector times use racing laps only: not lap 1, pit in/out laps, or Safety Car, VSC and "
                         "red-flag laps.",
                         "An ideal lap adds a driver's best three sectors, which can come from different laps.",
-                        "The top speed is the highest speed-trap reading, at one point of the lap."],
+                        "The top speed is the highest speed-trap reading over every lap, including laps "
+                        "left out of the sector times (lap 1, pit laps and Safety Car laps); it is measured at one "
+                        "point of the lap."],
         "data_used": {"laps": sum(d["laps_used"] for d in summary["drivers"].values())}})
     return out
 

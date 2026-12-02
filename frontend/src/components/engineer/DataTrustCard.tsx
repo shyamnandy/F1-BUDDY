@@ -2,14 +2,13 @@
  * Data trust (phase 8 remaining pages): is the pipeline up, how much arrived and was kept, when detection last ran,
  * and which numbers are official, derived or approximate.
  */
-import { ApiError } from "../../api/client";
 import { TOP_ANOMALIES, useAnomalies, useReplayStatus } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { formatCount, formatDate } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { PipelineRows, Row } from "../PipelineStatus";
 import { Card } from "../ui/Card";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 const PROVENANCE = [
@@ -26,12 +25,9 @@ export function DataTrustCard() {
   const progress = status?.progress;
   const failed = status?.consumer.failed_total;
   const run = anomalies.data?.last_completed_run;
-  // ApiError answers won't change on a retry; a lost connection might.
-  const retry = (q: { error: unknown; refetch(): unknown }) =>
-    q.error instanceof ApiError ? undefined : () => void q.refetch();
 
   let counts;
-  if (replay.isError && !status) counts = <ErrorState error={replay.error} onRetry={retry(replay)} />;
+  if (replay.isError && !status) counts = <ErrorState error={replay.error} onRetry={retryFor(replay)} />;
   else if (!status) counts = <Skeleton className="h-20" label="Loading the pipeline counts" />;
   else {
     counts = (
@@ -45,7 +41,7 @@ export function DataTrustCard() {
   }
 
   let last;
-  if (anomalies.isError && !anomalies.data) last = <ErrorState error={anomalies.error} onRetry={retry(anomalies)} />;
+  if (anomalies.isError && !anomalies.data) last = <ErrorState error={anomalies.error} onRetry={retryFor(anomalies)} />;
   else if (!anomalies.data) last = <Skeleton className="h-10" label="Loading the last detection" />;
   else {
     last = (

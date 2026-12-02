@@ -3,9 +3,9 @@
  * conversation". Shared by the docked panel and the full page. Enter sends, Shift+Enter breaks the line, and the
  * Enter that confirms an IME composition does neither.
  */
-import { useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useId, useRef, type KeyboardEvent, type Ref } from "react";
 
-import { useAssistant } from "../../state/assistant";
+import { useAssistant, useAssistantDraft } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { RING, TEXT_BUTTON } from "./styles";
 
@@ -28,8 +28,8 @@ interface ComposerProps {
 
 export function Composer({ boxRef, className = "shrink-0 border-t border-line px-4 pb-4 pt-3" }: ComposerProps) {
   const { turns, pending, ask, clear, followUp, newTopic } = useAssistant();
+  const { draft, setDraft } = useAssistantDraft();
   const { sessionKey } = useDashboard();
-  const [draft, setDraft] = useState("");
   const own = useRef<HTMLTextAreaElement | null>(null);
   const boxId = useId();
   const countId = useId();

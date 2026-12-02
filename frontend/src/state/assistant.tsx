@@ -77,6 +77,15 @@ const errorText = (error: unknown): string => (error instanceof ApiError ? error
 
 const AssistantContext = createContext<Assistant | null>(null);
 
+interface AssistantDraft {
+  draft: string;
+  setDraft(text: string): void;
+}
+
+// The text in the question box, shared by the docked panel and the full page. Its own context: a keystroke must
+// re-render the question box only, not every component that reads the assistant (the whole page, with its charts).
+const AssistantDraftContext = createContext<AssistantDraft | null>(null);
+
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { persona } = usePersona();
@@ -92,6 +101,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   // Turns with an id below this belong to an earlier topic and are not sent as history.
   const [topicStart, setTopicStart] = useState(0);
+  const [draft, setDraft] = useState("");
   // A conversation is about one race. Switching session starts a new one (numbered, so a question still on its way
   // for the old race neither shows up under the new one nor holds up the next question).
   const [conversation, setConversation] = useState({ sessionKey, number: 0 });
@@ -181,7 +191,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({ open, setOpen, turns, pending, ask, showSaved, clear, followUp, newTopic, fullPage }),
     [open, turns, pending, ask, showSaved, clear, followUp, newTopic, fullPage]);
-  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
+  const draftValue = useMemo(() => ({ draft, setDraft }), [draft]);
+  return (
+    <AssistantContext.Provider value={value}>
+      <AssistantDraftContext.Provider value={draftValue}>{children}</AssistantDraftContext.Provider>
+    </AssistantContext.Provider>
+  );
+}
+
+/** The question box's text, shared by the docked panel and the full page. */
+export function useAssistantDraft(): AssistantDraft {
+  const draft = useContext(AssistantDraftContext);
+  if (!draft) throw new Error("useAssistantDraft needs an AssistantProvider.");
+  return draft;
 }
 
 export function useAssistant(): Assistant {

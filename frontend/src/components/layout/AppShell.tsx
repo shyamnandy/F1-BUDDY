@@ -11,7 +11,7 @@ import { useAssistantModal } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { LapSlider } from "../race/LapSlider";
 import { RaceStrip } from "../race/RaceStrip";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { WakingBanner } from "../ui/WakingBanner";
 import { Header } from "./Header";
 
@@ -55,7 +55,7 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
         </div>
         {failed && (
           <div className={`${FRAME} pt-4`}>
-            <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
+            <ErrorState error={failed.error} onRetry={retryFor(failed)} />
           </div>
         )}
       </div>

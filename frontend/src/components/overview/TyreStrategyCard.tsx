@@ -9,7 +9,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 import { isOut, label } from "./emphasis";
 
@@ -69,7 +69,7 @@ export function TyreStrategyCard() {
 
   let body;
   if (progress.isError) {
-    body = <ErrorState error={progress.error} onRetry={() => void progress.refetch()} />;
+    body = <ErrorState error={progress.error} onRetry={retryFor(progress)} />;
   } else if (!progress.data) {
     body = <Skeleton className="h-72" label="Loading the tyre strategies" />;
   } else if (progress.data.drivers.length === 0) {

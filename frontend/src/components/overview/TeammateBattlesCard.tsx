@@ -11,7 +11,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 const acronym = (r: SessionResult): string => r.acronym ?? String(r.driver_number);
@@ -69,7 +69,7 @@ export function TeammateBattlesCard() {
 
   let body;
   if (results.isError) {
-    body = <ErrorState error={results.error} onRetry={() => void results.refetch()} />;
+    body = <ErrorState error={results.error} onRetry={retryFor(results)} />;
   } else if (!results.data) {
     body = <Skeleton className="h-40" label="Loading the teammate battles" />;
   } else {

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -173,7 +173,47 @@ describe("Engineer overview", () => {
     const trust = await card("Data trust");
     expect(await trust.findByText("Anomalies are unavailable.")).toBeInTheDocument();
     expect(trust.queryByText("Last detection")).toBeNull();
-    expect(trust.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(trust.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("Data at a glance keeps its other tiles when the anomalies request fails", async () => {
+    stubApi({ ...routes, "/api/anomalies": () => Promise.resolve(new Response(JSON.stringify(
+      { error: { code: "server_error", message: "Anomalies are unavailable.", details: null } }), { status: 500 })) });
+    renderApp(PATH);
+    const kpis = await card("Data at a glance");
+    expect(await kpis.findByText("78 of 102")).toBeInTheDocument();
+    expect(kpis.getByText("533,742")).toBeInTheDocument();
+    const tile = kpis.getByText("Anomalies").parentElement!.parentElement!;
+    expect(within(tile).getByText("—")).toBeInTheDocument();
+    expect(within(tile).getByText("Couldn't load")).toBeInTheDocument();
+    expect(kpis.getByText("Some figures couldn't load.")).toBeInTheDocument();
+    expect(kpis.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("Data at a glance shows one error and no retry when everything fails with 404", async () => {
+    stubApi({ ...routes, "/api/sessions/11377/pace": undefined, "/api/sessions/11377": undefined, "/api/anomalies": undefined });
+    renderApp(PATH);
+    const kpis = await card("Data at a glance");
+    expect(await kpis.findByRole("alert")).toHaveTextContent("Not found.");
+    expect(kpis.getAllByRole("alert")).toHaveLength(1);
+    expect(kpis.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("Data at a glance retries every failed source it can when all three fail (404 and 5xx mixed)", async () => {
+    const down = () => Promise.resolve(new Response(JSON.stringify(
+      { error: { code: "server_error", message: "Unavailable.", details: null } }), { status: 500 }));
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/pace": undefined, "/api/sessions/11377": down, "/api/anomalies": down });
+    renderApp(PATH);
+    const kpis = await card("Data at a glance");
+    const retry = await kpis.findByRole("button", { name: "Try again" });
+    const count = (prefix: string) => calls.filter((c) => c === prefix || c.startsWith(`${prefix}?`)).length;
+    const before = [count("/api/sessions/11377"), count("/api/anomalies"), count("/api/sessions/11377/pace")];
+    await userEvent.click(retry);
+    await waitFor(() => {
+      expect(count("/api/sessions/11377")).toBe(before[0] + 1);
+      expect(count("/api/anomalies")).toBe(before[1] + 1);
+    });
+    expect(count("/api/sessions/11377/pace")).toBe(before[2]);
   });
 
   it("says Not run only when no detection run completed", async () => {

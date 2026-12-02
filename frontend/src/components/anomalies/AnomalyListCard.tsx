@@ -1,7 +1,6 @@
 /** The anomalies of the last completed detection run: filtered, ordered and paged 25 at a time. */
 import { Link, useLocation } from "react-router";
 
-import { ApiError } from "../../api/client";
 import type { AnomalyList } from "../../api/types";
 import { useAnomalies, useDrivers } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
@@ -12,7 +11,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { SeverityBadge } from "../ui/SeverityBadge";
 import { Skeleton } from "../ui/Skeleton";
 import { useAnomalyFilters } from "./filters";
@@ -77,7 +76,7 @@ export function AnomalyListCard() {
 
   let body;
   if (!list && anomalies.isError) {
-    body = <ErrorState error={anomalies.error} onRetry={anomalies.error instanceof ApiError ? undefined : () => void anomalies.refetch()} />;
+    body = <ErrorState error={anomalies.error} onRetry={retryFor(anomalies)} />;
   } else if (!list) {
     body = <Skeleton className="h-64" label="Loading the anomalies" />;
   } else if (!list.latest_run) {

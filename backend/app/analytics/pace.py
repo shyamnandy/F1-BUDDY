@@ -49,13 +49,15 @@ def _driver_row(number: int, classes: list[LapClass], stints: list[dict[str, Any
 
 
 def pace_table(classes: list[LapClass], stints: list[dict[str, Any]], order: list[int]) -> dict[str, Any]:
-    """Every driver in `order`, then any others by number; rank by median clean lap (>= 3 clean laps)."""
+    """Every driver in `order`, then any others by number; rank by median clean lap (>= 3 clean laps);
+    ties: best clean lap, then car number."""
     by_driver: dict[int, list[LapClass]] = {}
     for c in classes:
         by_driver.setdefault(c.driver_number, []).append(c)
     numbers = list(order) + sorted(d for d in by_driver if d not in set(order))
     rows = [_driver_row(n, by_driver.get(n, []), stints) for n in numbers]
-    ranked = sorted((r for r in rows if r["clean_laps"] >= MIN_RANKED_CLEAN_LAPS), key=lambda r: r["median_clean_s"])
+    ranked = sorted((r for r in rows if r["clean_laps"] >= MIN_RANKED_CLEAN_LAPS),
+                    key=lambda r: (r["median_clean_s"], r["best_clean_s"], r["driver_number"]))
     for position, row in enumerate(ranked, start=1):
         row["rank"] = position
         row["behind_best_median_s"] = round(row["median_clean_s"] - ranked[0]["median_clean_s"], 3)

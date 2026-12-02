@@ -120,6 +120,37 @@ describe("the full-page assistant", () => {
     expect(within(back).getByText("Who won?")).toBeInTheDocument();
   });
 
+  it("keeps a half-typed question when moving from the panel to the full page", async () => {
+    asked = 0;
+    stubWidth(true);
+    stubApi(routes());
+    renderApp("/?session=11377&drivers=3");
+    const panel = await screen.findByRole("complementary", { name: "Assistant" });
+    await within(panel).findByText("Asking about: 2026 Baku Race · lap 30 · VER");
+    await userEvent.type(within(panel).getByRole("textbox", { name: "Ask about this race" }), "Why did Leclerc pit");
+
+    await userEvent.click(within(panel).getByRole("link", { name: "Open the assistant full page" }));
+
+    const card = await screen.findByRole("region", { name: "Race assistant" });
+    expect(within(card).getByRole("textbox", { name: "Ask about this race" })).toHaveValue("Why did Leclerc pit");
+  });
+
+  it("sending clears the shared draft", async () => {
+    asked = 0;
+    stubWidth(true);
+    stubApi(routes());
+    renderApp("/?session=11377&drivers=3");
+    const panel = await screen.findByRole("complementary", { name: "Assistant" });
+    await within(panel).findByText("Asking about: 2026 Baku Race · lap 30 · VER");
+    await userEvent.type(within(panel).getByRole("textbox", { name: "Ask about this race" }), "Who won?{Enter}");
+    await within(panel).findByText("Numbers checked against the data");
+
+    await userEvent.click(within(panel).getByRole("link", { name: "Open the assistant full page" }));
+
+    const card = await screen.findByRole("region", { name: "Race assistant" });
+    expect(within(card).getByRole("textbox", { name: "Ask about this race" })).toHaveValue("");
+  });
+
   it("keeps the race, persona, lap and drivers in the navigation links", async () => {
     stubWidth(true);
     stubApi(routes());

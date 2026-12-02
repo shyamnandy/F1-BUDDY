@@ -9,7 +9,7 @@ import { useUpdateSearch, useUrlState } from "../../state/urlState";
 import { teamColour } from "../../utils/format";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 interface Props {
@@ -38,7 +38,7 @@ export function DriverPicker({ title, reason, count, selected }: Props) {
   }, { replace: false });
 
   let body;
-  if (roster.isError) body = <ErrorState error={roster.error} onRetry={() => void roster.refetch()} />;
+  if (roster.isError) body = <ErrorState error={roster.error} onRetry={retryFor(roster)} />;
   else if (!roster.data) body = <Skeleton className="h-24" label="Loading the drivers" />;
   else if (roster.data.length === 0) body = <EmptyState title="No drivers are stored for this session yet." />;
   else {

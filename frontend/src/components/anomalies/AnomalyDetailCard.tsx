@@ -12,7 +12,7 @@ import { TyreIcon } from "../race/TyreIcon";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { SeverityBadge } from "../ui/SeverityBadge";
 import { Skeleton } from "../ui/Skeleton";
 
@@ -87,7 +87,7 @@ export function AnomalyDetailCard({ id }: { id: string }) {
   if (anomaly.isError) {
     const error = anomaly.error;
     body = error instanceof ApiError && error.status === 404 ? <EmptyState title={GONE} />
-      : <ErrorState error={error} onRetry={error instanceof ApiError ? undefined : () => void anomaly.refetch()} />;
+      : <ErrorState error={error} onRetry={retryFor(anomaly)} />;
   } else if (!a) {
     body = <Skeleton className="h-56" label="Loading the anomaly" />;
   } else {

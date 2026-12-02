@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "../../api/client";
 import type { Comparison } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 /** What every comparison card is told: the two cars (A is the reference) and the one shared request. */
@@ -33,7 +33,7 @@ export function CompareBody({ props, height, children }: {
   const current = data !== undefined && data.laps.a.driver_number === a.car && data.laps.b.driver_number === b.car;
   if (!ready) return <EmptyState title="No comparison to show." >Choose the laps to compare.</EmptyState>;
   if (query.isError && !(query.error instanceof ApiError)) {
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+    return <ErrorState error={query.error} onRetry={retryFor(query)} />;
   }
   if (query.isError) return <EmptyState title="No comparison to show." />;
   if (!current) return <Skeleton className={height} label="Loading the comparison" />;

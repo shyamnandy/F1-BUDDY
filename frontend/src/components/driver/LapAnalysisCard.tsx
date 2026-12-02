@@ -15,7 +15,7 @@ import { StackedChart, type ChartPanel } from "../charts/StackedChart";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 import { acronymOf, statusText, type DriverProps } from "./shared";
 
@@ -140,7 +140,7 @@ export function LapAnalysisCard({ car, driver, lap, stateError }: DriverProps & 
   const fresh = a !== undefined && a.lap.driver_number === car;
   let body;
   if (lap === undefined && stateError) {
-    body = <ErrorState error={stateError} onRetry={stateError instanceof ApiError ? undefined : () => void state.refetch()} />;
+    body = <ErrorState error={stateError} onRetry={retryFor(state)} />;
   } else if (lap === undefined) {
     body = state.isPending ? <Skeleton className="h-96" label="Loading the lap analysis" />
       : <EmptyState title="No completed laps yet at this moment." />;
@@ -148,7 +148,7 @@ export function LapAnalysisCard({ car, driver, lap, stateError }: DriverProps & 
     const error = analysis.error;
     body = error instanceof ApiError && error.status === 404
       ? <EmptyState title={`${acronym} has no lap ${lap} in the data.`} />
-      : <ErrorState error={error} onRetry={error instanceof ApiError ? undefined : () => void analysis.refetch()} />;
+      : <ErrorState error={error} onRetry={retryFor(analysis)} />;
   } else if (!fresh) {
     body = <Skeleton className="h-96" label="Loading the lap analysis" />;
   } else {

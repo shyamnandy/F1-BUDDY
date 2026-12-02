@@ -87,4 +87,12 @@ describe("labels", () => {
     expect(formatArguments({ q: "x".repeat(200) })).toHaveLength(80);
     expect(formatArguments({ q: "x".repeat(200) }).endsWith("…")).toBe(true);
   });
+
+  it("formats nested values and drops empty ones", () => {
+    expect(formatArguments({ drivers: [], lap: 5 })).toBe("lap 5");
+    expect(formatArguments({ driver: null, topic: "" })).toBe("");
+    expect(formatArguments({ window: { from_lap: 10, to_lap: 12 } })).toBe("window (from lap 10, to lap 12)");
+    expect(formatArguments({ pairs: [{ a: 1, b: 4 }, { a: 16, b: 44 }] })).toBe("pairs (a 1, b 4), (a 16, b 44)");
+    expect(formatArguments({ filter: {} })).toBe("");
+  });
 });

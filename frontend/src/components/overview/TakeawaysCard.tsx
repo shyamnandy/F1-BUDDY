@@ -10,7 +10,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 export const SOURCE_LABEL = { official: "Official", derived: "Derived from lap times" } as const;
@@ -22,7 +22,7 @@ export function TakeawaysCard({ persona }: { persona: Persona }) {
 
   let body;
   if (takeaways.isError) {
-    body = <ErrorState error={takeaways.error} onRetry={() => void takeaways.refetch()} />;
+    body = <ErrorState error={takeaways.error} onRetry={retryFor(takeaways)} />;
   } else if (!takeaways.data) {
     body = <Skeleton className="h-48" label="Loading the key takeaways" />;
   } else if (takeaways.data.items.length === 0) {

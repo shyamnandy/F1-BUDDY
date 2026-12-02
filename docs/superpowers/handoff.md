@@ -1,6 +1,6 @@
-# Handoff: Phase 8 after the remaining-pages slice
+# Handoff: Phase 8 after feedback round 1
 
-Updated: 2026-12-02 (Wed night). Written so a fresh Claude Code chat can continue without the earlier conversation.
+Updated: 2026-12-03 (Thu). Written so a fresh Claude Code chat can continue without the earlier conversation.
 Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the work stands.
 
 ## Hard rules (owner)
@@ -21,18 +21,16 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
 - Vercel and Render redeploy on every push to main.
 - **The AI slice is deployed and verified** (2026-12-02): the relay works, a verified answer came back, and the AI context is cached per session (6.4 s → ms on Render).
 - Checked 2026-12-02 19:30: production `/health` is ok, the producer is heartbeating (idle), and a COMPLETED detection run exists for 11377.
+- **Checked 2026-12-03:** the remaining-pages slice is deployed (commit `e1ceb8d`; the Vercel bundle has the new pages); admin sign-in is configured (a wrong password gets 401, not 503); warm API responses all come back in under 1 s; the first `/pace` after a wake took 4.5 s.
+- **Open: the keep-alive isn't holding Render awake.** The first `/health` took **45 s** (Render was asleep). A first-time visitor sees the "waking up" notice for that long. The owner should check the cron-job.org job (`GET /health` every 10 minutes, `docs/deployment.md` §8): is it enabled, and is its history green?
 
-### Deploying this slice (remaining pages)
-1. **No migration and no new environment variables.** The owner commits and pushes; Render and Vercel redeploy.
-2. **Admin sign-in** needs `ADMIN_PASSWORD_HASH` and `JWT_SECRET` on Render (`docs/deployment.md` step 1 and the env table). If `/admin` answers "not configured" (503), set them.
-3. **Smoke test on Vercel:**
-   - Overview as Race Engineer: Data at a glance, Race pace, Strongest anomalies, Data trust.
-   - Driver and Compare: pick cars in the header.
-   - Anomalies list and a detail page.
-   - Replay.
-   - Admin: sign in and run detection once. Optionally start a short backfill replay of a few drivers and stop it.
-   The first `/pace` call after a deploy takes several seconds (it classifies every lap); later calls come from the per-process cache.
-4. Never press Ask buttons in automated checks (Gemini quota). Asking a question by hand is fine.
+### Deploying feedback round 1
+1. **No migration, no new environment variables, and no answer-version bump.** `ANSWER_VERSION` stays "4" on purpose so the 13 saved example answers stay visible: they're served by version, and a bump would turn every example chip into a live Gemini call. The owner commits and pushes; Render and Vercel redeploy.
+2. **Smoke test on Vercel** (never press Ask buttons in automated checks; asking by hand is fine):
+   - Type half a question in the docked assistant panel, open the full-page assistant: the text is still there.
+   - Engineer Overview → Data at a glance shows four tiles.
+   - Anomalies: type a lap. The list updates once, about 0.4 s after you stop typing. Clear filters empties it.
+   - Compare with two cars works as before.
 
 ## Done
 - **Earlier work:**
@@ -85,28 +83,41 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
   - `/pace` locally: 2.6 s cold, 0.23 s cached;
   - the final review (Opus) found 0 Critical and 6 Important issues, all fixed and re-reviewed: the pace cache, stretched empty cards, turn-label collisions, phone layout, copy, and field-border contrast.
 
-## Next: the owner's feedback (Thursday)
-The whole UI exists. Collect the owner's changes and fix them. Keep the assistant first if time runs short.
+- **Feedback round 1 (2026-12-03).** The owner had no change list yet, so this round fixed the deferred minors a first-time visitor could notice, assistant items first. Plan: `docs/superpowers/plans/2026-12-03-phase8-feedback-round-1.md`. Ledger, batch reviews, final review and fix reports: `.superpowers/sdd/2026-12-03-phase8-feedback-round-1/`.
+  - **Assistant:**
+    - follow-up history now goes inside `<earlier_conversation>`/`<turn>`/`<question>`/`<answer>` tags. Structure tags inside earlier turns are stripped repeatedly until none remain, so nested tricks can't close the block;
+    - the sector benchmark says top speed comes from every lap;
+    - "Behind this answer" formats nested and empty tool arguments;
+    - one draft is shared by the docked panel and the full page. It has its own small context (`useAssistantDraft`), so typing doesn't re-render the app.
+  - **Error states:**
+    - one retry rule, `retryFor` in `components/ui/ErrorState.tsx`, at every ErrorState: "Try again" for a lost connection or a 5xx, none for a 4xx. This deliberately replaces "an ApiError gets no retry", because cold starts answer 502/503;
+    - Data at a glance keeps the tiles whose sources loaded;
+    - Compare shows the roster error instead of endless skeletons;
+    - Replay control says why it can't check the producer.
+  - **Anomaly filters:**
+    - a driver from the link that isn't in the session stays visible;
+    - the lap filter waits 400 ms after typing stops;
+    - any other link change (Back/Forward, the header, page buttons, another filter, Clear filters) cancels a pending lap edit.
+  - **Smaller:** pace rank ties break by best lap, then car number; the dead `useAllLaps` and `PipelineStatus` component are removed; the slow real-timer tests use fake timers (about 1–3 s each, now under 0.2 s).
+  - **Verified:**
+    - backend 588 and producer 91 tests pass;
+    - frontend 43 files and 337 tests pass, and lint, typecheck and build are clean;
+    - three Sonnet batch reviews and an Opus final review. The final review found 1 Critical (an answer-version bump would have hidden the saved examples) and 1 Important (the draft re-rendered the app per keystroke); both are fixed, and the re-review is clean;
+    - no browser check this round: the changes are error states and test timing, and the visible flows are in the smoke test above.
 
-**Deferred minors** (triaged "can wait" in `.superpowers/sdd/2026-12-02-phase8-remaining-pages/final-review-report.md`):
-- **Error and loading states:**
-  - replay control waits forever when the replay status fails (M3);
-  - Compare shows endless skeletons when the roster request fails (M4);
-  - eight new cards offer "Try again" on API errors (M5);
-  - KpiCard is all-or-nothing (M8).
-- **Dead code:** unused `useAllLaps` and the `PipelineStatus` card export (M6).
-- **Tests:** slow real-timer tests (M7); `TakeawaysCard.test.tsx` flakes now and then under full-suite load and passes alone.
-- **Smaller behaviour:**
-  - anomaly filter edge cases: a stale `adriver`, and a refetch per lap keystroke (M9);
-  - pace rank tie-break (M10);
-  - the session-cache fingerprint ignores stint and telemetry rows (the 10-minute TTL covers them).
+## Next: the owner's feedback (Thursday)
+The whole UI exists. Collect the owner's change list and fix it. Keep the assistant first if time runs short.
+
+**Still-open minors:**
+- **Tests:** `TakeawaysCard.test.tsx` still flakes about once in 3–5 full runs (a different test each time) and passes alone. The cause wasn't found in the test.
+- **Smaller behaviour:** the session-cache fingerprint ignores stint and telemetry rows (the 10-minute TTL covers them).
 - **Carried from earlier slices:**
-  - the AI history block isn't delimited;
-  - the draft isn't shared between the panel and the full page;
-  - `formatArguments` doesn't handle nested values;
-  - cache finished-session Overview responses;
-  - story copy for other races;
-  - the benchmark limitation wording (top speed comes from all laps).
+  - cache finished-session Overview responses (warm responses are already under 1 s, so this is low value);
+  - story copy for other races (only 11377 is loaded).
+- **From this round's reviews** (can wait; see the ledger):
+  - timer advances in tests land exactly on the poll and expiry intervals;
+  - a redundant `afterEach` in `AnomaliesPage.test.tsx`;
+  - `formatArguments` formats a non-plain object (a Date) as "" (tool arguments are JSON).
 
 **Deferred until after feedback:**
 - the track strip;
@@ -116,9 +127,9 @@ The whole UI exists. Collect the owner's changes and fix them. Keep the assistan
 - persona-specific wording on the non-Overview pages (today only the Overview differs by persona);
 - the primary-model golden eval (when Gemini isn't overloaded).
 
-**Phase 9 items:** Render peak memory (the owner checks the Metrics tab now that /pace and the AI context are cached in-process); the cold `/pace` time on Render.
+**Phase 9 items:** the keep-alive (above); Render peak memory (the owner checks the Metrics tab now that /pace and the AI context are cached in-process); the cold `/pace` time on Render.
 
-**Offered, not yet asked:** an end-to-end interview explainer covering the pipeline and the bot's internals, with diagrams and real numbers. Ask the owner when the interview is; if it's soon, write it first.
+**Offered, not yet answered:** an end-to-end interview explainer covering the pipeline and the bot's internals, with diagrams and real numbers. Asked again at the end of feedback round 1: when is the interview? If it's soon, write the explainer first.
 
 ## How to run things
 - **Local stack:** `python scripts/dev.py up` (it applies migrations, rebuilds the API image, and is needed after backend changes).

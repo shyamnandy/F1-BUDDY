@@ -12,7 +12,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { SeverityBadge } from "../ui/SeverityBadge";
 import { Skeleton } from "../ui/Skeleton";
 
@@ -40,7 +40,7 @@ export function StrongestAnomalies() {
 
   let body;
   if (!list && anomalies.isError) {
-    body = <ErrorState error={anomalies.error} onRetry={() => void anomalies.refetch()} />;
+    body = <ErrorState error={anomalies.error} onRetry={retryFor(anomalies)} />;
   } else if (!list) {
     body = <Skeleton className="h-48" label="Loading the strongest anomalies" />;
   } else if (list.items.length === 0 || !list.last_completed_run) {

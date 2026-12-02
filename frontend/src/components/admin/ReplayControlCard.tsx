@@ -87,7 +87,8 @@ export function ReplayControlCard() {
   const { call } = useAdmin();
   const { sessionKey } = useDashboard();
   const sessions = useSessions();
-  const status = useReplayStatus().data;
+  const replay = useReplayStatus();
+  const status = replay.data;
   const queryClient = useQueryClient();
 
   const [chosen, setChosen] = useState<number | undefined>(undefined);
@@ -154,7 +155,10 @@ export function ReplayControlCard() {
     <Card title="Replay control" className="min-w-0">
       <p className="mb-3 flex items-center gap-2 text-[14px]">
         <span aria-hidden="true" className={`size-2 rounded-full ${alive ? "bg-green" : "bg-red"}`} />
-        {!status ? "Checking the producer…"
+        {!status
+          ? (replay.isError
+            ? (replay.error instanceof ApiError ? replay.error.message : CONNECTION_HINT)
+            : "Checking the producer…")
           : alive ? "Producer online"
             : "Producer offline: replay controls are disabled until it's back."}
       </p>

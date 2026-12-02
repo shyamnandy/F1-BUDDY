@@ -32,3 +32,14 @@ def test_pace_table_hand_known_values():
     three = table["drivers"][2]
     assert three["rank"] is None and three["behind_best_median_s"] is None and three["stints"] == []
     assert (table["total_laps"], table["clean_laps"], table["ranked"]) == (11, 9, 2)
+
+
+def test_equal_medians_rank_by_best_lap_then_number():
+    classes = [
+        clean(44, 1, 90.0), clean(44, 2, 91.0), clean(44, 3, 92.0),
+        clean(16, 1, 89.0), clean(16, 2, 91.0), clean(16, 3, 93.0),
+        clean(1, 1, 90.0), clean(1, 2, 91.0), clean(1, 3, 92.0),
+    ]
+    table = pace_table(classes, [], [44, 16, 1])
+    ranks = {r["driver_number"]: r["rank"] for r in table["drivers"]}
+    assert ranks == {16: 1, 1: 2, 44: 3}

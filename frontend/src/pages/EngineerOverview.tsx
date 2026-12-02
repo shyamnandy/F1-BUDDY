@@ -3,7 +3,6 @@
  * pace), then the race at the dashboard's moment (running order, the header's first driver's speed trace), and what
  * detection found and how far the data can be trusted.
  */
-import { ApiError } from "../api/client";
 import type { Driver, RaceState } from "../api/types";
 import { AskAboutThis } from "../components/assistant/AskAboutThis";
 import { DataTrustCard } from "../components/engineer/DataTrustCard";
@@ -17,7 +16,7 @@ import { SpeedChart } from "../components/SpeedChart";
 import { Card } from "../components/ui/Card";
 import { Cell } from "../components/ui/Cell";
 import { EmptyState } from "../components/ui/EmptyState";
-import { ErrorState } from "../components/ui/ErrorState";
+import { ErrorState, retryFor } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useDrivers, useLapTelemetry, useSessions } from "../hooks/queries";
 import { useDashboard } from "../state/dashboard";
@@ -64,9 +63,7 @@ function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTrace
   } else if (missed) {
     body = <EmptyState title={missedLap(row, row?.acronym ?? driver.acronym, lap)} />;
   } else if (telemetry.isError) {
-    // An API answer (e.g. a 404 for a lap that isn't stored) won't change on a retry; a lost connection might.
-    const retry = telemetry.error instanceof ApiError ? undefined : () => void telemetry.refetch();
-    body = <ErrorState error={telemetry.error} onRetry={retry} />;
+    body = <ErrorState error={telemetry.error} onRetry={retryFor(telemetry)} />;
   } else if (!trace) {
     body = <Skeleton className="h-80" label="Loading the speed trace" />;
   } else if (trace.points.length === 0) {

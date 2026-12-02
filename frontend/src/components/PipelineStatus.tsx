@@ -1,7 +1,6 @@
 import { ApiError } from "../api/client";
 import { useHealth, useReplayStatus } from "../hooks/queries";
 import { formatCount } from "../utils/format";
-import { Card } from "./ui/Card";
 
 export type Tone = "good" | "bad" | "neutral";
 
@@ -47,23 +46,5 @@ export function PipelineRows() {
         value={producer ? `Online · ${status?.producer.state ?? "idle"}` : status ? "Offline" : "—"}
         tone={producer ? "good" : status ? "bad" : "neutral"} />
     </dl>
-  );
-}
-
-/** API, database, Kafka, consumer and producer at a glance (spec §13 Overview). */
-export function PipelineStatus() {
-  const status = useReplayStatus().data;
-  return (
-    <Card title="Pipeline status" className="min-w-0">
-      <PipelineRows />
-      {status?.run && (
-        <p className="tabular mt-3 text-[13px] text-muted">
-          Latest replay {status.run.status.toLowerCase()} ·{" "}
-          {formatCount(status.progress?.processed ?? 0)} events persisted
-          of {formatCount(status.run.events_published)} published
-          {status.run.error && <span className="mt-1 block text-fg">{status.run.error}</span>}
-        </p>
-      )}
-    </Card>
   );
 }

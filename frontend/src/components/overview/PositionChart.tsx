@@ -12,7 +12,7 @@ import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ChartTable } from "../ui/ChartTable";
 import { EmptyState } from "../ui/EmptyState";
-import { ErrorState } from "../ui/ErrorState";
+import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 import { DASH, Legend, isOut, label, lapTable, useEmphasised } from "./emphasis";
 
@@ -28,7 +28,7 @@ export function PositionChart() {
 
   let body;
   if (progress.isError) {
-    body = <ErrorState error={progress.error} onRetry={() => void progress.refetch()} />;
+    body = <ErrorState error={progress.error} onRetry={retryFor(progress)} />;
   } else if (!progress.data) {
     body = <Skeleton className="h-72" label="Loading the positions" />;
   } else if (progress.data.drivers.length === 0) {

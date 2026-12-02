@@ -1,4 +1,7 @@
 /** Filters for the anomaly list: a form (no Ask). Every change goes in the link and sends the list back to page 1. */
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
+
 import { useDrivers } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { useUpdateSearch } from "../../state/urlState";
@@ -14,6 +17,9 @@ const FIELD = "min-h-10 rounded-lg border border-field-line bg-card px-2 text-[1
   + "focus-visible:ring-2 focus-visible:ring-accent";
 const LABEL = "grid gap-0.5 text-[12px] font-medium text-muted";
 
+/** How long the Lap field waits after the last keystroke before the list is asked again. */
+export const LAP_FILTER_DELAY_MS = 400;
+
 const SEVERITY_LABEL = { high: "High", medium: "Medium", low: "Low" } as const;
 
 export function AnomalyFilters() {
@@ -21,9 +27,36 @@ export function AnomalyFilters() {
   const roster = useDrivers(sessionKey);
   const update = useUpdateSearch();
   const { filters, active } = useAnomalyFilters();
+  const { search } = useLocation();
 
-  const change = (edit: (p: URLSearchParams) => void, replace = false) =>
+  const [lapText, setLapText] = useState(filters.lap === undefined ? "" : String(filters.lap));
+  const lapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelLap = () => { clearTimeout(lapTimer.current); lapTimer.current = undefined; };
+  // The link changed (a shared link, Back, the header's controls, a page button, Clear filters): drop any pending
+  // edit, which would write onto a stale query string, and show the link's lap. The field's own write lands here too
+  // and shows the same lap.
+  useEffect(() => {
+    cancelLap();
+    setLapText(filters.lap === undefined ? "" : String(filters.lap));
+  }, [search]);  // eslint-disable-line react-hooks/exhaustive-deps -- re-sync on any link change, not on the lap alone
+  useEffect(() => cancelLap, []);
+  const write = (edit: (p: URLSearchParams) => void, replace = false) =>
     update((p) => { edit(p); p.delete("page"); }, { replace });
+  const resetLap = () => { cancelLap(); setLapText(filters.lap === undefined ? "" : String(filters.lap)); };
+  // Any change not from the Lap field drops a lap edit still waiting to be written.
+  const change = (edit: (p: URLSearchParams) => void, replace = false) => { resetLap(); write(edit, replace); };
+  const typeLap = (value: string) => {
+    setLapText(value);
+    cancelLap();
+    lapTimer.current = setTimeout(() => {
+      lapTimer.current = undefined;
+      write((p) => {
+        const n = Number(value);
+        if (Number.isInteger(n) && n > 0) p.set("alap", String(n));
+        else p.delete("alap");
+      }, true);
+    }, LAP_FILTER_DELAY_MS);
+  };
   const setList = (key: string, current: string[], value: string) => change((p) => {
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
     if (next.length) p.set(key, next.join(","));
@@ -39,6 +72,10 @@ export function AnomalyFilters() {
             <select value={filters.driver ?? ""} className={FIELD}
               onChange={(e) => change((p) => (e.target.value ? p.set("adriver", e.target.value) : p.delete("adriver")))}>
               <option value="">All drivers</option>
+              {roster.data && filters.driver !== undefined
+                && !roster.data.some((d) => d.driver_number === filters.driver) && (
+                <option value={filters.driver}>{`Car ${filters.driver} (not in this session)`}</option>
+              )}
               {roster.data?.map((d) => (
                 <option key={d.driver_number} value={d.driver_number}>{d.name_acronym ?? d.driver_number}</option>
               ))}
@@ -46,12 +83,8 @@ export function AnomalyFilters() {
           </label>
           <label className={LABEL}>
             Lap
-            <input type="number" inputMode="numeric" min={1} value={filters.lap ?? ""} className={`${FIELD} tabular w-24`}
-              onChange={(e) => change((p) => {
-                const n = Number(e.target.value);
-                if (Number.isInteger(n) && n > 0) p.set("alap", String(n));
-                else p.delete("alap");
-              }, true)} />
+            <input type="number" inputMode="numeric" min={1} value={lapText} className={`${FIELD} tabular w-24`}
+              onChange={(e) => typeLap(e.target.value)} />
           </label>
           <SegmentedControl label="Order" value={filters.order}
             options={[{ value: "time", label: "Newest first" }, { value: "severity", label: "Strongest first" }]}
@@ -74,7 +107,7 @@ export function AnomalyFilters() {
           ))}
         </div>
         {(active || filters.order === "severity") && (
-          <button type="button" onClick={() => update((p) => FILTER_KEYS.forEach((k) => p.delete(k)), { replace: false })}
+          <button type="button" onClick={() => change((p) => FILTER_KEYS.forEach((k) => p.delete(k)))}
             className="min-h-10 justify-self-start text-[14px] font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Clear filters
           </button>
