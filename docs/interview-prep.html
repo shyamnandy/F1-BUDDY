@@ -1,0 +1,104 @@
+<title>F1 Buddy interview prep</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column; the app's own tokens, matching the architecture explainer. */
+:root {
+  --bg: #F5F5F7; --fg: #1D1D1F; --muted: #6E6E73; --line: #E5E5EA; --card: #FFFFFF; --card-line: #E2E2E8;
+  --accent: #C2361F; --accent-soft: #FBE9E5; --ai: #2F6ECF; --ai-soft: #E7EFFB;
+  --good: #248A3D; --warn: #B25000; --bad: #D70015;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0C0E12; --fg: #ECEEF1; --muted: #8B93A1; --line: #252A33; --card: #151920; --card-line: #262C36;
+  --accent: #FF6A4D; --accent-soft: #3A1D17; --ai: #5E9BFF; --ai-soft: #17233A;
+  --good: #30D158; --warn: #FFB340; --bad: #FF453A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0C0E12; --fg: #ECEEF1; --muted: #8B93A1; --line: #252A33; --card: #151920; --card-line: #262C36;
+  --accent: #FF6A4D; --accent-soft: #3A1D17; --ai: #5E9BFF; --ai-soft: #17233A;
+  --good: #30D158; --warn: #FFB340; --bad: #FF453A; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); }
+.page { max-width: 1060px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.col { max-width: 68ch; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; letter-spacing: -0.03em; }
+h2 { font-size: 1.6rem; font-weight: 750; letter-spacing: -0.02em; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+p { margin: 0; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--card); border: 1px solid var(--card-line); border-radius: 4px; padding: 0 4px; }
+.eyebrow { font: 600 0.72rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.muted { color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+section { display: flex; flex-direction: column; gap: 20px; padding-top: 56px; scroll-margin-top: 16px; }
+section > header { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 24px; }
+
+/* hero */
+.hero { display: flex; flex-direction: column; gap: 18px; }
+.lede { font-size: 1.15rem; color: var(--fg); max-width: 62ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.9rem; }
+.toc a { color: var(--muted); text-decoration: none; }
+.toc a:hover { color: var(--accent); }
+
+/* pitch box */
+.pitch { background: var(--card); border: 1px solid var(--card-line); border-radius: 12px; padding: 20px 22px;
+  display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
+.pitch p { font-size: 1.02rem; }
+
+/* Q&A */
+.qa { display: flex; flex-direction: column; gap: 12px; }
+.q { background: var(--card); border: 1px solid var(--card-line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.q h3 { font-size: 1rem; }
+.q p { font-size: 0.94rem; }
+.chip { display: inline-block; font: 600 0.68rem/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+  border-radius: 999px; padding: 4px 8px; border: 1px solid currentColor; }
+.chip.ai { color: var(--ai); } .chip.pipe { color: var(--accent); } .chip.ops { color: var(--warn); } .chip.self { color: var(--good); }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<main class="page">
+
+<div class="hero">
+  <span class="eyebrow">Private prep · F1 Buddy</span>
+  <h1>Interview prep</h1>
+  <p class="lede">The pitch and the questions to rehearse. This page is for you only. The page to send people is the <a href="https://claude.ai/artifact/KgzEkWuZ5HCVDZy8AMPkGp">Architecture explainer</a>.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#pitch">30-second pitch</a><a href="#questions">Likely questions</a>
+  </nav>
+</div>
+
+<section id="pitch">
+  <header><span class="eyebrow">Start here</span><h2>The 30-second pitch</h2></header>
+  <div class="pitch">
+    <p>"I built a telemetry platform around a real race, the 2026 Azerbaijan Grand Prix. A producer replays OpenF1 data into Kafka at the real sample rate, and a consumer writes it to Postgres with at-least-once delivery and idempotent inserts, so redelivery never makes duplicates. On top of that sit deterministic analytics in numpy: lap classification, distance-aligned lap comparison, and robust-statistics anomaly detection."</p>
+    <p>"The part I'm proudest of is the AI race engineer. It's a manual Gemini function-calling loop with 15 tools. The model never does maths: it calls tools, copies their numbers, and a grounding checker traces every number in the answer back to a tool result before it's shown. It streams its steps live, so you can open 'Behind this answer' and see exactly which tools ran and what they returned."</p>
+  </div>
+  <p class="col muted">If they want one sentence: <em>"Kafka pipeline for race telemetry, plus an AI assistant that can't make up numbers, because every number is checked against the tool that produced it."</em></p>
+</section>
+
+<section id="questions">
+  <header><span class="eyebrow">Rehearse</span><h2>Questions they're likely to ask</h2>
+    <p class="col">Short answers you can expand. The chip says which part of the system the question is really about.</p></header>
+  <div class="qa">
+    <div class="q"><span class="chip pipe">Pipeline</span><h3>Is it exactly-once?</h3><p>No. It's at-least-once delivery with idempotent writes. Offsets are committed only after the database commit, and every row has a deterministic UUIDv5 key, so a redelivered batch is a set of no-op inserts. That gives the same end state as exactly-once without Kafka transactions, and tests prove no duplicates on redelivery.</p></div>
+    <div class="q"><span class="chip pipe">Pipeline</span><h3>Why Kafka for one historical race?</h3><p>It decouples fetching from persisting: the producer can pause, crash or run on a laptop while the consumer keeps its own position. It gives per-key ordering (one key per car), a dead-letter topic, and replay. The same shape works for live data from many sources, which is the real use case.</p></div>
+    <div class="q"><span class="chip pipe">Pipeline</span><h3>How would this scale to thousands of vehicles streaming live?</h3><p>Key by vehicle ID as I key by car now, so per-vehicle order holds. Add partitions and run a consumer group with one consumer per partition (the free tier caps me at 2). Move telemetry into time-partitioned tables or a time-series store, and downsample at ingest for dashboards. Anomaly detection would move from a batch run to a streaming job per vehicle with rolling baselines. The AI layer barely changes: tools read aggregates, not raw rows.</p></div>
+    <div class="q"><span class="chip ai">AI</span><h3>How do you stop the model inventing numbers?</h3><p>Three layers. The prompt says copy numbers from tools and compute nothing. The tools return everything the answer might need, including named comparisons instead of signed deltas. Then a grounding checker extracts every number from the answer and matches it to a tool value within rounding; misses trigger one regeneration, and anything still unverified is shown with a warning. On the eval, 13 of 13 answers were grounded.</p></div>
+    <div class="q"><span class="chip ai">AI</span><h3>Why not let the SDK run the function calls?</h3><p>Control. I validate arguments with Pydantic, run parallel calls on a small thread pool, cap the loop at 4 model calls, record each tool's timing and result for the trace, and decide what happens on quota or overload. The SDK's retries are off too: it would retry a 429 four times, which burns a 20-a-day quota.</p></div>
+    <div class="q"><span class="chip ai">AI</span><h3>Why no RAG or vector database?</h3><p>The knowledge is nine short files. The model picks a topic by name from an enum, in the same turn as its data tools, so it costs no extra call. Retrieval would add an embedding service and ranking errors to solve a problem I don't have. If the corpus grew to full regulation documents, I'd add it then.</p></div>
+    <div class="q"><span class="chip ai">AI</span><h3>How did you evaluate it?</h3><p>A golden set of 13 questions with checks frozen before the first run: the expected tools were called, the expected facts appear, grounding passed, and no fault is claimed. Flash-Lite passed 12 of 13 with 2.08 model calls per question; the one miss gave both lap times but not their difference, because it obeys "don't compute". Six newer questions (result, circuit, sectors, penalties, undercut, a follow-up) passed 6 of 6, all grounded. The primary model's run is still open, because it kept returning 503 overloaded.</p></div>
+    <div class="q"><span class="chip ops">Ops</span><h3>What breaks first in production?</h3><p>Cold starts. Render sleeps when idle, and the first request took 45 s; the keep-alive ping isn't holding it awake yet, so that's the first thing I'd fix. After that, CPU on the 0.1-CPU container during a fast replay, then the Gemini daily quota on a busy day, which is why the fallback model and the answer cache exist.</p></div>
+    <div class="q"><span class="chip self">You</span><h3>What would you do differently?</h3><p>Ingest position data instead of deriving running order from lap times. Call outside APIs from the real cloud host early: Gemini's region refusal only showed up in production. Write the grounding checker before the prompt, since it shaped what tools had to return. And put the keep-alive check in the deployment checklist rather than assuming it works.</p></div>
+  </div>
+</section>
+
+<footer>Also skim before the call, in the Architecture explainer: "What went wrong, and what I did", "Numbers worth remembering" and "Honest limits". Facts as of Phase 8 feedback round 1.</footer>
+</main>

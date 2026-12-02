@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   "docs/superpowers/handoff.md": {
-    "mtime": 1796232212.0349655,
-    "seen": 1796232227.20735,
-    "ast_hash": "72cc9e0d3e2b64b3ee15f2fc44b895c4",
+    "mtime": 1796232967.5364413,
+    "seen": 1796232983.5584078,
+    "ast_hash": "89477b62f908d65c911eb48eed2a0da5",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-01-phase8-slice2a-fan-overview.md": {
@@ -2501,10 +2501,16 @@
     "ast_hash": "3509d2cb6cde63ec5eb66e81eb7112dc",
     "semantic_hash": ""
   },
-  "docs/interview-explainer.html": {
-    "mtime": 1796232194.5965006,
-    "seen": 1796232227.20735,
-    "ast_hash": "0bb6b9447d81124724b6e8707816a2fc",
+  "docs/architecture-explainer.html": {
+    "mtime": 1796232941.652559,
+    "seen": 1796232983.5579524,
+    "ast_hash": "4d2e4ae27a570549d9c20acd3af24a8a",
+    "semantic_hash": ""
+  },
+  "docs/interview-prep.html": {
+    "mtime": 1796232934.1006496,
+    "seen": 1796232983.5584078,
+    "ast_hash": "e49ba72d1ec60dff1942dce172c21412",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

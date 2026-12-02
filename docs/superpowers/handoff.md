@@ -1,6 +1,6 @@
-# Handoff: Phase 8 after the interview explainer
+# Handoff: Phase 8 after the explainer split
 
-Updated: 2026-12-03 (Thu), after the explainer slice. Written so a fresh Claude Code chat can continue without the earlier conversation.
+Updated: 2026-12-03 (Thu), after the explainer split slice. Written so a fresh Claude Code chat can continue without the earlier conversation.
 Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the work stands.
 
 ## Hard rules (owner)
@@ -108,11 +108,17 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
     - no browser check this round: the changes are error states and test timing, and the visible flows are in the smoke test above.
 
 - **Interview explainer (2026-12-03).** The owner had no change list and asked for the explainer only, so this slice changed no code.
-  - File: `docs/interview-explainer.html` (a page body for the Artifact tool: no doctype, its own `<title>` and `<style>`, the app's colour tokens in light and dark).
+  - File: `docs/interview-explainer.html` (renamed in the split below; a page body for the Artifact tool: no doctype, its own `<title>` and `<style>`, the app's colour tokens in light and dark).
   - Published privately: https://claude.ai/artifact/KgzEkWuZ5HCVDZy8AMPkGp. To update it, edit the file and publish the same `file_path`, or pass that URL as `url` from a new chat (read it first).
   - Contents: a 30-second pitch; a system diagram (data path, control plane through `producer_commands`, the Gemini relay, keep-alive); the pipeline with a commit-order diagram (DB commit, then offsets; why a crash gives no duplicates); analytics and anomalies (the 359 → 210 → 189 story, the hand check); the AI loop with a diagram (cache, context, model, parallel tools, grounding with one regeneration, model switch); $0 operations; six "what went wrong" stories; nine likely interview questions with answers; a numbers cheat sheet; honest limits.
   - Every number was checked against `docs/verification-notes.md`, `docs/deployment.md`, `docs/ai-eval/results.jsonl` and the source (`backend/app/ai/*.py`). One local render check in headless Chromium (desktop light, phone dark).
   - Not yet known: the interview date, and the cron-job.org keep-alive status (the owner hasn't checked it).
+
+- **Explainer split (2026-12-03).** The owner's change list: rename the explainer and move the prep material out. No code changed.
+  - `docs/interview-explainer.html` is now **`docs/architecture-explainer.html`**. `<title>` is "Architecture explainer" and the top label "Architecture explainer · F1 Buddy". The h1 "Inside F1 Buddy" was kept, because the owner named only the title, top label and file name. It's still published at https://claude.ai/artifact/KgzEkWuZ5HCVDZy8AMPkGp (version 2), which is shared as "Anyone with the link".
+  - The 30-second pitch and "Likely questions" moved word for word into **`docs/interview-prep.html`**, a new **private** artifact: https://claude.ai/artifact/NmpHdbGjGPPk2umSsdZBae. It uses the same tokens, links to the explainer, and its footer points at the explainer's stories, numbers and limits.
+  - To make the explainer read as an architecture page, two interview-flavoured eyebrows became neutral: "Good interview material" → "Lessons", and "Say these before they do" → "Known limits". The now-unused pitch and Q&A CSS was removed from the explainer.
+  - To update either page from a new chat: read the artifact URL first, edit the file, then publish with that `url`.
 
 ## Next: the owner's feedback (Thursday)
 The whole UI exists. Collect the owner's change list and fix it. Keep the assistant first if time runs short.
@@ -138,7 +144,9 @@ The whole UI exists. Collect the owner's change list and fix it. Keep the assist
 
 **Phase 9 items:** the keep-alive (above); Render peak memory (the owner checks the Metrics tab now that /pace and the AI context are cached in-process); the cold `/pace` time on Render.
 
-**Interview:** the explainer is written (above). The date still isn't known. Ask for it, and ask whether the owner wants changes to the explainer (for example a printable one-pager, or more on a part they expect questions about).
+**Interview:** the Architecture explainer (shareable) and the private Interview prep page are both published (above). The date still isn't known ("not scheduled" on 2026-12-03). Ask for it, and ask whether the owner wants more changes to either page (for example more questions, or more depth on a part they expect questions about).
+
+**Keep-alive:** still not checked by the owner (as of the explainer split).
 
 ## How to run things
 - **Local stack:** `python scripts/dev.py up` (it applies migrations, rebuilds the API image, and is needed after backend changes).

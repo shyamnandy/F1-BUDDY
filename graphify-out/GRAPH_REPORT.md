@@ -1,7 +1,7 @@
 # Graph Report - F1-BUDDY  (2026-12-02)
 
 ## Corpus Check
-- 397 files · ~414,402 words
+- 397 files · ~415,060 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 10, .example 4, .ini 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9e1fc11c`
+- Built from commit: `5d3c16a0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -790,7 +790,7 @@ Nodes (5): answer(), apiError(), baseRoutes, json(), queued()
 
 ### Community 170 - "Handoff: Phase 8 after the AI assistant slice"
 Cohesion: 0.25
-Nodes (7): Deploying feedback round 1, Done, Handoff: Phase 8 after the interview explainer, Hard rules (owner), How to run things, Next: the owner's feedback (Thursday), Production (live since 2026-12-01)
+Nodes (7): Deploying feedback round 1, Done, Handoff: Phase 8 after the explainer split, Hard rules (owner), How to run things, Next: the owner's feedback (Thursday), Production (live since 2026-12-01)
 
 ### Community 172 - "RunningOrderCard.test.tsx"
 Cohesion: 0.47

@@ -1,4 +1,4 @@
-<title>Inside F1 Buddy</title>
+<title>Architecture explainer</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,11 +54,6 @@ section > header { display: flex; flex-direction: column; gap: 8px; border-top: 
 .fact b { font: 600 1.55rem/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .fact span { font-size: 0.85rem; color: var(--muted); }
 @media (max-width: 720px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* pitch box */
-.pitch { background: var(--card); border: 1px solid var(--card-line); border-radius: 12px; padding: 20px 22px;
-  display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
-.pitch p { font-size: 1.02rem; }
 
 /* figures */
 figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -118,14 +113,6 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-spa
 .story p { font-size: 0.94rem; }
 @media (max-width: 720px) { .story { grid-template-columns: minmax(0, 1fr); } }
 
-/* Q&A */
-.qa { display: flex; flex-direction: column; gap: 12px; }
-.q { background: var(--card); border: 1px solid var(--card-line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
-.q h3 { font-size: 1rem; }
-.q p { font-size: 0.94rem; }
-.chip { display: inline-block; font: 600 0.68rem/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
-  border-radius: 999px; padding: 4px 8px; border: 1px solid currentColor; }
-.chip.ai { color: var(--ai); } .chip.pipe { color: var(--accent); } .chip.ops { color: var(--warn); } .chip.self { color: var(--good); }
 .limits li { margin-bottom: 6px; }
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
@@ -134,13 +121,13 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
 <main class="page">
 
 <div class="hero">
-  <span class="eyebrow">Interview explainer · F1 Buddy</span>
+  <span class="eyebrow">Architecture explainer · F1 Buddy</span>
   <h1>Inside F1 Buddy</h1>
   <p class="lede">A real Formula 1 race replayed through Kafka into Postgres, charted, checked for unusual telemetry, and explained by an AI assistant that has to prove every number it says. It runs on free tiers with no payment card.</p>
   <nav class="toc" aria-label="Sections">
-    <a href="#pitch">30-second pitch</a><a href="#system">The system</a><a href="#pipeline">Pipeline</a>
+    <a href="#system">The system</a><a href="#pipeline">Pipeline</a>
     <a href="#analytics">Analytics and anomalies</a><a href="#assistant">The assistant</a><a href="#production">Running it for $0</a>
-    <a href="#stories">What went wrong</a><a href="#questions">Likely questions</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a>
+    <a href="#stories">What went wrong</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a>
   </nav>
   <div class="facts" role="list">
     <div class="fact" role="listitem"><b>533,742</b><span>telemetry rows for one race (22 cars, 51 laps)</span></div>
@@ -149,15 +136,6 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <div class="fact" role="listitem"><b>$0</b><span>Vercel, Render, Aiven, Supabase, Gemini free tier</span></div>
   </div>
 </div>
-
-<section id="pitch">
-  <header><span class="eyebrow">Start here</span><h2>The 30-second pitch</h2></header>
-  <div class="pitch">
-    <p>"I built a telemetry platform around a real race, the 2026 Azerbaijan Grand Prix. A producer replays OpenF1 data into Kafka at the real sample rate, and a consumer writes it to Postgres with at-least-once delivery and idempotent inserts, so redelivery never makes duplicates. On top of that sit deterministic analytics in numpy: lap classification, distance-aligned lap comparison, and robust-statistics anomaly detection."</p>
-    <p>"The part I'm proudest of is the AI race engineer. It's a manual Gemini function-calling loop with 15 tools. The model never does maths: it calls tools, copies their numbers, and a grounding checker traces every number in the answer back to a tool result before it's shown. It streams its steps live, so you can open 'Behind this answer' and see exactly which tools ran and what they returned."</p>
-  </div>
-  <p class="col muted">If they want one sentence: <em>"Kafka pipeline for race telemetry, plus an AI assistant that can't make up numbers, because every number is checked against the tool that produced it."</em></p>
-</section>
 
 <section id="system">
   <header><span class="eyebrow">Architecture</span><h2>The system on one page</h2>
@@ -478,7 +456,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
 </section>
 
 <section id="stories">
-  <header><span class="eyebrow">Good interview material</span><h2>What went wrong, and what I did</h2>
+  <header><span class="eyebrow">Lessons</span><h2>What went wrong, and what I did</h2>
     <p class="col">Each of these is a real problem met while building, with the evidence written down at the time.</p></header>
   <div class="stories">
     <div class="story"><h3>A correct-looking answer with the direction reversed</h3>
@@ -499,22 +477,6 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <div class="story"><h3>A rate limiter that could spin forever</h3>
       <p><span class="k">Problem</span>The token bucket re-checked the clock after sleeping off a deficit. When the deficit dropped below the clock's resolution, the clock never advanced and tests hung.</p>
       <p><span class="k">Fix</span>A debt-based bucket: sleep once, credit the time on the next call, no loop.</p></div>
-  </div>
-</section>
-
-<section id="questions">
-  <header><span class="eyebrow">Prep</span><h2>Questions they're likely to ask</h2>
-    <p class="col">Short answers you can expand. The chip says which part of the system the question is really about.</p></header>
-  <div class="qa">
-    <div class="q"><span class="chip pipe">Pipeline</span><h3>Is it exactly-once?</h3><p>No. It's at-least-once delivery with idempotent writes. Offsets are committed only after the database commit, and every row has a deterministic UUIDv5 key, so a redelivered batch is a set of no-op inserts. That gives the same end state as exactly-once without Kafka transactions, and tests prove no duplicates on redelivery.</p></div>
-    <div class="q"><span class="chip pipe">Pipeline</span><h3>Why Kafka for one historical race?</h3><p>It decouples fetching from persisting: the producer can pause, crash or run on a laptop while the consumer keeps its own position. It gives per-key ordering (one key per car), a dead-letter topic, and replay. The same shape works for live data from many sources, which is the real use case.</p></div>
-    <div class="q"><span class="chip pipe">Pipeline</span><h3>How would this scale to thousands of vehicles streaming live?</h3><p>Key by vehicle ID as I key by car now, so per-vehicle order holds. Add partitions and run a consumer group with one consumer per partition (the free tier caps me at 2). Move telemetry into time-partitioned tables or a time-series store, and downsample at ingest for dashboards. Anomaly detection would move from a batch run to a streaming job per vehicle with rolling baselines. The AI layer barely changes: tools read aggregates, not raw rows.</p></div>
-    <div class="q"><span class="chip ai">AI</span><h3>How do you stop the model inventing numbers?</h3><p>Three layers. The prompt says copy numbers from tools and compute nothing. The tools return everything the answer might need, including named comparisons instead of signed deltas. Then a grounding checker extracts every number from the answer and matches it to a tool value within rounding; misses trigger one regeneration, and anything still unverified is shown with a warning. On the eval, 13 of 13 answers were grounded.</p></div>
-    <div class="q"><span class="chip ai">AI</span><h3>Why not let the SDK run the function calls?</h3><p>Control. I validate arguments with Pydantic, run parallel calls on a small thread pool, cap the loop at 4 model calls, record each tool's timing and result for the trace, and decide what happens on quota or overload. The SDK's retries are off too: it would retry a 429 four times, which burns a 20-a-day quota.</p></div>
-    <div class="q"><span class="chip ai">AI</span><h3>Why no RAG or vector database?</h3><p>The knowledge is nine short files. The model picks a topic by name from an enum, in the same turn as its data tools, so it costs no extra call. Retrieval would add an embedding service and ranking errors to solve a problem I don't have. If the corpus grew to full regulation documents, I'd add it then.</p></div>
-    <div class="q"><span class="chip ai">AI</span><h3>How did you evaluate it?</h3><p>A golden set of 13 questions with checks frozen before the first run: the expected tools were called, the expected facts appear, grounding passed, and no fault is claimed. Flash-Lite passed 12 of 13 with 2.08 model calls per question; the one miss gave both lap times but not their difference, because it obeys "don't compute". Six newer questions (result, circuit, sectors, penalties, undercut, a follow-up) passed 6 of 6, all grounded. The primary model's run is still open, because it kept returning 503 overloaded.</p></div>
-    <div class="q"><span class="chip ops">Ops</span><h3>What breaks first in production?</h3><p>Cold starts. Render sleeps when idle, and the first request took 45 s; the keep-alive ping isn't holding it awake yet, so that's the first thing I'd fix. After that, CPU on the 0.1-CPU container during a fast replay, then the Gemini daily quota on a busy day, which is why the fallback model and the answer cache exist.</p></div>
-    <div class="q"><span class="chip self">You</span><h3>What would you do differently?</h3><p>Ingest position data instead of deriving running order from lap times. Call outside APIs from the real cloud host early: Gemini's region refusal only showed up in production. Write the grounding checker before the prompt, since it shaped what tools had to return. And put the keep-alive check in the deployment checklist rather than assuming it works.</p></div>
   </div>
 </section>
 
@@ -540,7 +502,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
 </section>
 
 <section id="limits">
-  <header><span class="eyebrow">Say these before they do</span><h2>Honest limits</h2></header>
+  <header><span class="eyebrow">Known limits</span><h2>Honest limits</h2></header>
   <ul class="col limits">
     <li><b>Resolution.</b> At 3.7 Hz, braking-point differences under about 25 m aren't meaningful, and results carry that resolution.</li>
     <li><b>No GPS, no fuel, brake on/off only.</b> Distance is integrated from speed, degradation is mixed with fuel burn-off, and brake pressure isn't in the data. Every comparison lists these.</li>
