@@ -1,4 +1,4 @@
-"""Browser check for Phase 8 slice 1 on the real Azerbaijan race (spec §15 "browser check per slice").
+"""Browser check for Phase 8 slices 1 and 2A on the real Azerbaijan race (spec §15 "browser check per slice").
 
 Runs inside the Playwright container, with the API's CORS_ORIGINS listing http://host.docker.internal:5173 and Vite
 serving the frontend on the host. Vite answers 403 to a Host header it doesn't know, so allow the container's name:
@@ -13,7 +13,8 @@ Saves docs/screenshots/phase8-s1-*.png and prints JSON with the console errors, 
 default moment and at lap 33, the running order's row count, whether a saved example answer was shown, whether the
 HISTORICAL REPLAY badge stays in view in the phone sheet and the tablet drawer, and how many /state requests one
 slider drag and one burst of arrow keys send. Exits 1, listing them under "failed_expectations", when any
-expectation isn't met. Standard library and Playwright only: nothing from the repository is imported.
+expectation isn't met. Slice 2A adds the Fan Overview: the takeaway, story-moment and tyre-bar counts, and that
+following the "Two Safety Car" takeaway moves the strip to lap 31 (phase8-s2a-fan.png). Standard library and Playwright only: nothing from the repository is imported.
 """
 
 from __future__ import annotations
@@ -83,6 +84,10 @@ def expectations(result: dict) -> list[str]:
         "Safety Car at lap 33": "Lap 33 / 51" in result.get("strip_lap33", "")
         and "Safety Car" in result.get("strip_lap33", ""),
         "22 running-order rows": result.get("order_rows") == 22,
+        "6 key takeaways": result.get("takeaways_count") == 6,
+        "13 story moments": result.get("story_moments") == 13,
+        "22 tyre-strategy rows": result.get("tyre_rows") == 22,
+        "the Two Safety Car takeaway moves the strip to Lap 31 / 51": "Lap 31 / 51" in result.get("strip_takeaway", ""),
         "a saved answer shown without a model call": result.get("saved_answer_shown") is True,
         "one slider drag sends 1-2 /state requests": 1 <= result.get("state_requests_per_drag", 0) <= 2,
         "one burst of arrow keys sends 1-2 /state requests": 1 <= result.get("state_requests_per_key_burst", 0) <= 2,
@@ -109,7 +114,7 @@ def main() -> int:
 
         # 1. Fan, dark, the default moment (the last lap): the running order and the strip.
         page = open_page("/?persona=fan&theme=dark", DESKTOP)
-        rows = page.locator("table tbody tr")
+        rows = page.get_by_role("region", name="Running order").locator("table tbody tr")
         rows.first.wait_for()
         result["strip_default"] = strip_text(page)
         result["order_rows"] = rows.count()
@@ -175,12 +180,31 @@ def main() -> int:
         # 6. Phone, dark: the page itself (nothing may run wider than the screen), then the assistant sheet, which
         # covers the whole frame and so carries the badge (I2).
         page = open_page("/?persona=fan&theme=dark", PHONE)
-        page.locator("table tbody tr").first.wait_for()
+        page.get_by_role("region", name="Running order").locator("table tbody tr").first.wait_for()
         result["phone_overflow_px"] = page.evaluate(
             "document.documentElement.scrollWidth - document.documentElement.clientWidth")
         page.screenshot(path=f"{OUT}/phase8-s1-phone-page.png", full_page=True)
         result["badge_visible_in_sheet"] = badge_in_assistant(page, PHONE)
         page.screenshot(path=f"{OUT}/phase8-s1-phone.png")
+        page.close()
+
+        # 7. Slice 2A, the Fan Overview at 1280x900: the cards fill, and a takeaway moves the dashboard.
+        page = open_page("/?persona=fan", DESKTOP)
+        takeaways = page.get_by_role("region", name="Key takeaways")
+        takeaways.get_by_role("button").first.wait_for()
+        result["takeaways_count"] = takeaways.get_by_role("button").count()
+        story = page.get_by_role("region", name="Race story")
+        story.get_by_role("button").first.wait_for()
+        result["story_moments"] = story.get_by_role("button").count()
+        tyres = page.get_by_role("region", name="Tyre strategy")
+        tyres.get_by_role("img").first.wait_for()
+        result["tyre_rows"] = tyres.get_by_role("img").count()
+        page.wait_for_load_state("networkidle")
+        page.screenshot(path=f"{OUT}/phase8-s2a-fan.png", full_page=True)
+        takeaways.get_by_role("button", name=re.compile("Two Safety Car")).click()
+        page.wait_for_url(re.compile(r"lap=31"))
+        page.get_by_role("region", name="Race at this moment").get_by_text("Lap 31 / 51").wait_for()
+        result["strip_takeaway"] = strip_text(page)
         page.close()
 
         browser.close()

@@ -99,7 +99,7 @@ def laps_completed_at(times: dict[int, list[float]], start: datetime, moment: da
 
 # --- tyres ------------------------------------------------------------------------------------------------
 
-def _stints_by_driver(stints: list[dict]) -> dict[int, list[dict]]:
+def stints_by_driver(stints: list[dict]) -> dict[int, list[dict]]:
     by_driver: dict[int, list[dict]] = defaultdict(list)
     for s in stints:
         by_driver[s["driver_number"]].append(s)
@@ -108,7 +108,7 @@ def _stints_by_driver(stints: list[dict]) -> dict[int, list[dict]]:
     return by_driver
 
 
-def _is_continuation(prev: dict, cur: dict) -> bool:
+def is_continuation(prev: dict, cur: dict) -> bool:
     if cur.get("compound") != prev.get("compound"):
         return False
     prev_age, cur_age = prev.get("tyre_age_at_start"), cur.get("tyre_age_at_start")
@@ -119,13 +119,13 @@ def _is_continuation(prev: dict, cur: dict) -> bool:
 
 def real_stops(stints: list[dict]) -> dict[int, list[int]]:
     """Per driver, the first lap of each new set of tyres after the start."""
-    return {driver: [cur["lap_start"] for prev, cur in zip(rows, rows[1:]) if not _is_continuation(prev, cur)]
-            for driver, rows in _stints_by_driver(stints).items()}
+    return {driver: [cur["lap_start"] for prev, cur in zip(rows, rows[1:]) if not is_continuation(prev, cur)]
+            for driver, rows in stints_by_driver(stints).items()}
 
 
 def tyre_on_lap(stints: list[dict], driver: int, lap: int) -> tuple[str | None, int | None]:
     """Compound and tyre age (laps) at the end of `lap`."""
-    for s in _stints_by_driver(stints).get(driver, []):
+    for s in stints_by_driver(stints).get(driver, []):
         if s["lap_start"] <= lap and (s.get("lap_end") is None or lap <= s["lap_end"]):
             age = s.get("tyre_age_at_start")
             return s.get("compound"), None if age is None else age + (lap - s["lap_start"] + 1)

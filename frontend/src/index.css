@@ -13,6 +13,8 @@
   --accent: #E8452C; --accent-ink: #C2361F; --accent-fill: #C2361F;
   --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.04);
   --green: #248A3D; --amber: #B25000; --red: #D70015; --tyre-hard: #FFFFFF; --tyre-hard-ring: #C7C7CC;
+  /* Heat-map ramp end: 3.2:1 against the card, 5.2:1 for --fg text on it (sector heat map). */
+  --heat: #DE6F59;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -20,6 +22,7 @@
   --seg: #1A1E25; --seg-on: #2C323D; --strip: #11141A; --dot: #3A414D; --bubble: #1C2129;
   --accent: #FF4F2E; --accent-ink: #FF4F2E; --accent-fill: #C2361F; --shadow: none;
   --green: #30D158; --amber: #FFD60A; --red: #FF453A; --tyre-hard: #ECEEF1; --tyre-hard-ring: #3A414D;
+  --heat: #A6503F;  /* 3.2:1 against the card, 4.7:1 for --fg text on it */
 }
 :root { --tyre-soft: #FF3B3B; --tyre-medium: #FFD12E; --tyre-inter: #43B047; --tyre-wet: #2F6ECF; --sc: #F2C230; }
 @theme inline {

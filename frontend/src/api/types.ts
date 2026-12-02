@@ -231,3 +231,115 @@ export interface AiExamples {
   persona: Persona;
   items: ExampleItem[];
 }
+
+// ------------------------------------------------------------------ Fan Overview (phase 8 slice 2A)
+
+export interface ProgressPoint {
+  lap: number;
+  position: number | null;
+  behind_leader_s: number | null;
+  laps_behind: number | null;
+}
+
+export interface StintBar {
+  compound: string | null;
+  lap_start: number;
+  lap_end: number | null;
+  tyre_age_at_start: number | null; // 0 = new
+}
+
+export interface ProgressDriver {
+  driver_number: number;
+  acronym: string | null;
+  team_name: string | null;
+  team_colour: string | null;
+  final_position: number | null; // official; null without a result or for unclassified cars
+  status: string | null; // Finished, DNF, DNS or DSQ; null without a result
+  last_lap: number;
+  points: ProgressPoint[];
+  stints: StintBar[];
+}
+
+export interface RaceProgress {
+  session_key: number;
+  total_laps: number;
+  drivers: ProgressDriver[];
+  provenance: Record<string, string>;
+}
+
+export interface SectorDriver {
+  driver_number: number;
+  acronym: string | null;
+  team_colour: string | null;
+  laps_used: number;
+  best: (number | null)[]; // sectors 1-3, seconds
+  median: (number | null)[];
+  top_speed_kmh: number | null;
+}
+
+export interface SectorBest {
+  sector: number;
+  time_s: number;
+  driver_number: number;
+  acronym: string | null;
+}
+
+export interface Sectors {
+  session_key: number;
+  field_best: SectorBest[];
+  drivers: SectorDriver[];
+  provenance: Record<string, string>;
+}
+
+export type StoryKind =
+  | "start" | "safety_car" | "vsc" | "red_flag" | "retirement" | "penalty" | "fastest_lap" | "finish";
+export type Provenance = "official" | "derived";
+
+export interface StoryMoment {
+  lap: number;
+  kind: StoryKind;
+  title: string;
+  detail: string;
+  drivers: number[];
+  provenance: Provenance;
+}
+
+export interface RaceStory {
+  session_key: number;
+  moments: StoryMoment[];
+}
+
+export interface Evidence {
+  kind: "result" | "lap" | "driver" | "anomaly";
+  lap: number | null;
+  drivers: number[];
+  anomaly_id: string | null;
+}
+
+export interface Takeaway {
+  id: string;
+  text: string;
+  evidence: Evidence;
+  provenance: Provenance;
+}
+
+export interface Takeaways {
+  session_key: number;
+  persona: Persona;
+  items: Takeaway[];
+}
+
+export interface SessionResult {
+  position: number | null;
+  driver_number: number;
+  acronym: string | null;
+  full_name: string | null;
+  team_name: string | null;
+  team_colour: string | null;
+  laps: number | null;
+  points: number | null;
+  duration_s: number | null;
+  gap_to_leader_s: number | null;
+  gap_to_leader: string | null;
+  status: string; // Finished, DNF, DNS or DSQ
+}

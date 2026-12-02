@@ -109,6 +109,101 @@ class OrderEntry(BaseModel):
     retired: bool
 
 
+class ProgressPoint(BaseModel):
+    lap: int
+    position: int
+    behind_leader_s: float | None
+    laps_behind: int | None
+
+
+class StintBar(BaseModel):
+    compound: str | None
+    lap_start: int
+    lap_end: int | None
+    tyre_age_at_start: int | None  # laps the set had already done when fitted; 0 = new
+
+
+class ProgressDriver(BaseModel):
+    driver_number: int
+    acronym: str | None
+    team_name: str | None
+    team_colour: str | None
+    final_position: int | None  # official; null without a result or for unclassified cars
+    status: str | None  # Finished, DNF, DNS or DSQ; null without a result
+    last_lap: int
+    points: list[ProgressPoint]
+    stints: list[StintBar]
+
+
+class RaceProgress(BaseModel):
+    """Every car's lap-by-lap position, gap and tyre stints (feeds the Fan Overview charts)."""
+    session_key: int
+    total_laps: int
+    drivers: list[ProgressDriver]
+    provenance: dict[str, str]
+
+
+class SectorDriver(BaseModel):
+    driver_number: int
+    acronym: str | None
+    team_colour: str | None
+    laps_used: int
+    best: list[float | None]  # sectors 1-3, seconds
+    median: list[float | None]
+    top_speed_kmh: int | None
+
+
+class SectorBest(BaseModel):
+    sector: int
+    time_s: float
+    driver_number: int
+    acronym: str | None
+
+
+class Sectors(BaseModel):
+    """Field-best sectors and each driver's best and median (feeds the Fan Overview heat map)."""
+    session_key: int
+    field_best: list[SectorBest]
+    drivers: list[SectorDriver]
+    provenance: dict[str, str]
+
+
+class StoryMoment(BaseModel):
+    lap: int
+    kind: Literal["start", "safety_car", "vsc", "red_flag", "retirement", "penalty", "fastest_lap", "finish"]
+    title: str
+    detail: str
+    drivers: list[int]
+    provenance: Literal["official", "derived"]
+
+
+class RaceStory(BaseModel):
+    """The race's moments in lap order (feeds the Fan Overview story timeline)."""
+    session_key: int
+    moments: list[StoryMoment]
+
+
+class Evidence(BaseModel):
+    kind: Literal["result", "lap", "driver", "anomaly"]
+    lap: int | None
+    drivers: list[int]
+    anomaly_id: str | None
+
+
+class Takeaway(BaseModel):
+    id: str
+    text: str
+    evidence: Evidence
+    provenance: Literal["official", "derived"]
+
+
+class Takeaways(BaseModel):
+    """Deterministic sentences about the race, each with a link to its evidence."""
+    session_key: int
+    persona: Literal["fan", "engineer"]
+    items: list[Takeaway]
+
+
 class FastestLap(BaseModel):
     driver_number: int
     acronym: str | None

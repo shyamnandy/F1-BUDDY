@@ -459,3 +459,39 @@ Both replays were started through `producer_commands` and cover the full 22-car 
 - **Screenshots:** [Fan, dark](screenshots/phase8-s1-fan-dark.png), [Race Engineer, light, lap 33, VER](screenshots/phase8-s1-engineer-light.png), [a saved answer in the docked assistant](screenshots/phase8-s1-assistant.png), [the phone page](screenshots/phase8-s1-phone-page.png) and [the phone's assistant sheet](screenshots/phase8-s1-phone.png).
 - **Vite refuses the container:** it answers 403 to a Host header it doesn't know, so `host.docker.internal` must be allowed with `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=host.docker.internal` (frontend README).
 - **Fonts:** the container has neither SF Pro nor Segoe UI, and its fallback font has no semibold, so semibold text looks regular in the screenshots.
+
+## 14. Fan Overview endpoints (Phase 8 slice 2A, 2026-12-01)
+
+Values on the real Azerbaijan race (session 11377), from the local API:
+
+- **Story** (`/story`): 13 moments: start (lap 1), retirements STR (8), ALO (21), ALB (30), NOR and GAS (36) and COL (37), Safety Cars from laps 31 and 36, the fastest lap (RUS 1:44.916, lap 49), BOT retiring (50), COL's 10 s penalty and the finish (RUS wins by 0.196 s from VER, lap 51).
+- **Sectors** (`/sectors`): field-best sector 1 RUS 37.056, sector 2 RUS 42.615, sector 3 LAW 24.346; top speed LAW 349 km/h.
+- **Takeaways** (`/takeaways?persona=fan`): 6 items: the winner, the biggest gain, the two Safety Car periods, the teammates, the fastest lap and the retirements. Each carries evidence and its provenance.
+- **Teammates:** OCO and BEA (Haas) finished 0.740 s apart, the closest pair. The biggest gain is ANT, +12 places after lap 1 to 5th.
+- **Browser check** (same script, Fan page at 1280x900; the API's `CORS_ORIGINS` also lists `http://host.docker.internal:5173`): every expectation met.
+
+```json
+{
+  "strip_default": "Baku, Azerbaijan | 2026 Race · 26 Sep 2026 | Lap 51 / 51 | Race time 1:38:02 | Chequered flag | SESSION FINISHED | Air 26.5 °C · Track 40.1 °C · Dry · Wind 1.2 m/s SW | HISTORICAL REPLAY",
+  "order_rows": 22,
+  "strip_lap33": "Baku, Azerbaijan | 2026 Race · 26 Sep 2026 | Lap 33 / 51 | Race time 1:02:12 | Safety Car | CLEAR IN TRACK SECTOR 9 | Air 26.2 °C · Track 42.8 °C · Dry · Wind 0.5 m/s NW | HISTORICAL REPLAY",
+  "saved_question": "Who won the race, and by how much?",
+  "saved_answer_shown": true,
+  "state_requests_per_drag": 1,
+  "drag_committed_lap": "15",
+  "state_requests_per_key_burst": 1,
+  "keys_committed_lap": "25",
+  "badge_visible_in_drawer": true,
+  "phone_overflow_px": 0,
+  "badge_visible_in_sheet": true,
+  "takeaways_count": 6,
+  "story_moments": 13,
+  "tyre_rows": 22,
+  "strip_takeaway": "Baku, Azerbaijan | 2026 Race · 26 Sep 2026 | Lap 31 / 51 | Race time 56:23 | Safety Car | CAR 1 (NOR) LAP DELETED - TRACK LIMITS AT TURN 1 LAP 30 15:56:33 (PIT) | Air 26.3 °C · Track 43.3 °C · Dry · Wind 1.1 m/s SW | HISTORICAL REPLAY",
+  "console_errors": [],
+  "failed_expectations": []
+}
+```
+
+- **Screenshot:** [Fan Overview, 1280 px](screenshots/phase8-s2a-fan.png).
+

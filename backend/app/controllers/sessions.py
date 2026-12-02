@@ -9,9 +9,20 @@ from fastapi import APIRouter, Query, Request
 from app.analytics.race_periods import derive_race_periods
 from app.repositories import reads
 from app.schemas.analytics import ClassifiedLap
-from app.schemas.api import Driver, RaceState, SessionDetail, SessionList, SessionResult
+from app.schemas.ai import Persona
+from app.schemas.api import (
+    Driver,
+    RaceProgress,
+    RaceState,
+    RaceStory,
+    Sectors,
+    SessionDetail,
+    SessionList,
+    SessionResult,
+    Takeaways,
+)
 from app.services.analytics_service import classify, load_context
-from app.services.race_state_service import race_state
+from app.services.race_state_service import key_takeaways, race_progress, race_state, sectors, story
 from app.utils.errors import invalid, not_found
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
@@ -50,6 +61,46 @@ def get_state(request: Request, session_key: int, lap: int | None = Query(None, 
     if state is None:
         raise not_found(f"Session {session_key} is not in the database.")
     return state
+
+
+@router.get("/{session_key}/race-progress", response_model=RaceProgress)
+def get_race_progress(request: Request, session_key: int):
+    """Lap-by-lap positions and gaps and the tyre stints of every car."""
+    with request.app.state.pool.connection() as conn:
+        progress = race_progress(conn, session_key)
+    if progress is None:
+        raise not_found(f"Session {session_key} is not in the database.")
+    return progress
+
+
+@router.get("/{session_key}/sectors", response_model=Sectors)
+def get_sectors(request: Request, session_key: int):
+    """Each driver's best and median sectors and top speed, plus the field's best sectors."""
+    with request.app.state.pool.connection() as conn:
+        summary = sectors(conn, session_key)
+    if summary is None:
+        raise not_found(f"Session {session_key} is not in the database.")
+    return summary
+
+
+@router.get("/{session_key}/story", response_model=RaceStory)
+def get_story(request: Request, session_key: int):
+    """The race's moments in lap order: start, Safety Cars, retirements, penalties, fastest lap, finish."""
+    with request.app.state.pool.connection() as conn:
+        result = story(conn, session_key)
+    if result is None:
+        raise not_found(f"Session {session_key} is not in the database.")
+    return result
+
+
+@router.get("/{session_key}/takeaways", response_model=Takeaways)
+def get_takeaways(request: Request, session_key: int, persona: Persona = "fan"):
+    """Deterministic key takeaways, each linked to its evidence; fan sentences by default."""
+    with request.app.state.pool.connection() as conn:
+        result = key_takeaways(conn, session_key, persona)
+    if result is None:
+        raise not_found(f"Session {session_key} is not in the database.")
+    return result
 
 
 @router.get("/{session_key}/drivers", response_model=list[Driver])

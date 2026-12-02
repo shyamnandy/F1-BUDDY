@@ -24,11 +24,27 @@ const allRoutes: Routes = {
   "/api/telemetry": fx.telemetry,
   "/health": fx.health,
   "/api/replay/status": fx.replayStatus,
+  "/api/sessions/11377/takeaways": fx.takeawaysFan,
+  "/api/sessions/11377/results": fx.results,
 };
 
 const NO_DRIVER = "Choose a driver in the header to see their speed trace at this lap.";
 
 describe("Overview page", () => {
+  it("shows the fan overview by default and the engineer overview when switched", async () => {
+    stubApi(allRoutes);
+    renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Key takeaways" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Result" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Speed trace" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Race Engineer" }));
+
+    expect(await screen.findByRole("heading", { name: "Speed trace" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Key takeaways" })).toBeNull();
+  });
+
   it("shows the race at the last lap by default", async () => {
     const { calls } = stubApi(allRoutes);
     renderApp();
@@ -41,7 +57,7 @@ describe("Overview page", () => {
 
   it("draws the speed trace for the header driver at this lap", async () => {
     const { calls } = stubApi(allRoutes);
-    renderApp("/?drivers=3");
+    renderApp("/?persona=engineer&drivers=3");
 
     // The figure names the lap the telemetry itself is for (the fixture is lap 28).
     expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
@@ -53,7 +69,7 @@ describe("Overview page", () => {
 
   it("asks for a driver before drawing a speed trace", async () => {
     const { calls } = stubApi(allRoutes);
-    renderApp();
+    renderApp("/?persona=engineer");
 
     expect(await screen.findByText(NO_DRIVER)).toBeInTheDocument();
     expect(screen.queryByRole("figure")).toBeNull();
@@ -62,7 +78,7 @@ describe("Overview page", () => {
 
   it("selects the header driver from the running order", async () => {
     stubApi(allRoutes);
-    renderApp("/", <LocationProbe />);
+    renderApp("/?persona=engineer", <LocationProbe />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Select VER" }));
 
@@ -80,7 +96,7 @@ describe("Overview page", () => {
       "/api/telemetry": (_body: unknown, url: URL) =>
         url.searchParams.get("lap_number") === "30" ? json(fx.telemetry) : never(),
     });
-    renderApp("/?drivers=3");
+    renderApp("/?persona=engineer&drivers=3");
     expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
 
     fireEvent.change(await screen.findByRole("slider", { name: "Lap" }), { target: { value: "31" } });
@@ -96,7 +112,7 @@ describe("Overview page", () => {
       "/api/telemetry": (_body: unknown, url: URL) =>
         url.searchParams.get("driver_number") === "3" ? json(fx.telemetry) : never(),
     });
-    renderApp("/?drivers=3,63");
+    renderApp("/?persona=engineer&drivers=3,63");
     expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
 
     // Removing VER makes RUS the first driver; VER's trace must not stand in for his.
@@ -109,7 +125,7 @@ describe("Overview page", () => {
 
   it("says when the chosen driver didn't complete this lap, without asking for telemetry", async () => {
     const { calls } = stubApi(allRoutes);
-    renderApp("/?drivers=23");  // ALB retired with 29 laps
+    renderApp("/?persona=engineer&drivers=23");  // ALB retired with 29 laps
 
     expect(await screen.findByText("ALB didn't complete lap 30.")).toBeInTheDocument();
     expect(screen.queryByRole("figure")).toBeNull();
@@ -123,7 +139,7 @@ describe("Overview page", () => {
       order: fx.raceState30.order.map((row) => (row.acronym === "VER" ? { ...row, laps_completed: 29 } : row)),
     };
     const { calls } = stubApi({ ...allRoutes, "/api/sessions/11377/state": lapped });
-    renderApp("/?drivers=3");
+    renderApp("/?persona=engineer&drivers=3");
 
     expect(await screen.findByText("VER hasn't completed lap 30 yet.")).toBeInTheDocument();
     expect(calls.some((call) => call.startsWith("/api/telemetry"))).toBe(false);
@@ -136,7 +152,7 @@ describe("Overview page", () => {
       team_name: "Aston Martin", team_colour: "229971", headshot_url: null,
     };
     const { calls } = stubApi({ ...allRoutes, "/api/sessions/11377/drivers": [...fx.drivers, stroll] });
-    renderApp("/?drivers=18");
+    renderApp("/?persona=engineer&drivers=18");
 
     expect(await screen.findByText("STR has no lap 30 in the data.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -145,7 +161,7 @@ describe("Overview page", () => {
 
   it("shows the state of every part of the pipeline", async () => {
     stubApi(allRoutes);
-    renderApp();
+    renderApp("/?persona=engineer");
 
     const status = await screen.findByRole("region", { name: /pipeline status/i });
     expect(await within(status).findByText(/consumer/i)).toBeInTheDocument();
@@ -158,7 +174,7 @@ describe("Overview page", () => {
       ...allRoutes,
       "/health": async () => new Response(JSON.stringify({ status: "down", db: "down" }), { status: 503 }),
     });
-    renderApp();
+    renderApp("/?persona=engineer");
     const status = await screen.findByRole("region", { name: /pipeline status/i });
     expect(await within(status).findByText("Down")).toBeInTheDocument();
     expect(within(status).getByText("API").nextElementSibling).toHaveTextContent("Online");
@@ -166,7 +182,7 @@ describe("Overview page", () => {
 
   it("reports the API as unreachable when the request itself fails", async () => {
     stubApi({ ...allRoutes, "/health": async () => { throw new TypeError("Failed to fetch"); } });
-    renderApp();
+    renderApp("/?persona=engineer");
     const status = await screen.findByRole("region", { name: /pipeline status/i });
     expect(await within(status).findByText("Unreachable")).toBeInTheDocument();
   });

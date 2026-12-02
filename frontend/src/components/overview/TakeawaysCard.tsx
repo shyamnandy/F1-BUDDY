@@ -1,0 +1,47 @@
+/**
+ * Key takeaways (phase 8 slice 2A): a few plain sentences about the race, each a button that moves the dashboard
+ * to the lap and cars it is about. Each carries where it comes from.
+ */
+import type { Persona } from "../../api/types";
+import { useTakeaways } from "../../hooks/queries";
+import { useDashboard } from "../../state/dashboard";
+import { useEvidence } from "../../state/evidence";
+import { Badge } from "../ui/Badge";
+import { Card } from "../ui/Card";
+import { EmptyState } from "../ui/EmptyState";
+import { ErrorState } from "../ui/ErrorState";
+import { Skeleton } from "../ui/Skeleton";
+
+export const SOURCE_LABEL = { official: "Official", derived: "Derived from lap times" } as const;
+
+export function TakeawaysCard({ persona }: { persona: Persona }) {
+  const { sessionKey } = useDashboard();
+  const takeaways = useTakeaways(sessionKey, persona);
+  const follow = useEvidence();
+
+  let body;
+  if (takeaways.isError) {
+    body = <ErrorState error={takeaways.error} onRetry={() => void takeaways.refetch()} />;
+  } else if (!takeaways.data) {
+    body = <Skeleton className="h-48" label="Loading the key takeaways" />;
+  } else if (takeaways.data.items.length === 0) {
+    body = <EmptyState title="No takeaways for this race yet." />;
+  } else {
+    body = (
+      <ul className="grid gap-1">
+        {takeaways.data.items.map((item) => (
+          <li key={item.id}>
+            <button type="button" onClick={() => follow(item.evidence)}
+              className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-2 py-2 text-left hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <span className="text-[15px] leading-snug text-fg">{item.text}</span>
+              <Badge tone={item.provenance === "official" ? "official" : "derived"}>
+                {SOURCE_LABEL[item.provenance]}
+              </Badge>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return <Card title="Key takeaways" subtitle="Select one to see it in the race">{body}</Card>;
+}

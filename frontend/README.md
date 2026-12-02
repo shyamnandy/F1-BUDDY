@@ -26,6 +26,15 @@ If the first request takes more than 3 s, the frame says the free backend is wak
 - the speed trace of the first chosen driver on that lap (at most 2,000 points: the API downsamples beyond that, and placeholder readings appear as gaps);
 - pipeline status (API, database, Kafka broker, consumer with lag, producer, latest replay), polled every 5 s.
 
+**Fan Overview** (slice 2A), top to bottom, two columns on wide screens:
+- **Key takeaways** and **Result** (official podium, full classification on request);
+- **Race story** (key moments by lap) and the **Running order**; selecting a takeaway or moment moves the whole dashboard to its lap and cars;
+- **Positions** and **Gap to the leader** charts (the top five finishers, or the selected drivers), each with a "Show as table" view;
+- **Highlights** (fastest lap, top speed, biggest gain) and **Tyre strategy**;
+- **Teammate battles** (closest finish first) and **Sector times** (heat map, best or median).
+
+It reads `/api/sessions/{key}/takeaways`, `/results`, `/story`, `/race-progress` and `/sectors`.
+
 The remaining pages arrive in later slices.
 
 ## Personas and themes

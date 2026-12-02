@@ -2,8 +2,8 @@ import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
 import { apiGet, apiPost } from "../api/client";
 import type {
-  AiAnswer, AiExamples, AiQuery, Driver, Health, Lap, Persona, RaceState, ReplayStatus, RunStatus, SessionDetail,
-  SessionList, Telemetry,
+  AiAnswer, AiExamples, AiQuery, Driver, Health, Lap, Persona, RaceProgress, RaceState, RaceStory, ReplayStatus,
+  RunStatus, Sectors, SessionDetail, SessionList, SessionResult, Takeaways, Telemetry,
 } from "../api/types";
 
 const STATUS_POLL_MS = 5000;
@@ -35,6 +35,21 @@ export const useDrivers = (sessionKey?: number) =>
     queryFn: () => apiGet<Driver[]>(`/api/sessions/${sessionKey}/drivers`),
     enabled: sessionKey !== undefined,
   });
+
+// A finished race's analysis never changes, so these are fetched once per session.
+const historical = <T,>(sessionKey: number | undefined, path: string, params?: Record<string, string | number>) => ({
+  queryKey: [path, sessionKey, params ?? null],
+  queryFn: () => apiGet<T>(`/api/sessions/${sessionKey}/${path}`, params),
+  enabled: sessionKey !== undefined,
+  staleTime: Infinity,
+});
+
+export const useRaceProgress = (sessionKey?: number) => useQuery(historical<RaceProgress>(sessionKey, "race-progress"));
+export const useSectors = (sessionKey?: number) => useQuery(historical<Sectors>(sessionKey, "sectors"));
+export const useStory = (sessionKey?: number) => useQuery(historical<RaceStory>(sessionKey, "story"));
+export const useTakeaways = (sessionKey: number | undefined, persona: Persona) =>
+  useQuery(historical<Takeaways>(sessionKey, "takeaways", { persona }));
+export const useResults = (sessionKey?: number) => useQuery(historical<SessionResult[]>(sessionKey, "results"));
 
 export const useLaps = (sessionKey?: number, driverNumber?: number) =>
   useQuery({

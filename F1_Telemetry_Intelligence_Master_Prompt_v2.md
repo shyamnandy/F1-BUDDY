@@ -519,6 +519,10 @@ Telemetry says what happened; domain knowledge helps the model say what it could
 | GET | `/api/sessions/{key}/drivers` | |
 | GET | `/api/sessions/{key}/laps` | `driver_number`, `clean_only`; excluded laps carry their reasons |
 | GET | `/api/sessions/{key}/state` | `lap` or `at` (a replay-clock instant; neither: the last lap). The race at that moment: lap of total, race time, track status with the latest race-control message, weather, fastest lap so far, and the running order derived from lap times (gaps, tyre and age, stops, retired), with the provenance of the order, track status and weather. Lap 0 and an empty order before the first lap is complete |
+| GET | `/api/sessions/{key}/race-progress` | Per car, per lap: position and seconds behind the leader (laps behind when lapped), plus tyre stints; stops at the laps stored so far. Derived from lap times, with the official final position and status |
+| GET | `/api/sessions/{key}/sectors` | Per car: best and median of sectors 1-3 over its representative laps, laps used and top speed; the field's best per sector. Official sector times |
+| GET | `/api/sessions/{key}/story` | The race's key moments by lap (start, Safety Car and VSC, red flag, retirements, penalties, fastest lap, finish), each with the cars involved and its provenance |
+| GET | `/api/sessions/{key}/takeaways` | `persona` (`fan` default or `engineer`). A few plain sentences about the race, each with evidence (a lap and cars) the dashboard can follow, and its provenance |
 | GET | `/api/telemetry` | `session_key`, `driver_number`, and `lap_number` or `start`/`end` (≤ 10 min); `until` (replay clock); `max_points` |
 | GET | `/api/analytics/driver-comparison` | `session_key`, `driver_a`, `driver_b`, `mode`, `laps` |
 | GET | `/api/analytics/lap-analysis` | `session_key`, `driver_number`, `lap_number` |

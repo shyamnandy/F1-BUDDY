@@ -63,6 +63,12 @@ Deterministic Python with numpy in [app/analytics/](app/analytics/). The numbers
 - **Retired** only when a car is behind on laps and its result says DNF, DNS or DSQ (or, with no result, its last lap was never finished). A car whose latest lap isn't stored yet just ranks lower.
 - **Errors:** before the first lap is complete, 200 with lap 0 and an empty order. `lap` and `at` together, a lap past the end, or an `at` without a timezone: 422.
 
+**Fan Overview endpoints** (Phase 8 slice 2A), all read from stored laps, stints, race control and results, with no telemetry reads:
+- `GET /api/sessions/{key}/race-progress`: per car and lap, the position and `behind_leader_s` (or `laps_behind`), the tyre stints and the official final position and status. Points stop at the laps stored.
+- `GET /api/sessions/{key}/sectors`: per car the best and median of sectors 1-3 over its representative laps, plus its top speed, and the field's best per sector.
+- `GET /api/sessions/{key}/story`: the key moments by lap, each with its cars and provenance; the finish reads "Chequered flag" until the official result exists.
+- `GET /api/sessions/{key}/takeaways?persona=fan|engineer`: a few sentences, each with evidence (a lap and cars) and provenance. Without a result the winner, gain and teammate lines are left out.
+
 `GET /api/sessions/{key}` also lists the race `periods` (SC, VSC, red flag, by lap) that the lap slider shades.
 
 ## Anomaly detection (spec §10)
