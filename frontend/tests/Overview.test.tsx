@@ -67,6 +67,28 @@ describe("Overview page", () => {
     expect(screen.queryByRole("combobox", { name: "Driver" })).toBeNull();
   });
 
+  it("offers no speed trace question until a driver is chosen", async () => {
+    stubApi({ ...allRoutes, "/api/ai/examples": fx.examplesFan });
+    renderApp("/?persona=engineer");
+    await screen.findByText(NO_DRIVER);
+    expect(screen.queryByRole("button", { name: "Ask the assistant about Speed trace" })).toBeNull();
+  });
+
+  it("asks for the speed trace of the chosen driver on this lap", async () => {
+    const { posted } = stubApi({ ...allRoutes, "/api/ai/examples": fx.examplesFan,
+      "POST /api/ai/query/stream": async () => new Response(JSON.stringify(fx.aiAnswer), { status: 200,
+        headers: { "Content-Type": "application/json" } }) });
+    renderApp("/?persona=engineer&drivers=3");
+    const button = await screen.findByRole("button", { name: "Ask the assistant about Speed trace" });
+    await waitFor(() => expect(screen.getByRole("region", { name: "Race at this moment" })).toHaveTextContent("Lap 30"));
+
+    await userEvent.click(button);
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({
+      question: "Analyse VER's speed trace on lap 30.", card: "speed_trace", at_lap: 30, drivers: [3] });
+  });
+
   it("asks for a driver before drawing a speed trace", async () => {
     const { calls } = stubApi(allRoutes);
     renderApp("/?persona=engineer");

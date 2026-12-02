@@ -7,8 +7,8 @@ def golden(qid):
     return next(g for g in GOLDEN if g.qid == qid)
 
 
-def test_ten_to_twenty_questions_cover_both_personas_and_out_of_scope():
-    assert 10 <= len(GOLDEN) <= 20 and len({g.qid for g in GOLDEN}) == len(GOLDEN)
+def test_ten_to_twenty_five_questions_cover_both_personas_and_out_of_scope():
+    assert 10 <= len(GOLDEN) <= 25
     assert {g.persona for g in GOLDEN} == {"fan", "engineer"} and sum(g.declines for g in GOLDEN) >= 3
     assert all(g.facts or g.declines for g in GOLDEN) and all(g.tools or g.allow_no_tools for g in GOLDEN)
 
@@ -63,3 +63,13 @@ def test_the_summary_counts_passes_and_calls():
     rows = [{"passed": True, "model_calls": 2, "checks": {"grounded": True}},
             {"passed": False, "model_calls": 3, "checks": {"grounded": False}}]
     assert summary(rows) == {"questions": 2, "passed": 1, "pass_rate": 0.5, "mean_model_calls": 2.5, "grounded": 1}
+
+
+def test_question_ids_are_unique():
+    assert len({g.qid for g in GOLDEN}) == len(GOLDEN)
+
+
+def test_the_eval_covers_the_new_tools_and_a_follow_up():
+    assert any("get_circuit_profile" in names for g in GOLDEN for names in g.tools)
+    assert any("get_sector_benchmark" in names for g in GOLDEN for names in g.tools)
+    assert any(g.history for g in GOLDEN)

@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import sys
 from urllib.parse import parse_qs, urlparse
 
@@ -33,6 +34,9 @@ DESKTOP = {"width": 1280, "height": 900}
 TABLET = {"width": 820, "height": 1180}  # md: the assistant is a drawer on the right
 PHONE = {"width": 390, "height": 844}
 TIMEOUT_MS = 30_000
+SAVED_QUESTION = "Who won the race, and by how much?"
+CARD_TITLES = ["Key takeaways", "Result", "Race story", "Running order", "Positions", "Gap to the leader",
+               "Highlights", "Tyre strategy", "Teammate battles", "Sector times"]
 STATE_REQUEST = re.compile(r"/api/sessions/\d+/state(\?|$)")
 SETTLED_MS = 1000  # well past the slider's 200 ms pause, so a late commit would be counted
 
@@ -91,6 +95,13 @@ def expectations(result: dict) -> list[str]:
         "a saved answer shown without a model call": result.get("saved_answer_shown") is True,
         "one slider drag sends 1-2 /state requests": 1 <= result.get("state_requests_per_drag", 0) <= 2,
         "one burst of arrow keys sends 1-2 /state requests": 1 <= result.get("state_requests_per_key_burst", 0) <= 2,
+        "every card has its Ask button": result.get("ask_buttons_missing") == [],
+        "the trace shows six stages": result.get("trace_stages") == 6,
+        "the full page has no docked panel, a trace and 15 tools": all(
+            (result.get(f"fullpage_{t}") or {}).get(k) == v
+            for t in ("light", "dark") for k, v in (("docked_panel_gone", True), ("inspector_has_trace", True),
+                                                     ("tool_count", 15))),
+        "nothing wider than the phone in the sheet": result.get("mobile_overflow_px") == 0,
         "nothing wider than a 390 px phone": result.get("phone_overflow_px") == 0,
         "the badge in view in the phone sheet": result.get("badge_visible_in_sheet") is True,
         "the badge in view in the tablet drawer": result.get("badge_visible_in_drawer") is True,
@@ -102,7 +113,9 @@ def main() -> int:
     errors: list[str] = []
     result: dict = {}
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        # CHROMIUM_ARGS (shell-quoted): e.g. --host-resolver-rules="MAP localhost host.docker.internal" lets the container
+        # reach the host's Vite and API as http://localhost, an origin the API's default CORS_ORIGINS already allows.
+        browser = p.chromium.launch(args=shlex.split(os.environ.get("CHROMIUM_ARGS", "")))
 
         def open_page(path: str, viewport: dict) -> Page:
             page = browser.new_page(viewport=viewport)
@@ -190,12 +203,14 @@ def main() -> int:
 
         # 7. Slice 2A, the Fan Overview at 1280x900: the cards fill, and a takeaway moves the dashboard.
         page = open_page("/?persona=fan", DESKTOP)
+        not_ask = re.compile(r"^(?!Ask the assistant)")  # every card also has its Ask button
         takeaways = page.get_by_role("region", name="Key takeaways")
-        takeaways.get_by_role("button").first.wait_for()
-        result["takeaways_count"] = takeaways.get_by_role("button").count()
+        takeaways.get_by_role("button", name=not_ask).first.wait_for()
+        page.wait_for_load_state("networkidle")
+        result["takeaways_count"] = takeaways.get_by_role("button", name=not_ask).count()
         story = page.get_by_role("region", name="Race story")
-        story.get_by_role("button").first.wait_for()
-        result["story_moments"] = story.get_by_role("button").count()
+        story.get_by_role("button", name=not_ask).first.wait_for()
+        result["story_moments"] = story.get_by_role("button", name=not_ask).count()
         tyres = page.get_by_role("region", name="Tyre strategy")
         tyres.get_by_role("img").first.wait_for()
         result["tyre_rows"] = tyres.get_by_role("img").count()
@@ -205,6 +220,57 @@ def main() -> int:
         page.wait_for_url(re.compile(r"lap=31"))
         page.get_by_role("region", name="Race at this moment").get_by_text("Lap 31 / 51").wait_for()
         result["strip_takeaway"] = strip_text(page)
+        page.close()
+
+        # 8. The AI assistant slice: Ask buttons, the trace in the docked panel, the full page, the phone sheet. It
+        # only picks saved examples (no model call: the free tier's quota is tiny) and never presses an Ask button.
+        page = open_page("/?persona=fan", DESKTOP)
+        page.get_by_role("region", name="Key takeaways").wait_for()
+        page.wait_for_load_state("networkidle")
+        result["ask_buttons_missing"] = [
+            title for title in CARD_TITLES
+            if page.get_by_role("button", name=f"Ask the assistant about {title}", exact=True).count() != 1]
+        page.get_by_role("button").filter(has_text=SAVED_QUESTION).first.click()
+        panel = page.get_by_role("complementary", name="Assistant")
+        panel.get_by_text("Saved answer ·").wait_for()
+        fold = panel.locator("summary").filter(has_text="Behind this answer").first
+        fold.click()
+        panel.get_by_role("list", name="Pipeline stages").wait_for()
+        page.set_viewport_size({"width": 1280, "height": 1100})  # taller, so the stepper shows in the panel
+        fold.evaluate("e => e.scrollIntoView({block: 'start'})")
+        page.wait_for_timeout(500)
+        result["trace_stages"] = panel.get_by_role("list", name="Pipeline stages").locator("> li").count()
+        page.screenshot(path=f"{OUT}/phase8-ai-trace.png")
+        for theme, name in (("light", "phase8-ai-fullpage.png"), ("dark", "phase8-ai-fullpage-dark.png")):
+            page.goto(f"{BASE}/?persona=fan&theme={theme}")
+            page.get_by_role("region", name="Key takeaways").wait_for()
+            page.get_by_role("navigation", name="Pages").get_by_role("link", name="Assistant").click()
+            page.wait_for_url(re.compile(r"/assistant"))
+            page.get_by_role("heading", name="What the assistant can use").wait_for()
+            page.get_by_role("button").filter(has_text=SAVED_QUESTION).first.click()
+            inspector = page.get_by_role("region", name="Behind this answer")
+            inspector.get_by_role("list", name="Pipeline stages").wait_for()
+            page.wait_for_timeout(500)
+            tools = page.get_by_role("region", name="What the assistant can use").locator("li")
+            result[f"fullpage_{theme}"] = {
+                "docked_panel_gone": page.get_by_role("complementary", name="Assistant").count() == 0,
+                "inspector_has_trace": inspector.get_by_role("list", name="Pipeline stages").is_visible(),
+                "tool_count": tools.count(),
+                "overflow_px": page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
+            }
+            page.screenshot(path=f"{OUT}/{name}", full_page=True)
+        page.close()
+        page = open_page("/?persona=fan&theme=light", PHONE)
+        page.get_by_role("region", name="Key takeaways").wait_for()
+        page.get_by_role("button", name="Assistant", exact=True).click()
+        dialog = page.get_by_role("dialog", name="Assistant")
+        dialog.wait_for()
+        page.wait_for_timeout(600)
+        dialog.get_by_role("button").filter(has_text=SAVED_QUESTION).first.click()
+        dialog.get_by_text("Saved answer ·").wait_for()
+        result["mobile_overflow_px"] = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        page.screenshot(path=f"{OUT}/phase8-ai-mobile.png")
         page.close()
 
         browser.close()

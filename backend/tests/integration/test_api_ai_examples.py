@@ -66,3 +66,45 @@ def test_engineer_examples_are_their_own(client):
                                             ({"session_key": 11377, "persona": "boss"}, 422), ({"persona": "fan"}, 422)])
 def test_bad_requests(client, params, status):
     assert client.get("/api/ai/examples", params=params).status_code == status
+
+
+def test_a_saved_example_brings_its_tools_checks_and_trace(client, db):
+    question = EXAMPLES["fan"][0].question
+    tool_calls = [{"name": "get_race_result", "arguments": {"top": 3}, "duration_ms": 12, "is_error": False,
+                   "result": {"results": [], "data_used": {"results": 22}, "limitations": ["Replay data."]}},
+                  {"name": "get_lap_times", "arguments": {}, "duration_ms": 4, "is_error": True,
+                   "result": {"error": "invalid_arguments", "message": "drivers is required"}}]
+    trace = {"timeline": [{"step": "context", "at_ms": 0, "ms": 5, "detail": {}}], "context": "Session 11377: x",
+             "follow_ups": 0, "card": None, "run_ms": 40}
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO ai_query_log (session_key, drivers, question, question_normalized, intent, tool_calls, "
+            "answer_markdown, grounding, model, fallback_used, input_tokens, output_tokens, latency_ms, ip_hash, "
+            "answer_version, persona, trace) VALUES (11377, '{}', %s, %s, 'result', %s, 'An answer.', %s, "
+            "'gemini-3.5-flash-lite', true, 900, 60, 1, 'x', %s, 'fan', %s)",
+            (question, normalise(question), Jsonb(tool_calls),
+             Jsonb({"verified": True, "unverified_numbers": [], "checked": 4}), ANSWER_VERSION, Jsonb(trace)))
+    r = client.get("/api/ai/examples", params={"session_key": 11377, "persona": "fan"}).json()
+    saved = r["items"][0]["saved"]
+    assert saved["tool_calls"][0] == {"name": "get_race_result", "arguments": {"top": 3}, "duration_ms": 12,
+                                      "is_error": False, "data_used": {"results": 22}, "error": None}
+    assert saved["tool_calls"][1]["is_error"] is True and saved["tool_calls"][1]["error"] == "drivers is required"
+    assert all("result" not in call for call in saved["tool_calls"])
+    assert saved["grounding"] == {"verified": True, "unverified_numbers": [], "checked": 4}
+    assert saved["usage"] == {"input_tokens": 900, "output_tokens": 60} and saved["fallback_used"] is True
+    assert saved["trace"]["timeline"][0]["step"] == "context" and saved["trace"]["run_ms"] == 40
+
+
+def test_null_token_counts_do_not_break_a_saved_example(client, db):
+    question = EXAMPLES["fan"][0].question
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO ai_query_log (session_key, drivers, question, question_normalized, intent, tool_calls, "
+            "answer_markdown, grounding, model, fallback_used, input_tokens, output_tokens, latency_ms, ip_hash, "
+            "answer_version, persona) VALUES (11377, '{}', %s, %s, 'result', '[]'::jsonb, 'An answer.', %s, "
+            "'gemini-3.5-flash-lite', false, NULL, NULL, 1, 'x', %s, 'fan')",
+            (question, normalise(question), Jsonb({"verified": True, "unverified_numbers": [], "checked": 1}),
+             ANSWER_VERSION))
+    r = client.get("/api/ai/examples", params={"session_key": 11377, "persona": "fan"})
+    assert r.status_code == 200
+    assert r.json()["items"][0]["saved"]["usage"] == {"input_tokens": 0, "output_tokens": 0}

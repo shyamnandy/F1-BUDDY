@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import { ApiError } from "../api/client";
-import type { AiAnswer, ExampleItem, Page, Persona, SavedAnswer } from "../api/types";
+import type { AiAnswer, CardId, ExampleItem, HistoryTurn, Page, Persona, ProgressEvent, SavedAnswer } from "../api/types";
 import { CONNECTION_HINT } from "../components/ui/ErrorState";
 import { useAskAssistant } from "../hooks/queries";
 import { useDashboard } from "./dashboard";
@@ -24,9 +24,19 @@ export interface Turn {
   question: string;
   persona: Persona;
   status: "pending" | "done" | "error";
+  steps: ProgressEvent[];  // the pipeline's steps so far, while pending; reset when the turn settles
+  startedAt: number;  // Date.now() when the question was asked
+  card?: CardId;
   answer?: AiAnswer;
   saved?: SavedAnswer;
   error?: string;
+}
+
+export interface AskOptions {
+  card?: CardId;  // the card the question comes from; implies standalone
+  atLap?: boolean;  // send the dashboard's lap (default true)
+  withDrivers?: boolean;  // send the chosen drivers (default true)
+  standalone?: boolean;  // start a new topic: carry no history (default false)
 }
 
 export interface Assistant {
@@ -34,10 +44,17 @@ export interface Assistant {
   setOpen(v: boolean): void;
   turns: Turn[];
   pending: boolean;
-  ask(question: string): void;
+  ask(question: string, options?: AskOptions): void;
   showSaved(item: ExampleItem): void;
   clear(): void;
+  /** What the next typed question would carry: how many earlier turns, and the newest one's question. */
+  followUp: { count: number; last?: string };
+  newTopic(): void;  // the next question carries no history
+  fullPage: boolean;  // the assistant has its own page
 }
+
+const HISTORY_TURNS = 2;
+const HISTORY_ANSWER_CHARS = 4000;
 
 /** The panel, and the header button that opens it below xl (it gets focus back when the drawer closes). */
 export const ASSISTANT_PANEL_ID = "assistant-panel";
@@ -65,40 +82,69 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const { sessionKey, state } = useDashboard();
   const lap = state.data?.lap;
   const { mutateAsync } = useAskAssistant();
+  const fullPage = pathname === "/assistant";
 
   const [open, setOpen] = useState(false);
+  // Entering the full page closes the drawer, so going back to the Overview doesn't pop it open over the page.
+  if (fullPage && open) setOpen(false);
   const [turns, setTurns] = useState<Turn[]>([]);
+  // Turns with an id below this belong to an earlier topic and are not sent as history.
+  const [topicStart, setTopicStart] = useState(0);
   // A conversation is about one race. Switching session starts a new one (numbered, so a question still on its way
   // for the old race neither shows up under the new one nor holds up the next question).
   const [conversation, setConversation] = useState({ sessionKey, number: 0 });
   if (conversation.sessionKey !== sessionKey) {
     setConversation({ sessionKey, number: conversation.number + 1 });
     setTurns([]);
+    setTopicStart(0);
   }
   // The question waiting for its answer. State lags a render behind; the ref closes the gap between two key presses
   // in the same frame.
   const busy = useRef<{ id: string; conversation: number } | null>(null);
   const nextId = useRef(0);
 
-  const ask = useCallback((question: string) => {
+  // The last answered turns of the current topic, oldest first: what a typed follow-up carries.
+  const history = useMemo<HistoryTurn[]>(() => {
+    const answered: HistoryTurn[] = [];
+    for (const turn of turns) {
+      const answer = turn.answer?.answer_markdown ?? turn.saved?.answer_markdown;
+      if (Number(turn.id) >= topicStart && turn.status === "done" && answer) {
+        answered.push({ question: turn.question, answer: answer.slice(0, HISTORY_ANSWER_CHARS) });
+      }
+    }
+    return answered.slice(-HISTORY_TURNS);
+  }, [turns, topicStart]);
+
+  const ask = useCallback((question: string, options: AskOptions = {}) => {
     const text = question.trim();
     if (!text || busy.current?.conversation === conversation.number || sessionKey === undefined) return;
+    const { card, atLap = true, withDrivers = true } = options;
+    const standalone = options.standalone || card !== undefined;
     const id = String((nextId.current += 1));
     const asked = { id, conversation: conversation.number };
     busy.current = asked;
+    // A standalone question starts a topic: a typed follow-up after it continues from it.
+    if (standalone) setTopicStart(Number(id));
     // The persona at the moment of asking: a switch while the answer is on its way doesn't relabel it.
-    setTurns((all) => [...all, { id, question: text, persona, status: "pending" }]);
-    setOpen(true);
-    // Ids are never reused, so an answer whose turn went with an earlier conversation changes nothing.
-    const settle = (patch: Partial<Turn>) =>
-      setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
+    setTurns((all) => [...all, { id, question: text, persona, status: "pending", steps: [], startedAt: Date.now(), card }]);
+    if (!fullPage) setOpen(true);  // the full page has no drawer to open
+    // Ids are never reused, so an answer or step whose turn went with an earlier conversation changes nothing.
+    const patchTurn = (change: (turn: Turn) => Partial<Turn>) =>
+      setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, ...change(turn) } : turn)));
+    const settle = (patch: Partial<Turn>) => patchTurn(() => ({ ...patch, steps: [] }));
     mutateAsync({
-      session_key: sessionKey,
-      question: text,
-      persona,
-      page: pageOf(pathname),
-      at_lap: lap || undefined,  // lap 0: the replay has only just started, so there's no lap to ask about
-      drivers: drivers.length ? drivers : undefined,
+      query: {
+        session_key: sessionKey,
+        question: text,
+        persona,
+        page: pageOf(pathname),
+        // lap 0: the replay has only just started, so there's no lap to ask about
+        at_lap: atLap ? lap || undefined : undefined,
+        drivers: withDrivers && drivers.length ? drivers : undefined,
+        history: standalone || !history.length ? undefined : history,
+        card,
+      },
+      onStep: (event) => patchTurn((turn) => (turn.status === "pending" ? { steps: [...turn.steps, event] } : {})),
     })
       .then(
         (answer) => settle({ status: "done", answer }),
@@ -107,21 +153,31 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (busy.current === asked) busy.current = null;  // a newer conversation's question may be waiting now
       });
-  }, [conversation.number, sessionKey, persona, pathname, lap, drivers, mutateAsync]);
+  }, [conversation.number, sessionKey, persona, pathname, lap, drivers, history, mutateAsync, fullPage]);
 
   const showSaved = useCallback((item: ExampleItem) => {
     if (!item.saved) return;
     const saved = item.saved;
     const id = String((nextId.current += 1));
-    setTurns((all) => [...all, { id, question: item.question, persona, status: "done", saved }]);
-    setOpen(true);
-  }, [persona]);
+    setTurns((all) => [...all, { id, question: item.question, persona, status: "done", steps: [], startedAt: Date.now(), saved }]);
+    if (!fullPage) setOpen(true);
+  }, [persona, fullPage]);
 
-  const clear = useCallback(() => setTurns([]), []);
+  // Clearing also forgets the question still on its way: its answer finds no turn, and the next question isn't held up.
+  const clear = useCallback(() => {
+    busy.current = null;
+    setConversation((c) => ({ ...c, number: c.number + 1 }));
+    setTurns([]);
+    setTopicStart(0);
+  }, []);
+  const newTopic = useCallback(() => setTopicStart(nextId.current + 1), []);
+
+  const followUp = useMemo(() => ({ count: history.length, last: history.at(-1)?.question }), [history]);
 
   const pending = turns.some((turn) => turn.status === "pending");
-  const value = useMemo(() => ({ open, setOpen, turns, pending, ask, showSaved, clear }),
-    [open, turns, pending, ask, showSaved, clear]);
+  const value = useMemo(
+    () => ({ open, setOpen, turns, pending, ask, showSaved, clear, followUp, newTopic, fullPage }),
+    [open, turns, pending, ask, showSaved, clear, followUp, newTopic, fullPage]);
   return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
 }
 
@@ -161,6 +217,6 @@ export const useDocked = (): boolean => useSyncExternalStore(subscribeDocked, do
 /** True while the panel is open as a modal drawer or sheet (below xl): the page behind it is then inert. */
 export function useAssistantModal(): boolean {
   const docked = useDocked();
-  const open = useOptionalAssistant()?.open ?? false;
-  return open && !docked;
+  const assistant = useOptionalAssistant();
+  return (assistant?.open ?? false) && !docked && !assistant?.fullPage;
 }

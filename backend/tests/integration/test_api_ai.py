@@ -1,6 +1,7 @@
 """POST /api/ai/query (spec §11.6, §11.8) on the recorded MVP session, with a scripted model instead of Gemini."""
 
 import json
+import re
 from datetime import datetime
 
 import psycopg
@@ -73,6 +74,7 @@ def ask(client, question, **extra):
 BEST_LAP = [calls(("get_lap_times", {"drivers": ["VER"], "clean_only": True})),
             answer("**Observed:** VER's fastest clean lap was 1:47.290, on lap 30.")]
 Q = "What was Verstappen's best clean lap?"
+CHECKED = 1  # the one number in BEST_LAP's answer that grounding looks up: 1:47.290
 
 
 def test_a_question_is_answered_with_its_tools_evidence_and_grounding(api):
@@ -90,7 +92,7 @@ def test_a_question_is_answered_with_its_tools_evidence_and_grounding(api):
     assert call["result"]["drivers"][0]["fastest_clean"] == {"lap": 30, "time_s": 107.29}
     assert call["duration_ms"] >= 0 and body["evidence"][0]["tool"] == "get_lap_times"
     assert any("Clean laps exclude" in note for note in body["limitations"])
-    assert body["grounding"] == {"verified": True, "unverified_numbers": []}
+    assert body["grounding"] == {"verified": True, "unverified_numbers": [], "checked": CHECKED}
     assert body["usage"] == {"input_tokens": 1900, "output_tokens": 100, "model_calls": 2}
     with psycopg.connect(db) as conn:
         log = conn.execute("SELECT question_normalized, drivers, intent, model, ip_hash, input_tokens FROM ai_query_log"
@@ -164,7 +166,7 @@ def test_an_unverified_answer_is_flagged_and_never_cached(api):
     client, model, _ = api
     model.script += [calls(("get_lap_times", {"drivers": ["VER"]})), answer("VER's best was 1:46.900.")]
     body = ask(client, "Best VER lap?").json()
-    assert body["grounding"] == {"verified": False, "unverified_numbers": ["1:46.900"]}
+    assert body["grounding"] == {"verified": False, "unverified_numbers": ["1:46.900"], "checked": 1}
     model.script += [answer("Ask again later.")]
     assert ask(client, "Best VER lap?").json()["cached"] is False
 
@@ -231,3 +233,97 @@ def test_without_an_api_key_the_assistant_is_unavailable_but_cached_answers_stil
         assert ask(unconfigured, "What was Verstappen's best clean lap?", drivers=[3]).json()["cached"] is True
         response = ask(unconfigured, "Something new?")
     assert response.status_code == 503 and response.json()["error"]["code"] == "ai_not_configured"
+
+
+def test_an_answer_carries_its_pipeline_trace(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    body = ask(client, Q, drivers=[3]).json()
+    assert [s["step"] for s in body["trace"]["timeline"]] == ["context", "model", "tools", "model", "grounding"]
+    assert body["trace"]["context"].startswith("Session 11377:") and body["trace"]["follow_ups"] == 0
+    assert body["trace"]["card"] is None and body["trace"]["run_ms"] >= 0 and body["latency_ms"] >= 0
+    assert body["grounding"] == {"verified": True, "unverified_numbers": [], "checked": CHECKED}
+    with psycopg.connect(db) as conn:
+        stored = conn.execute("SELECT trace FROM ai_query_log").fetchone()[0]
+    assert stored["timeline"][0]["step"] == "context" and stored["context"] == body["trace"]["context"]
+
+
+def test_the_cached_answer_returns_the_original_trace(api):
+    client, model, _ = api
+    model.script += BEST_LAP
+    first = ask(client, Q, drivers=[3]).json()
+    again = ask(client, Q, drivers=[3]).json()
+    assert again["cached"] is True and again["trace"] == first["trace"] and again["latency_ms"] >= 0
+    assert again["grounding"]["checked"] == CHECKED
+
+
+def test_the_context_step_is_announced_to_a_listener_and_a_cache_hit_announces_nothing(api):
+    client, model, _ = api
+    model.script += BEST_LAP
+    events = []
+    from app.ai.service import answer_question
+    from app.auth.limiter import RateLimiter as Limiter
+    pool = client.app.state.pool
+    kwargs = dict(session_key=11377, question=Q, drivers=[3], laps=[], ip="1.2.3.4", on_event=events.append)
+    answer_question(pool, SETTINGS, model, Limiter(limit=9, window_s=3600), lambda ip: "h", **kwargs)
+    assert [e["step"] for e in events][:2] == ["context", "model"]
+    events.clear()
+    answer_question(pool, SETTINGS, model, Limiter(limit=9, window_s=3600), lambda ip: "h", **kwargs)
+    assert events == []
+
+
+def test_a_cached_answer_logged_before_traces_still_serves(api):
+    client, _, db = api
+    from app.ai.prompts import ANSWER_VERSION
+    from psycopg.types.json import Jsonb
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO ai_query_log (session_key, drivers, question, question_normalized, intent, tool_calls, "
+            "answer_markdown, grounding, model, fallback_used, input_tokens, output_tokens, latency_ms, ip_hash, "
+            "answer_version, persona) VALUES (11377, '{3}', %s, %s, 'lap_times', '[]', 'Old answer.', %s, "
+            "'gemini-3.8-flash', false, 1, 1, 1, 'x', %s, 'fan')",
+            (Q, "what was verstappen's best clean lap", Jsonb({"verified": True, "unverified_numbers": []}),
+             ANSWER_VERSION))
+    response = ask(client, Q, drivers=[3])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["cached"] is True and body["trace"] is None and body["grounding"]["checked"] is None
+
+
+def test_a_follow_up_sends_the_history_and_gets_its_own_cache_entry(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    ask(client, Q, drivers=[3])
+    history = [{"question": "Who won?", "answer": "Russell won."}]
+    model.script += [answer("Follow-up answer.")]
+    body = ask(client, Q, drivers=[3], history=history).json()
+    assert body["cached"] is False and model.requests == 3  # the same question with history is a new run
+    text = json.dumps(model.last["history"][0])
+    assert "Earlier in this conversation" in text and "Q: Who won?" in text and "A: Russell won." in text
+    assert body["trace"]["follow_ups"] == 1
+    again = ask(client, Q, drivers=[3], history=history).json()
+    assert again["cached"] is True and again["answer_markdown"] == "Follow-up answer."
+    with psycopg.connect(db) as conn:
+        keys = [r[0] for r in conn.execute("SELECT question_normalized FROM ai_query_log ORDER BY created_at")]
+    assert keys[0] == "what was verstappen's best clean lap"
+    assert re.fullmatch(r"what was verstappen's best clean lap \[after [0-9a-f]{16}\]", keys[1])
+
+
+def test_a_card_question_names_the_card_and_caches_per_card(api):
+    client, model, db = api
+    model.script += BEST_LAP
+    body = ask(client, Q, drivers=[3], card="result").json()
+    assert 'pressed "Ask about this" on the Result card' in body["trace"]["context"]
+    assert body["trace"]["card"] == "result"
+    with psycopg.connect(db) as conn:
+        assert conn.execute("SELECT question_normalized FROM ai_query_log").fetchone()[0].endswith(" [card result]")
+    assert ask(client, Q, drivers=[3], card="result").json()["cached"] is True
+    assert ask(client, Q, drivers=[3]).status_code == 503  # no card: another key, so a miss
+
+
+@pytest.mark.parametrize("extra", [{"history": [{"question": "q", "answer": "a"}] * 3},
+                                   {"history": [{"question": "q", "answer": "x" * 4001}]},
+                                   {"history": [{"question": "  ", "answer": "a"}]},
+                                   {"card": "weather"}])
+def test_history_and_card_are_capped(api, extra):
+    assert ask(api[0], "Why?", **extra).status_code == 422

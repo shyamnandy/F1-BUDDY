@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
                              declarations=declarations(), thinking_level=args.thinking, grounding_retry=True,
                              system_prompt=system_prompt(g.persona))
             started = time.perf_counter()
-            result = loop.run(g.question, context_block(ai, list(g.drivers)))
+            result = loop.run(g.question, context_block(ai, list(g.drivers)), list(g.history))
             if result.failure == "unavailable":
                 unavailable_in_a_row += 1
                 skip = {"date": datetime.now(UTC).isoformat(timespec="seconds"), "model": args.model, "qid": g.qid,

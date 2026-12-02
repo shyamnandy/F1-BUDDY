@@ -19,6 +19,8 @@ Phase 8 slice 1 (design: [docs/superpowers/specs/2026-11-30-phase8-frontend-desi
 - **Lap slider:** scrubs the race from lap 1 to the last; Safety Car, VSC and red-flag laps are shaded, with a legend. During a replay run of the session the dashboard follows the replay clock (polled every 2 s) until you scrub; **Follow replay** goes back to it.
 - **Assistant:** docked on the right from 1280 px; below that, a drawer (from 768 px) or a full-screen sheet, opened from the header. It answers as the current persona, lists that persona's example questions (a saved answer shows without using quota), and sends the page, the lap and the chosen drivers with each question. One question at a time; the free-tier notice sits under the question box.
 
+- **Assistant, in depth:** answers stream in (`POST /api/ai/query/stream`) with live progress. **Behind this answer** shows the answer's `trace` as a pipeline (question and context, tools chosen, tools run, answer written, numbers checked, cached and logged). Follow-ups send up to the last two answers as context; **New topic** drops them. Each dashboard card has an **Ask about this** button. The header's **Overview / Assistant** links switch between the dashboard and `/assistant`, a full page where the docked panel is replaced by a conversation card, an inspector column for the chosen answer, and a "What the assistant can use" list of the 15 tools. The conversation is the same on both.
+
 If the first request takes more than 3 s, the frame says the free backend is waking up.
 
 **Overview** (slice 1):

@@ -30,7 +30,7 @@ describe("TeammateBattlesCard", () => {
     renderApp("/", <LocationProbe />);
 
     const card = await screen.findByRole("region", { name: "Teammate battles" });
-    const rows = await within(card).findAllByRole("button");
+    const rows = await within(card).findAllByRole("button", { name: /^(?!Ask the assistant)/ });
     expect(rows[0]).toHaveTextContent("OCO");
     expect(rows[0]).toHaveTextContent("BEA");
     expect(rows[0]).toHaveTextContent("0.740 s apart");

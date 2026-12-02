@@ -60,7 +60,8 @@ def test_every_tool_of_the_spec_is_declared_with_a_schema():
     names = {d["name"] for d in declarations()}
     assert names == {"get_lap_times", "compare_drivers", "analyze_lap", "analyze_speed", "analyze_braking",
                      "analyze_throttle", "analyze_rpm", "get_anomalies", "analyze_race_event", "lookup_knowledge",
-                     "get_race_result", "get_running_order", "get_race_control"}
+                     "get_race_result", "get_running_order", "get_race_control", "get_circuit_profile",
+                     "get_sector_benchmark"}
     for d in declarations():
         assert d["type"] == "function" and d["parameters"]["type"] == "object" and len(d["description"]) > 40
         assert set(d["parameters"]["required"]) <= set(d["parameters"]["properties"])
@@ -256,3 +257,57 @@ def test_a_penalty_for_ignoring_blue_flags_is_not_hidden_with_the_blue_flags(env
 
 def test_a_lap_beyond_the_race_is_an_error_result(env):
     assert error(env, "get_running_order", lap=60)["error"] == "unavailable"
+
+
+# ------------------------------------------------------------------ circuit profile and sector benchmark
+
+def test_the_circuit_profile_uses_the_fastest_clean_lap_and_finds_the_long_straight(env):
+    r = call(env, "get_circuit_profile")
+    assert r["reference"]["lap_time_s"] == min(c.lap_duration for c in env.ai.classes if c.clean and c.lap_duration)
+    assert sum(r["counts"].values()) == len(r["corners"]) > 5  # nine braking zones; no corner map, so "Zone N"
+    assert all(c["label"] for c in r["corners"]) and r["counts"]["slow"] > r["counts"]["fast"]
+    assert r["longest_straight"]["length_m"] > 1000  # Baku's long run to Turn 1
+    assert all(s["length_m"] >= 300 for s in r["straights"])
+    assert r["evidence"] == {"lap": r["reference"]["lap"], "driver": r["reference"]["acronym"]}
+    assert r["speed_classes"]["medium"] == "120 to 200 km/h"
+
+
+def test_the_circuit_profile_of_a_driver_uses_that_drivers_fastest_clean_lap(env):
+    r = call(env, "get_circuit_profile", driver="VER")
+    assert (r["reference"]["acronym"], r["reference"]["lap"], r["reference"]["lap_time_s"]) == ("VER", 30, 107.29)
+    assert call(env, "get_circuit_profile", driver="RUS", lap=30)["reference"]["lap"] == 30
+
+
+def test_a_lap_without_a_driver_is_refused(env):
+    assert error(env, "get_circuit_profile", lap=20)["error"] == "unavailable"
+
+
+def test_the_sector_benchmark_matches_the_sectors_endpoint(env, recorded_race_db):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    with TestClient(create_app(recorded_race_db, ai_client=None)) as client:
+        endpoint = client.get("/api/sessions/11377/sectors").json()
+    r = call(env, "get_sector_benchmark")
+    assert r["field_best"] == [{"sector": b["sector"], "time_s": b["time_s"], "acronym": b["acronym"]}
+                               for b in endpoint["field_best"]]
+    assert r["field_ideal_lap_s"] == round(sum(b["time_s"] for b in r["field_best"]), 3)
+    assert r["field_size"] == sum(1 for d in endpoint["drivers"] if any(b is not None for b in d["best"]))
+
+
+def test_a_chosen_driver_gets_ranks_and_gaps_to_the_field_best(env):
+    best = call(env, "get_sector_benchmark")["field_best"][0]
+    out = call(env, "get_sector_benchmark", drivers=[best["acronym"], "VER"])
+    holder, ver = out["drivers"]
+    first = holder["sectors"][0]
+    assert (first["sector"], first["best_s"], first["rank"], first["behind_field_best_s"]) == (
+        1, best["time_s"], 1, 0.0)
+    assert all(s["rank"] >= 1 and s["behind_field_best_s"] >= 0 for s in ver["sectors"])
+    assert ver["top_speed_rank"] >= 1 and "leaders" not in out
+
+
+def test_without_drivers_the_benchmark_lists_the_top_three(env):
+    leaders = call(env, "get_sector_benchmark")["leaders"]
+    assert set(leaders) == {"sector_1", "sector_2", "sector_3", "top_speed"}
+    assert all(len(v) == 3 for v in leaders.values())
+    assert [x["best_s"] for x in leaders["sector_1"]] == sorted(x["best_s"] for x in leaders["sector_1"])

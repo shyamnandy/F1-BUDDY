@@ -6,6 +6,13 @@ Replays a historical Formula 1 race from OpenF1 through Kafka into Postgres, the
 
 The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_Intelligence_Master_Prompt_v2.md), and what was verified against real data is in [docs/verification-notes.md](docs/verification-notes.md).
 
+## The AI assistant
+
+- **Streaming:** `POST /api/ai/query/stream` answers as server-sent events: `step` (live progress: context, model, tools, grounding), then `answer` (the same object as `POST /api/ai/query`), or `error` if something fails after the stream has begun. A saved example answer is shown without calling the model.
+- **Behind this answer:** every answer carries a `trace` (`timeline` of timed steps, `context`, `follow_ups`, `card`, `run_ms`), stored in `ai_query_log.trace` (migration 0009) and shown as a six-stage pipeline.
+- **Follow-ups** send up to the last two answers as context; **Ask about this** on each dashboard card asks about that card; **/assistant** is the full page with an inspector and the list of 15 tools it can use.
+- Screenshots: [docked trace](docs/screenshots/phase8-ai-trace.png), [full page](docs/screenshots/phase8-ai-fullpage.png), [dark](docs/screenshots/phase8-ai-fullpage-dark.png), [phone](docs/screenshots/phase8-ai-mobile.png).
+
 ## Local development
 
 You need **Docker Desktop** and **Python 3.11+**. The Python services and their tests run inside Docker, so nothing else needs installing.

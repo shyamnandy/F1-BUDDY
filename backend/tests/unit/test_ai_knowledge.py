@@ -8,10 +8,10 @@ from pydantic import ValidationError
 from app.ai.knowledge import TOPICS, KnowledgeArgs, load_topic, lookup_knowledge
 
 EXPECTED = {"tyres", "race_control", "vehicle_dynamics", "weather_and_track", "pit_strategy", "regulations_2026",
-            "data_limitations"}
+            "data_limitations", "classification_and_penalties", "glossary"}
 
 
-def test_the_seven_topics_of_the_spec_exist():
+def test_the_nine_topics_exist():
     assert set(TOPICS) == EXPECTED
 
 

@@ -83,3 +83,27 @@ export function stubDevice(prefersDark: boolean) {
     },
   };
 }
+
+/** A `text/event-stream` Response of raw text, split into two chunks in the middle of a frame. */
+export function sseText(text: string): Response {
+  const bytes = new TextEncoder().encode(text);
+  const cut = Math.floor(bytes.length / 2);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.slice(0, cut));
+      controller.enqueue(bytes.slice(cut));
+      controller.close();
+    },
+  });
+  return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+/** The streaming endpoint's answer: `event: <name>
+data: <json>
+
+` for each frame. */
+export const sse = (frames: [string, unknown][]): Response =>
+  sseText(frames.map(([event, data]) => `event: ${event}
+data: ${JSON.stringify(data)}
+
+`).join(""));

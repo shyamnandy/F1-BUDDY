@@ -1,8 +1,10 @@
 """Driver references resolve through the session roster (spec §11.3); ambiguity is an error, never a guess."""
 
+from types import SimpleNamespace
+
 import pytest
 
-from app.ai.context import DriverRefError, RosterEntry, resolve_driver
+from app.ai.context import CARDS, DriverRefError, RosterEntry, context_block, resolve_driver
 
 ROSTER = [
     RosterEntry(3, "VER", "Max VERSTAPPEN", "Max", "Verstappen", "M VERSTAPPEN", "Red Bull Racing"),
@@ -30,3 +32,39 @@ def test_an_ambiguous_reference_asks_rather_than_guesses():
 def test_unknown_references_say_so(ref, message):
     with pytest.raises(DriverRefError, match=message):
         resolve_driver(ref, ROSTER)
+
+
+def fake_ai():
+    return SimpleNamespace(session={"session_key": 1, "year": 2026, "location": "X", "session_name": "Race"},
+                           roster=ROSTER, periods=[], classes=[], analytics=SimpleNamespace(laps=[]), lap_count=50)
+
+
+def test_the_card_line_names_the_card_and_what_it_shows():
+    text = context_block(fake_ai(), card="positions")
+    assert 'The user pressed "Ask about this" on the Positions card, which shows each driver' in text
+    assert text.index("pressed") < text.index("Known limitations")
+
+
+def test_no_card_means_no_card_line():
+    assert "Ask about this" not in context_block(fake_ai())
+
+
+def test_every_card_id_has_a_title_and_a_description():
+    assert set(CARDS) == {"takeaways", "result", "race_story", "running_order", "positions", "gaps", "highlights",
+                          "tyre_strategy", "teammates", "sectors", "speed_trace"}
+    assert all(title and what for title, what in CARDS.values())
+
+
+def test_the_official_podium_line_names_the_top_three_and_nothing_else():
+    ai = fake_ai()
+    ai.podium = [(1, "RUS", "George Russell"), (2, "VER", "Max Verstappen"), (3, "HAD", "Isack Hadjar")]
+    text = context_block(ai)
+    assert "Official podium: 1 RUS George Russell, 2 VER Max Verstappen, 3 HAD Isack Hadjar." in text
+    assert text.index("Official podium") < text.index("Known limitations")
+
+
+def test_no_classification_means_no_podium_line():
+    assert "Official podium" not in context_block(fake_ai())
+    ai = fake_ai()
+    ai.podium = []
+    assert "Official podium" not in context_block(ai)

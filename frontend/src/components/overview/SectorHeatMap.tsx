@@ -8,6 +8,7 @@ import { useState } from "react";
 import type { SectorDriver, Sectors } from "../../api/types";
 import { useSectors } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
@@ -129,7 +130,7 @@ export function SectorHeatMap() {
     );
   }
   return (
-    <Card title="Sector times" subtitle="Best of each driver's representative laps"
+    <Card title="Sector times" actions={<AskAboutThis card="sectors" />} subtitle="Best of each driver's representative laps"
       provenance={<Badge tone="official">Official</Badge>}>
       {body}
     </Card>

@@ -6,7 +6,7 @@ import type { AiAnswer, AiExamples } from "../src/api/types";
 import { AnswerView } from "../src/components/assistant/AnswerView";
 import { pageOf, type Turn } from "../src/state/assistant";
 import * as fx from "./api-fixtures";
-import { renderApp, stubApi, type Routes } from "./helpers";
+import { renderApp, sse, stubApi, type Routes } from "./helpers";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -15,7 +15,7 @@ const apiError = (status: number, code: string, message: string) =>
 
 const QUOTA = "AI quota reached for today; it resets at midnight Pacific time (about 12:30–1:30 PM IST).";
 const BUSY = "The AI model is busy right now (per-minute limit). Try again in a minute.";
-const THINKING = "Thinking… usually 5–20 s";
+const SENDING = "Sending your question…";
 
 const examplesEngineer = {
   session_key: 11377, persona: "engineer",
@@ -32,7 +32,11 @@ const routes: Routes = {
   "/api/replay/status": fx.replayStatus,
   "/api/ai/examples": async (_body: unknown, url: URL) =>
     json(url.searchParams.get("persona") === "engineer" ? examplesEngineer : fx.examplesFan),
-  "POST /api/ai/query": fx.aiAnswer,
+  "POST /api/ai/query/stream": async () => sse([
+    ["step", { step: "context" }],
+    ["step", { step: "model", call: 1, model: "gemini-3.5-flash-lite", after_tools: false }],
+    ["answer", fx.aiAnswer],
+  ]),
 };
 
 /** A window at least as wide as the docked layout (xl), or narrower (the drawer and the sheet). */
@@ -60,7 +64,7 @@ async function dockedPanel(extra: Routes = {}) {
   return { ...api, panel, box };
 }
 
-const posts = (calls: string[]) => calls.filter((call) => call === "POST /api/ai/query");
+const posts = (calls: string[]) => calls.filter((call) => call === "POST /api/ai/query/stream");
 
 // A second, older race to switch to (the API lists the newest first).
 const older = {
@@ -148,17 +152,57 @@ describe("the assistant panel", () => {
       "Max Verstappen finished second, 0.196 s behind.");
     expect(within(log).getByText("as Fan · gemini-3.5-flash-lite")).toBeInTheDocument();
 
-    const evidence = within(log).getByText("Evidence").closest("details")!;
-    expect(within(evidence).getByText("Race result")).toBeInTheDocument();
+    const behind = within(log).getByText("Behind this answer").closest("details")!;
+    expect(within(behind).getAllByText("Race result").length).toBeGreaterThan(0);
+    expect(within(behind).getByText("All 4 numbers were found in the data the tools and the race context provided")).toBeInTheDocument();
     const limitations = within(log).getByText("Limitations").closest("details")!;
     expect(within(limitations).getByText(fx.aiAnswer.limitations[1])).toBeInTheDocument();
-    expect(within(panel).queryByText(THINKING)).toBeNull();
+    expect(within(panel).queryByText(SENDING)).toBeNull();
+  });
+
+  it("shows live steps and the elapsed time while waiting", async () => {
+    // Only the clock is faked, so the interval is under test control and typing still works.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      let stream: ReadableStreamDefaultController<Uint8Array> = undefined as never;
+      const frame = (event: string, data: unknown) =>
+        new TextEncoder().encode(`event: ${event}
+data: ${JSON.stringify(data)}
+
+`);
+      const { panel, box } = await dockedPanel({
+        "POST /api/ai/query/stream": async () => new Response(
+          new ReadableStream<Uint8Array>({ start(c) { stream = c; } }),
+          { status: 200, headers: { "Content-Type": "text/event-stream" } }),
+      });
+
+      await userEvent.type(box, "Who won?{Enter}");
+      expect(await within(panel).findAllByText(SENDING)).not.toHaveLength(0);
+      expect(within(panel).getByText("0 s")).toBeInTheDocument();
+
+      await act(async () => {
+        stream.enqueue(frame("step", { step: "context" }));
+        stream.enqueue(frame("step", { step: "tools", tools: ["get_lap_times", "get_race_result"] }));
+        await Promise.resolve();
+      });
+      const current = await within(panel).findAllByText("Running Lap times and Race result");
+      // the list, plus the one live region that holds only the current step
+      expect(current).toHaveLength(2);
+      expect(within(panel).getAllByText("Reading the race context")).toHaveLength(1);
+      expect(current.filter((el) => el.closest("[aria-live]"))).toHaveLength(1);
+
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(within(panel).getByText("3 s")).toBeInTheDocument();
+      stream.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("explains quota and busy errors", async () => {
     let n = 0;
     const { panel, box } = await dockedPanel({
-      "POST /api/ai/query": async () => (n++ === 0 ? apiError(429, "ai_quota", QUOTA) : apiError(429, "ai_busy", BUSY)),
+      "POST /api/ai/query/stream": async () => (n++ === 0 ? apiError(429, "ai_quota", QUOTA) : apiError(429, "ai_busy", BUSY)),
     });
 
     await userEvent.type(box, "Who won?{Enter}");
@@ -171,7 +215,7 @@ describe("the assistant panel", () => {
 
   it("says when the API can't be reached", async () => {
     const { panel, box } = await dockedPanel({
-      "POST /api/ai/query": async () => { throw new TypeError("Failed to fetch"); },
+      "POST /api/ai/query/stream": async () => { throw new TypeError("Failed to fetch"); },
     });
 
     await userEvent.type(box, "Who won?{Enter}");
@@ -182,14 +226,14 @@ describe("the assistant panel", () => {
 
   it("does not send twice while an answer is pending", async () => {
     // Review Focus 3: a slow answer (or a backend waking up) must not let a second question through.
-    const { panel, box, calls } = await dockedPanel({ "POST /api/ai/query": () => new Promise<Response>(() => {}) });
+    const { panel, box, calls } = await dockedPanel({ "POST /api/ai/query/stream": () => new Promise<Response>(() => {}) });
 
     await userEvent.type(box, "Who won?{Enter}");
-    const thinking = await within(panel).findByText(THINKING);
-    expect(thinking.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+    const [waiting] = await within(panel).findAllByText(SENDING);
+    expect(waiting).toBeInTheDocument();
 
     await userEvent.type(box, "And who was second?{Enter}");
-    await userEvent.click(screen.getByRole("button", { name: "Ask the assistant about this card" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask the assistant about Running order" }));
 
     expect(posts(calls)).toHaveLength(1);
     expect(box).toHaveValue("And who was second?");  // kept for when the answer arrives
@@ -200,15 +244,15 @@ describe("the assistant panel", () => {
     // Review Focus 5: switching persona while an answer is on its way doesn't relabel it.
     let resolve: (response: Response) => void = () => {};
     const { panel, box, posted } = await dockedPanel({
-      "POST /api/ai/query": () => new Promise<Response>((r) => { resolve = r; }),
+      "POST /api/ai/query/stream": () => new Promise<Response>((r) => { resolve = r; }),
     });
 
     await userEvent.type(box, "Who won?{Enter}");
-    await within(panel).findByText(THINKING);
+    await within(panel).findAllByText(SENDING);
     await userEvent.click(screen.getByRole("radio", { name: "Race Engineer" }));
     expect(within(panel).getByText("Answering as: Race Engineer")).toBeInTheDocument();
 
-    resolve(json(fx.aiAnswer));
+    resolve(sse([["answer", fx.aiAnswer]]));
 
     expect(await within(panel).findByText("as Fan · gemini-3.5-flash-lite")).toBeInTheDocument();
     expect(posted[0]).toMatchObject({ persona: "fan" });
@@ -231,24 +275,24 @@ describe("the assistant panel", () => {
     // I3: a slow answer about the old race must not land under the new one, nor hold up a question about it.
     const answers: ((response: Response) => void)[] = [];
     const { panel, box, posted } = await dockedPanel({
-      ...twoRaces, "POST /api/ai/query": () => new Promise<Response>((r) => { answers.push(r); }),
+      ...twoRaces, "POST /api/ai/query/stream": () => new Promise<Response>((r) => { answers.push(r); }),
     });
     await userEvent.type(box, "Who won?{Enter}");
-    await within(panel).findByText(THINKING);
+    await within(panel).findAllByText(SENDING);
 
     await switchToOlderRace(panel);
-    expect(within(panel).queryByText(THINKING)).toBeNull();
+    expect(within(panel).queryByText(SENDING)).toBeNull();
     await userEvent.type(box, "Who was second?{Enter}");
     await waitFor(() => expect(posted).toHaveLength(2));
     expect(posted[1]).toMatchObject({ session_key: 9158, question: "Who was second?" });
 
-    answers[0](json(fx.aiAnswer));  // the old race's answer arrives late
+    answers[0](sse([["answer", fx.aiAnswer]]));  // the old race's answer arrives late
     await act(() => new Promise((settled) => setTimeout(settled, 50)));
     const log = within(panel).getByRole("log", { name: "Conversation" });
     expect(within(log).queryByText("Numbers checked against the data")).toBeNull();
-    expect(within(panel).getByText(THINKING)).toBeInTheDocument();  // still waiting for the new race's answer
+    expect(within(panel).getAllByText(SENDING).length).toBeGreaterThan(0);  // still waiting for the new race's answer
 
-    answers[1](json(fx.aiAnswer));
+    answers[1](sse([["answer", fx.aiAnswer]]));
     expect(await within(log).findByText("Numbers checked against the data")).toBeInTheDocument();
     expect(within(log).queryByText("Who won?")).toBeNull();
     expect(within(log).getAllByText("Numbers checked against the data")).toHaveLength(1);
@@ -275,11 +319,31 @@ describe("the assistant panel", () => {
   it("asks about the running order from its card", async () => {
     const { panel, posted } = await dockedPanel();
 
-    await userEvent.click(screen.getByRole("button", { name: "Ask the assistant about this card" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask the assistant about Running order" }));
 
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toMatchObject({ question: "Explain the running order at lap 30.", at_lap: 30 });
+    expect(posted[0]).toMatchObject({ question: "Explain the running order at lap 30.", at_lap: 30, card: "running_order" });
     expect(await within(panel).findByText("Numbers checked against the data")).toBeInTheDocument();
+  });
+
+  it("keeps one live region mounted so the first step is announced, and Clear works while pending", async () => {
+    const { panel, box } = await dockedPanel({ "POST /api/ai/query/stream": () => new Promise<Response>(() => {}) });
+    const regions = () => panel.querySelectorAll("[aria-live]");
+    expect(regions()).toHaveLength(1);
+    const region = regions()[0];
+    expect(region).toHaveTextContent("");
+
+    await userEvent.type(box, "Who won?{Enter}");
+    await within(panel).findAllByText(SENDING);
+    expect(regions()).toHaveLength(1);
+    expect(regions()[0]).toBe(region);  // the same element, so the change is announced
+    expect(region).toHaveTextContent(SENDING);
+
+    const clear = within(panel).getByRole("button", { name: "Clear conversation" });
+    expect(clear).toBeEnabled();
+    await userEvent.click(clear);
+    expect(within(panel).queryByText("Who won?")).toBeNull();
+    expect(region).toHaveTextContent("");
   });
 
   it("clears the conversation and brings the examples back", async () => {
@@ -362,7 +426,8 @@ describe("pageOf", () => {
 
 describe("AnswerView", () => {
   const turn = (answer: Partial<AiAnswer>): Turn => ({
-    id: "1", question: "Q", persona: "engineer", status: "done", answer: { ...fx.aiAnswer, ...answer },
+    id: "1", question: "Q", persona: "engineer", status: "done", steps: [], startedAt: 0,
+    answer: { ...fx.aiAnswer, ...answer },
   });
 
   it("flags numbers it couldn't check and answers from the cache", () => {
@@ -386,9 +451,18 @@ describe("AnswerView", () => {
 
     expect(screen.getByText("The model's reply was blocked, so there's no answer to show.")).toBeInTheDocument();
     expect(screen.queryByText("Numbers checked against the data")).toBeNull();
-    const evidence = screen.getByText("Evidence").closest("details")!;
-    expect(within(evidence).getByText("Race result")).toBeInTheDocument();
-    expect(within(evidence).getByText("Driver comparison")).toBeInTheDocument();
-    expect(within(evidence).getByText("get stint summary")).toBeInTheDocument();
+    const behind = screen.getByText("Behind this answer").closest("details")!;
+    expect(within(behind).getAllByText("Race result").length).toBeGreaterThan(0);
+    expect(within(behind).getAllByText("Driver comparison").length).toBeGreaterThan(0);
+    expect(within(behind).getAllByText("get stint summary").length).toBeGreaterThan(0);
+  });
+
+  it("offers the inspector instead of the fold when asked to", async () => {
+    const onInspect = vi.fn();
+    render(<AnswerView onInspect={onInspect} turn={turn({})} />);
+
+    expect(document.querySelector("details summary")?.textContent).not.toBe("Behind this answer");
+    await userEvent.click(screen.getByRole("button", { name: "Behind this answer" }));
+    expect(onInspect).toHaveBeenCalledTimes(1);
   });
 });

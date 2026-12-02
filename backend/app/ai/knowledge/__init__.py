@@ -16,7 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 Topic = Literal["tyres", "race_control", "vehicle_dynamics", "weather_and_track", "pit_strategy", "regulations_2026",
-                "data_limitations"]
+                "data_limitations", "classification_and_penalties", "glossary"]
 TOPICS: tuple[str, ...] = Topic.__args__
 DIRECTORY = Path(__file__).resolve().parent
 NOTE = ("Background knowledge: context, not a measurement. Use it only to suggest a possible explanation, "

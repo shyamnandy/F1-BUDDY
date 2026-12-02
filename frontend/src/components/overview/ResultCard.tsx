@@ -8,6 +8,7 @@ import type { SessionResult } from "../../api/types";
 import { useResults } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { teamColour } from "../../utils/format";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
@@ -110,5 +111,5 @@ export function ResultCard() {
       </div>
     );
   }
-  return <Card title="Result" provenance={<Badge tone="official">Official</Badge>}>{body}</Card>;
+  return <Card title="Result" actions={<AskAboutThis card="result" />} provenance={<Badge tone="official">Official</Badge>}>{body}</Card>;
 }

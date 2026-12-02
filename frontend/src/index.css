@@ -15,6 +15,8 @@
   --green: #248A3D; --amber: #B25000; --red: #D70015; --tyre-hard: #FFFFFF; --tyre-hard-ring: #C7C7CC;
   /* Heat-map ramp end: 3.2:1 against the card, 5.2:1 for --fg text on it (sector heat map). */
   --heat: #DE6F59;
+  /* "Behind this answer" timing bar, tool steps: 5.0:1 against the card. */
+  --trace-tools: #2F6ECF;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -23,6 +25,7 @@
   --accent: #FF4F2E; --accent-ink: #FF4F2E; --accent-fill: #C2361F; --shadow: none;
   --green: #30D158; --amber: #FFD60A; --red: #FF453A; --tyre-hard: #ECEEF1; --tyre-hard-ring: #3A414D;
   --heat: #A6503F;  /* 3.2:1 against the card, 4.7:1 for --fg text on it */
+  --trace-tools: #5E9BFF;  /* 6.4:1 against the card */
 }
 :root { --tyre-soft: #FF3B3B; --tyre-medium: #FFD12E; --tyre-inter: #43B047; --tyre-wet: #2F6ECF; --sc: #F2C230; }
 @theme inline {
@@ -30,7 +33,7 @@
   --color-card: var(--card); --color-card-line: var(--card-line); --color-seg: var(--seg); --color-seg-on: var(--seg-on);
   --color-strip: var(--strip); --color-bubble: var(--bubble); --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink); --color-accent-fill: var(--accent-fill);
-  --color-green: var(--green); --color-amber: var(--amber); --color-red: var(--red); --color-sc: var(--sc);
+  --color-green: var(--green); --color-amber: var(--amber); --color-red: var(--red); --color-sc: var(--sc); --color-trace-tools: var(--trace-tools);
   --shadow-card: var(--shadow);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }

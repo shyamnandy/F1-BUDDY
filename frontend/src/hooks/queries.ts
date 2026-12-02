@@ -1,9 +1,9 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
-import { apiGet, apiPost } from "../api/client";
+import { apiGet, apiStream } from "../api/client";
 import type {
-  AiAnswer, AiExamples, AiQuery, Driver, Health, Lap, Persona, RaceProgress, RaceState, RaceStory, ReplayStatus,
-  RunStatus, Sectors, SessionDetail, SessionList, SessionResult, Takeaways, Telemetry,
+  AiAnswer, AiExamples, AiQuery, Driver, Health, Lap, Persona, ProgressEvent, RaceProgress, RaceState, RaceStory,
+  ReplayStatus, RunStatus, Sectors, SessionDetail, SessionList, SessionResult, Takeaways, Telemetry,
 } from "../api/types";
 
 const STATUS_POLL_MS = 5000;
@@ -79,8 +79,12 @@ export const useAiExamples = (sessionKey: number | undefined, persona: Persona) 
     enabled: sessionKey !== undefined,
   });
 
+/** Asks the assistant; `onStep` hears each pipeline step while the answer is being made. */
 export const useAskAssistant = () =>
-  useMutation({ mutationFn: (query: AiQuery) => apiPost<AiAnswer>("/api/ai/query", query) });
+  useMutation({
+    mutationFn: ({ query, onStep }: { query: AiQuery; onStep(event: ProgressEvent): void }) =>
+      apiStream<AiAnswer>("/api/ai/query/stream", query, onStep),
+  });
 
 export const useHealth = () =>
   useQuery({ queryKey: ["health"], queryFn: () => apiGet<Health>("/health"), refetchInterval: STATUS_POLL_MS });

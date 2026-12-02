@@ -139,6 +139,22 @@ python scripts/dev.py ai-examples --session 11377 --persona fan --cloud
 python scripts/dev.py ai-examples --session 11377 --persona engineer --cloud
 ```
 
+Deploying the AI assistant slice, in this order:
+
+1. **Migrate before pushing.** Run `python scripts/dev.py migrate --cloud`. Migration 0009 adds the nullable `ai_query_log.trace` column; it is additive and safe for the old code. Without it, the new code returns 500 on every AI query and on `/api/ai/examples`, because it reads and writes `trace`. Nothing on Render runs migrations.
+2. **Push** and wait for the Render deploy. (Vercel may finish first; until Render does, the new frontend gets a 404 on `/api/ai/query/stream`.)
+3. **Regenerate the cloud examples for both personas**, so the saved answers carry traces:
+   ```
+   python scripts/dev.py ai-examples --session 11377 --persona fan --cloud
+   python scripts/dev.py ai-examples --session 11377 --persona engineer --cloud
+   ```
+   Until this finishes, the saved v3 answers are hidden (`ANSWER_VERSION` is 4): examples show no "Saved answer" badge and clicking one calls the model live.
+4. **Smoke test the stream** (uses a little model quota):
+   ```
+   curl -N -X POST https://f1-buddy.onrender.com/api/ai/query/stream -H "Content-Type: application/json" -H "Origin: https://f1-buddy.vercel.app" -d "{\"session_key\":11377,\"question\":\"Who won the race?\"}"
+   ```
+   Expect a few `event: step` frames arriving spaced out over time, then one `event: answer` frame with the answer JSON, and an `access-control-allow-origin: https://f1-buddy.vercel.app` header (add `-i` to see headers). If everything arrives at once at the end, something is buffering the stream.
+
 The backfill uses its own producer ID (`producer-backfill`), so a restart of the Render worker never marks it INTERRUPTED. Check progress at `https://<service>.onrender.com/api/replay/status`. Replays started from the dashboard run on Render's producer worker instead. That works for driver subsets; for a full grid, prefer the laptop.
 
 ---

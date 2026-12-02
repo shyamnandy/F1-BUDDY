@@ -1,6 +1,6 @@
 // Shapes copied from the real API responses for session 11377 (backend/app/schemas/api.py and ai.py).
 import type {
-  AiAnswer, AiExamples, RaceProgress, RaceState, RaceStory, Sectors, SessionDetail, SessionResult, Takeaways,
+  AiAnswer, AiExamples, AnswerTrace, RaceProgress, RaceState, RaceStory, Sectors, SessionDetail, SessionResult, Takeaways,
 } from "../src/api/types";
 
 export const sessions = {
@@ -103,6 +103,25 @@ export const raceState30 = {
   },
 } satisfies RaceState;
 
+// The pipeline timeline of a two-call answer (the trace the stream's final answer carries).
+export const answerTrace = {
+  timeline: [
+    { step: "context", at_ms: 0, ms: 180, detail: {} },
+    { step: "model", at_ms: 181, ms: 2100,
+      detail: { call: 1, model: "gemini-3.8-flash", after_tools: false, outcome: "tools", input_tokens: 700,
+                output_tokens: 20 } },
+    { step: "tools", at_ms: 2282, ms: 340, detail: { tools: ["get_race_result"], errors: 0 } },
+    { step: "model", at_ms: 2623, ms: 3100,
+      detail: { call: 2, model: "gemini-3.8-flash", after_tools: true, outcome: "answer", input_tokens: 1200,
+                output_tokens: 80 } },
+    { step: "grounding", at_ms: 5724, ms: 2, detail: { checked: 1, unverified: [] } },
+  ],
+  context: "Session: 2026 Baku Race, lap 30.",
+  follow_ups: 0,
+  card: null,
+  run_ms: null,
+} satisfies AnswerTrace;
+
 // GET /api/ai/examples?session_key=11377&persona=fan, with the first answer saved ahead of time.
 export const examplesFan = {
   session_key: 11377, persona: "fan",
@@ -110,7 +129,12 @@ export const examplesFan = {
     { segment: "Result and podium", question: "Who won the race, and by how much?",
       saved: { answer_markdown: "**What happened:** George Russell won by 0.196 s.",
                answered_at: "2026-11-30T09:12:44Z", model: "gemini-3.5-flash-lite",
-               limitations: ["Gaps are to the winner at the finish; lapped cars show laps down in gap_text."] } },
+               limitations: ["Gaps are to the winner at the finish; lapped cars show laps down in gap_text."],
+               tool_calls: [{ name: "get_race_result", arguments: {}, duration_ms: 38, is_error: false,
+                              data_used: { results: 22 }, error: null }],
+               grounding: { verified: true, unverified_numbers: [], checked: 4 },
+               usage: { input_tokens: 2140, output_tokens: 96 }, fallback_used: false,
+               trace: answerTrace } },
     { segment: "The race story", question: "What were the key moments of this race?", saved: null },
   ],
 } satisfies AiExamples;
@@ -121,7 +145,7 @@ const RESULT_LIMITATIONS = [
   "Positions are the official classification, so any time penalties are already applied.",
 ];
 
-// POST /api/ai/query: built from the AiAnswer model (no live call, so no quota spent).
+// POST /api/ai/query/stream (its final "answer" frame): built from the AiAnswer model (no live call, so no quota spent).
 export const aiAnswer = {
   answer_markdown: "**What happened:** George Russell won the race by 0.196 s.\n\n"
     + "- Max Verstappen finished second, 0.196 s behind.\n"
@@ -149,13 +173,15 @@ export const aiAnswer = {
   }],
   evidence: [{ tool: "get_race_result", source: RESULT_SOURCE }],
   limitations: RESULT_LIMITATIONS,
-  grounding: { verified: true, unverified_numbers: [] },
+  grounding: { verified: true, unverified_numbers: [], checked: 4 },
   usage: { input_tokens: 2140, output_tokens: 96, model_calls: 2 },
   model: "gemini-3.5-flash-lite",
   fallback_used: false,
   cached: false,
   cached_at: null,
   persona: "fan",
+  latency_ms: 5726,
+  trace: answerTrace,
 } satisfies AiAnswer;
 
 // ---- Phase 8 slice 2A: real responses for session 11377, trimmed (progress and sectors to a few cars).

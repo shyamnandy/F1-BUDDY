@@ -10,7 +10,23 @@ from pydantic import BaseModel, Field, field_validator
 MAX_QUESTION = 500
 
 Persona = Literal["fan", "engineer"]
+CardId = Literal["takeaways", "result", "race_story", "running_order", "positions", "gaps", "highlights",
+                 "tyre_strategy", "teammates", "sectors", "speed_trace"]
 Page = Literal["overview", "driver", "compare", "anomalies", "replay", "assistant"]
+
+
+class HistoryTurn(BaseModel):
+    """An earlier question and answer of this conversation: context for a follow-up, never evidence."""
+
+    question: str = Field(min_length=1, max_length=MAX_QUESTION)
+    answer: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("question")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("the question is empty")
+        return value.strip()
 
 
 class AiQuery(BaseModel):
@@ -21,6 +37,8 @@ class AiQuery(BaseModel):
     persona: Persona = "fan"
     page: Page | None = None
     at_lap: int | None = Field(None, ge=1, le=200)
+    history: list[HistoryTurn] = Field(default_factory=list, max_length=2)
+    card: CardId | None = None
 
     @field_validator("question")
     @classmethod
@@ -41,6 +59,24 @@ class ToolCall(BaseModel):
 class Grounding(BaseModel):
     verified: bool
     unverified_numbers: list[str]
+    checked: int | None = None  # how many numbers in the answer were looked up; None for answers logged before this
+
+
+class TimelineStep(BaseModel):
+    step: Literal["context", "model", "tools", "grounding", "regenerate", "switch", "wait"]
+    at_ms: int
+    ms: int
+    detail: dict[str, Any] = Field(default_factory=dict)
+
+
+class Trace(BaseModel):
+    """How an answer was made, for "Behind this answer"."""
+
+    timeline: list[TimelineStep]
+    context: str | None = None
+    follow_ups: int = 0
+    card: str | None = None
+    run_ms: int | None = None
 
 
 class AiAnswer(BaseModel):
@@ -57,6 +93,19 @@ class AiAnswer(BaseModel):
     cached: bool
     cached_at: datetime | None
     persona: str
+    latency_ms: int = Field(description="This request's wall time, a cache hit included")
+    trace: Trace | None
+
+
+class ToolCallBrief(BaseModel):
+    """A tool call without its (large) result."""
+
+    name: str
+    arguments: dict[str, Any]
+    duration_ms: int
+    is_error: bool
+    data_used: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = None
 
 
 class SavedAnswer(BaseModel):
@@ -64,6 +113,11 @@ class SavedAnswer(BaseModel):
     answered_at: datetime
     model: str | None
     limitations: list[str]
+    tool_calls: list[ToolCallBrief]
+    grounding: Grounding
+    usage: dict[str, int]
+    fallback_used: bool
+    trace: Trace | None
 
 
 class ExampleItem(BaseModel):

@@ -9,6 +9,8 @@ from collections import defaultdict
 from statistics import median
 from typing import Any
 
+from app.analytics.race_periods import RacePeriod
+
 SECTOR_KEYS = ("duration_sector_1", "duration_sector_2", "duration_sector_3")
 
 
@@ -51,3 +53,12 @@ def sector_summary(laps: list[dict[str, Any]], all_laps: list[dict[str, Any]] | 
             time_s, number = min(candidates)
             field_best.append({"sector": i + 1, "time_s": time_s, "driver_number": number})
     return {"drivers": drivers, "field_best": field_best}
+
+
+def race_sector_summary(laps: list[dict[str, Any]], pits: list[dict[str, Any]], periods: list[RacePeriod],
+                        total_laps: int) -> dict[str, Any]:
+    """The race's sector summary: racing laps only (see racing_laps), top speeds over every lap."""
+    period_laps = [(p.start_lap, total_laps if p.end_lap is None else p.end_lap)
+                   for p in periods if p.start_lap is not None]
+    pit_in = {(p["driver_number"], p["lap_number"]) for p in pits}
+    return sector_summary(racing_laps(laps, pit_in, period_laps), laps)

@@ -4,6 +4,7 @@
  */
 import { useDrivers, useResults, useSectors, useStory, useTakeaways } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
@@ -69,5 +70,5 @@ export function HighlightsCard() {
       </dl>
     );
   }
-  return <Card title="Highlights" subtitle="Each tile says where it comes from">{body}</Card>;
+  return <Card title="Highlights" actions={<AskAboutThis card="highlights" />} subtitle="Each tile says where it comes from">{body}</Card>;
 }

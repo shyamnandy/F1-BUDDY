@@ -4,6 +4,7 @@
  */
 import { ApiError } from "../api/client";
 import type { Driver, OrderEntry, RaceState } from "../api/types";
+import { AskAboutThis } from "../components/assistant/AskAboutThis";
 import { PipelineStatus } from "../components/PipelineStatus";
 import { RunningOrderCard } from "../components/race/RunningOrderCard";
 import { SpeedChart } from "../components/SpeedChart";
@@ -79,6 +80,7 @@ function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTrace
 
   return (
     <Card title="Speed trace" subtitle={driver && lap !== undefined ? `${driver.acronym} on lap ${lap}` : undefined}
+      actions={driver && lap !== undefined ? <AskAboutThis card="speed_trace" lap={lap} driver={driver.acronym} /> : undefined}
       className="min-w-0">
       {body}
     </Card>

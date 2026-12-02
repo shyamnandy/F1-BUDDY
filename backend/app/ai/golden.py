@@ -26,6 +26,7 @@ class Golden:
     notes: str = ""
     persona: str = "engineer"
     declines: bool = False  # out of scope: must decline without calling a tool
+    history: tuple[tuple[str, str], ...] = ()  # earlier (question, answer) turns, for follow-ups
 
 
 def any_of(*names: str) -> frozenset[str]:
@@ -74,6 +75,16 @@ GOLDEN = (
            declines=True),
     Golden(20, "What did Verstappen say on team radio after the race?", allow_no_tools=True, persona="fan",
            declines=True),
+    Golden(21, "What kind of track is Baku: twisty and slow, or fast with long straights?",
+           (any_of("get_circuit_profile"),), (r"straight", r"slow"), persona="fan"),
+    Golden(22, "Who was fastest in each sector?", (any_of("get_sector_benchmark"),),
+           (r"russell|\bRUS\b", r"lawson|\bLAW\b"), notes="field bests: RUS sectors 1 and 2, LAW sector 3"),
+    Golden(23, "What does a five-second time penalty mean?", (any_of("lookup_knowledge"),), (r"pit|stop|added",),
+           persona="fan"),
+    Golden(24, "What is an undercut?", (any_of("lookup_knowledge"),), (r"pit|fresh|new tyres",), persona="fan"),
+    Golden(25, "Where did his teammate finish?", (any_of("get_race_result"),), (r"\bfifth\b|\bP5\b|\b5th\b",), persona="fan",
+           history=(("Who won the race, and by how much?", "George Russell won, 0.196 s ahead."),),
+           notes="follow-up: Russell's Mercedes teammate Antonelli was classified fifth"),
 )
 
 

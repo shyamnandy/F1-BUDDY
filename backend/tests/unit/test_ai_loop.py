@@ -236,7 +236,106 @@ def test_the_regeneration_counts_toward_the_call_cap():
 
 @pytest.mark.parametrize(("names", "intent"), [
     (["compare_drivers"], "driver_comparison"), (["analyze_braking", "lookup_knowledge"], "telemetry_analysis"),
-    (["lookup_knowledge"], "knowledge"), (["get_anomalies"], "anomalies"), (["analyze_race_event"], "race_event")])
+    (["lookup_knowledge"], "knowledge"), (["get_anomalies"], "anomalies"), (["analyze_race_event"], "race_event"),
+    (["get_circuit_profile"], "circuit"), (["get_sector_benchmark"], "sectors")])
 def test_the_intent_comes_from_the_tools_chosen(names, intent):
     model = Model(calls(*[(n, {}) for n in names]), answer("ok"))
     assert loop(model, run_tool=tool({}))[0].run("q", "ctx").intent == intent
+
+
+# ------------------------------------------------------------------ the timeline
+
+def fake_clock():
+    ticks = iter(x / 10 for x in range(1000))
+    return lambda: next(ticks)
+
+
+def test_the_timeline_records_each_step_with_its_timing():
+    events = []
+    agent = loop(Model(calls(("get_lap_times", {"drivers": ["VER"]})), answer("VER was quickest.")),
+                 on_event=events.append, clock=fake_clock())[0]
+    result = agent.run("q", "ctx")
+    assert [s["step"] for s in result.timeline] == ["model", "tools", "model", "grounding"]
+    first, tools, second, check = result.timeline
+    assert first["detail"] == {"call": 1, "model": "gemini-3.8-flash", "after_tools": False, "outcome": "tools",
+                               "input_tokens": 800, "output_tokens": 30}
+    assert tools["detail"] == {"tools": ["get_lap_times"], "errors": 0}
+    assert second["detail"]["after_tools"] is True and second["detail"]["outcome"] == "answer"
+    assert check["detail"] == {"checked": 0, "unverified": []}
+    assert all(s["ms"] >= 0 for s in result.timeline) and first["at_ms"] < tools["at_ms"] < second["at_ms"]
+    assert [e["step"] for e in events] == ["model", "tools", "model", "grounding"]
+    assert events[0] == {"step": "model", "call": 1, "model": "gemini-3.8-flash", "after_tools": False}
+    assert events[1] == {"step": "tools", "tools": ["get_lap_times"]}
+
+
+def test_a_regeneration_and_a_fallback_switch_appear_in_the_timeline():
+    regen = Model(calls(("get_lap_times", {"drivers": ["VER"]})), answer("VER's best was 1:46.900."),
+                  answer("VER's best clean lap was 1:47.290 (lap 30)."))
+    steps = loop(regen)[0].run("q", "ctx").timeline
+    assert [s["step"] for s in steps] == ["model", "tools", "model", "grounding", "regenerate", "model", "grounding"]
+    assert steps[4]["detail"] == {"unverified": ["1:46.900"]} and steps[4]["ms"] == 0
+    assert steps[3]["detail"]["unverified"] == ["1:46.900"]
+
+    switched = Model(QuotaExceeded("daily"), answer("Fine."))
+    steps = loop(switched)[0].run("q", "ctx").timeline
+    assert [s["step"] for s in steps] == ["model", "switch", "model", "grounding"]
+    assert steps[0]["detail"] == {"call": 1, "model": "gemini-3.8-flash", "after_tools": False, "outcome": "quota"}
+    assert steps[1]["detail"] == {"from": "gemini-3.8-flash", "to": "gemini-3.5-flash-lite", "reason": "quota"}
+    assert steps[2]["detail"]["call"] == 2  # failed attempts count
+
+    busy = Model(ModelUnavailable("overloaded", overloaded=True), answer("Fine."))
+    steps = loop(busy)[0].run("q", "ctx").timeline
+    assert steps[0]["detail"]["outcome"] == "unavailable" and steps[1]["detail"]["reason"] == "overloaded"
+
+
+def test_a_per_minute_wait_is_a_timeline_step():
+    steps = loop(Model(QuotaExceeded("minute", 3.9), answer("Fine.")))[0].run("q", "ctx").timeline
+    assert [s["step"] for s in steps] == ["model", "wait", "model", "grounding"]
+    assert steps[0]["detail"]["outcome"] == "minute_limit" and steps[1]["detail"] == {"seconds": 3.9}
+
+
+def test_a_blocked_response_is_a_problem_outcome_and_a_failed_tool_is_counted():
+    blocked = parse_turn([{"type": "model_output", "content": None, "error": {"message": "SAFETY"}}], "completed", None)
+    assert loop(Model(blocked))[0].run("q", "ctx").timeline[0]["detail"]["outcome"] == "problem"
+    steps = loop(Model(calls(("get_lap_times", {})), answer("ok")), run_tool=tool({"error": "x"}, is_error=True)
+                 )[0].run("q", "ctx").timeline
+    assert steps[1]["detail"] == {"tools": ["get_lap_times"], "errors": 1}
+
+
+def test_an_event_handler_that_raises_does_not_break_the_answer():
+    def boom(event):
+        raise RuntimeError("socket gone")
+    result = loop(Model(answer("Fine.")), on_event=boom)[0].run("q", "ctx")
+    assert result.answer == "Fine." and result.failure is None
+
+
+def test_t0_sets_the_origin_of_the_timeline():
+    result = loop(Model(answer("Fine.")), clock=fake_clock())[0].run("q", "ctx", t0=-1.0)
+    assert result.timeline[0]["at_ms"] >= 1000
+
+
+def test_numbers_only_in_the_history_are_not_grounded():
+    model = Model(answer("He was 0.731 s behind."))  # 0.731 appears only in the earlier conversation
+    agent, _ = loop(model, grounding_retry=False)
+    result = agent.run("And then?", "ctx", [("Gap?", "0.731 s.")])
+    assert result.grounding.unverified_numbers == ["0.731 s"]
+    assert "Earlier in this conversation" in model.requests[0]["history"][0]["content"][0]["text"]
+
+
+def test_knowledge_metadata_does_not_ground_numbers():
+    note = {"topic": "penalties", "text": "Penalty points accumulate.", "last_reviewed": "2026-12-02", "season": 2026}
+    model = Model(calls(("lookup_knowledge", {"topic": "penalties"})), answer("Twelve points is a ban: 12 penalty points."))
+    agent, _ = loop(model, run_tool=tool(note), grounding_retry=False)
+    result = agent.run("What happens at 12 penalty points?", "ctx", [])
+    assert result.grounding.verified is False
+    assert "12" in " ".join(result.grounding.unverified_numbers)
+
+
+def test_instant_steps_record_zero_ms_whatever_the_clock_reads():
+    regen = Model(calls(("get_lap_times", {"drivers": ["VER"]})), answer("VER's best was 1:46.900."),
+                  answer("VER's best clean lap was 1:47.290 (lap 30)."))
+    steps = loop(regen, clock=fake_clock())[0].run("q", "ctx").timeline
+    assert [s["ms"] for s in steps if s["step"] == "regenerate"] == [0]
+    switched = Model(QuotaExceeded("daily"), answer("Fine."))
+    steps = loop(switched, clock=fake_clock())[0].run("q", "ctx").timeline
+    assert [s["ms"] for s in steps if s["step"] == "switch"] == [0]

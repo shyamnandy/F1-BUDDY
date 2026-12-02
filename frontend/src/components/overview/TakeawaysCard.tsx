@@ -6,6 +6,7 @@ import type { Persona } from "../../api/types";
 import { useTakeaways } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { useEvidence } from "../../state/evidence";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
@@ -43,5 +44,5 @@ export function TakeawaysCard({ persona }: { persona: Persona }) {
       </ul>
     );
   }
-  return <Card title="Key takeaways" subtitle="Select one to see it in the race">{body}</Card>;
+  return <Card title="Key takeaways" actions={<AskAboutThis card="takeaways" />} subtitle="Select one to see it in the race">{body}</Card>;
 }

@@ -174,6 +174,47 @@ export type RunStatus =
 export type Persona = "fan" | "engineer";
 export type Page = "overview" | "driver" | "compare" | "anomalies" | "replay" | "assistant";
 
+export type CardId =
+  | "takeaways" | "result" | "race_story" | "running_order" | "positions" | "gaps" | "highlights"
+  | "tyre_strategy" | "teammates" | "sectors" | "speed_trace";
+
+/** An earlier question and its answer, sent so a follow-up can refer back to it. */
+export interface HistoryTurn {
+  question: string;
+  answer: string;
+}
+
+export type StepName = "context" | "model" | "tools" | "grounding" | "regenerate" | "switch" | "wait";
+
+export interface TimelineStep {
+  step: StepName;
+  at_ms: number;
+  ms: number;
+  detail: Record<string, unknown>;
+}
+
+export interface AnswerTrace {
+  timeline: TimelineStep[];
+  context: string | null;
+  follow_ups: number;
+  card: CardId | null;
+  run_ms: number | null;
+}
+
+/** One step of the pipeline, as the stream reports it while the answer is being made. */
+export interface ProgressEvent {
+  step: StepName;
+  call?: number;
+  model?: string;
+  after_tools?: boolean;
+  tools?: string[];
+  unverified?: string[];
+  from?: string;
+  to?: string;
+  reason?: string;
+  seconds?: number;
+}
+
 export interface AiQuery {
   session_key: number;
   question: string;
@@ -182,6 +223,8 @@ export interface AiQuery {
   persona?: Persona;
   page?: Page | null;
   at_lap?: number | null;
+  history?: HistoryTurn[];
+  card?: CardId;
 }
 
 export interface ToolCall {
@@ -192,9 +235,19 @@ export interface ToolCall {
   is_error: boolean;
 }
 
+export interface ToolCallBrief {
+  name: string;
+  arguments: Record<string, unknown>;
+  duration_ms: number;
+  is_error: boolean;
+  data_used: Record<string, number>;
+  error: string | null;
+}
+
 export interface Grounding {
   verified: boolean;
   unverified_numbers: string[];
+  checked?: number | null;
 }
 
 export interface AiAnswer {
@@ -211,6 +264,8 @@ export interface AiAnswer {
   cached: boolean;
   cached_at: string | null;
   persona: Persona; // the persona the question was asked as
+  latency_ms: number;
+  trace: AnswerTrace | null;
 }
 
 export interface SavedAnswer {
@@ -218,6 +273,11 @@ export interface SavedAnswer {
   answered_at: string;
   model: string | null;
   limitations: string[];
+  tool_calls: ToolCallBrief[];
+  grounding: Grounding;
+  usage: Record<string, number>;
+  fallback_used: boolean;
+  trace: AnswerTrace | null;
 }
 
 export interface ExampleItem {

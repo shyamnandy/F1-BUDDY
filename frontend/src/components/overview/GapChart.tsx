@@ -7,6 +7,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import type { ProgressPoint } from "../../api/types";
 import { useRaceProgress } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ChartTable } from "../ui/ChartTable";
@@ -77,7 +78,7 @@ export function GapChart() {
     );
   }
   return (
-    <Card title="Gap to the leader" subtitle="Seconds behind P1; laps a car is lapped are left out"
+    <Card title="Gap to the leader" actions={<AskAboutThis card="gaps" />} subtitle="Seconds behind P1; laps a car is lapped are left out"
       provenance={<Badge tone="derived">Derived from lap times</Badge>}>
       {body}
     </Card>

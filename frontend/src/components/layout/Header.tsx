@@ -3,6 +3,8 @@
  * assistant button (below xl, where the panel is a drawer) and the theme button on the right. The admin entry
  * joins it with slice 5.
  */
+import { NavLink, useLocation } from "react-router";
+
 import type { Persona, SessionSummary } from "../../api/types";
 import { useDrivers, useSessions } from "../../hooks/queries";
 import { ASSISTANT_PANEL_ID, ASSISTANT_TOGGLE_ID, useOptionalAssistant } from "../../state/assistant";
@@ -29,6 +31,13 @@ const ASSISTANT_BUTTON = "inline-flex min-h-10 items-center gap-1.5 rounded-full
   + "text-[13px] font-semibold text-accent-ink transition-colors hover:bg-bubble focus-visible:outline-none "
   + "focus-visible:ring-2 focus-visible:ring-accent xl:hidden";
 
+const NAV_LINK = "inline-flex min-h-10 items-center rounded-full px-3 text-[13px] font-semibold transition-colors "
+  + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+/** The filled pill is the page you're on; the colour never carries it alone (aria-current says it too). */
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `${NAV_LINK} ${isActive ? "bg-accent-fill text-white" : "text-fg hover:bg-seg"}`;
+
 const ICON = { "aria-hidden": true, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8,
   strokeLinecap: "round", strokeLinejoin: "round", className: "size-[18px]" } as const;
 
@@ -52,6 +61,7 @@ export function Header({ sessionKey }: { sessionKey?: number }) {
   const sessions = useSessions().data?.items ?? [];
   const drivers = useDrivers(sessionKey).data ?? [];
   const assistant = useOptionalAssistant();
+  const { search } = useLocation();  // the links keep the race, persona, lap and drivers
 
   return (
     <header className="border-b border-line bg-strip">
@@ -74,7 +84,11 @@ export function Header({ sessionKey }: { sessionKey?: number }) {
           <h1 className="sr-only text-[13px] font-semibold tracking-wide text-muted sm:not-sr-only sm:px-2">
             Telemetry Intelligence
           </h1>
-          {assistant && (
+          <nav aria-label="Pages" className="flex items-center gap-1">
+            <NavLink to={{ pathname: "/", search }} end className={navClass}>Overview</NavLink>
+            <NavLink to={{ pathname: "/assistant", search }} className={navClass}>Assistant</NavLink>
+          </nav>
+          {assistant && !assistant.fullPage && (
             <button id={ASSISTANT_TOGGLE_ID} type="button" aria-expanded={assistant.open}
               aria-controls={ASSISTANT_PANEL_ID} onClick={() => assistant.setOpen(!assistant.open)}
               className={ASSISTANT_BUTTON}>

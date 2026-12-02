@@ -57,6 +57,14 @@ EXAMPLES: dict[str, tuple[Example, ...]] = {
 }
 
 
+def _brief(call: dict[str, Any]) -> dict[str, Any]:
+    """A logged tool call without its (large) result: what it asked for, what data it used, why it failed."""
+    result = call["result"]
+    return {"name": call["name"], "arguments": call["arguments"], "duration_ms": call["duration_ms"],
+            "is_error": call["is_error"], "data_used": result.get("data_used", {}),
+            "error": result.get("message") if call["is_error"] else None}
+
+
 def saved_examples(conn: psycopg.Connection, session_key: int, persona: str) -> list[dict[str, Any]]:
     """Each example with its latest verified answer for the current prompt version, or None. No age limit: a saved
     answer stays valid until the prompt changes. Only plain asks count (no drivers, laps, page or lap context)."""
@@ -64,7 +72,8 @@ def saved_examples(conn: psycopg.Connection, session_key: int, persona: str) -> 
     items = []
     for example in EXAMPLES[persona]:
         row = cur.execute(
-            "SELECT created_at, answer_markdown, model, tool_calls FROM ai_query_log "
+            "SELECT created_at, answer_markdown, model, tool_calls, grounding, input_tokens, output_tokens, "
+            "fallback_used, trace FROM ai_query_log "
             "WHERE session_key = %s AND persona = %s AND question_normalized = %s AND drivers = '{}'::smallint[] "
             "AND answer_markdown IS NOT NULL AND (grounding->>'verified')::boolean AND answer_version = %s "
             "ORDER BY created_at DESC LIMIT 1", (session_key, persona, normalise(example.question), ANSWER_VERSION),
@@ -72,7 +81,10 @@ def saved_examples(conn: psycopg.Connection, session_key: int, persona: str) -> 
         saved = None
         if row is not None:
             saved = {"answer_markdown": row["answer_markdown"], "answered_at": row["created_at"], "model": row["model"],
-                     "limitations": _evidence_and_limitations(row["tool_calls"])[1]}
+                     "limitations": _evidence_and_limitations(row["tool_calls"])[1],
+                     "tool_calls": [_brief(call) for call in row["tool_calls"]], "grounding": row["grounding"],
+                     "usage": {"input_tokens": row["input_tokens"] or 0, "output_tokens": row["output_tokens"] or 0},
+                     "fallback_used": row["fallback_used"], "trace": row["trace"]}
         items.append({"segment": example.segment, "question": example.question, "saved": saved})
     return items
 

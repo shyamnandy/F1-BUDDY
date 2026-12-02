@@ -7,6 +7,7 @@ import type { StoryKind, StoryMoment } from "../../api/types";
 import { useStory } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { useEvidence } from "../../state/evidence";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
@@ -70,5 +71,5 @@ export function RaceStoryCard() {
       </ol>
     );
   }
-  return <Card title="Race story" subtitle="Select a moment to see it in the race">{body}</Card>;
+  return <Card title="Race story" actions={<AskAboutThis card="race_story" />} subtitle="Select a moment to see it in the race">{body}</Card>;
 }

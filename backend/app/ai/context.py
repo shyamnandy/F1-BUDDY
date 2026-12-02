@@ -4,7 +4,7 @@ references ("VER", "Verstappen", "3", "car 3") resolve through the session's ros
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -13,11 +13,25 @@ from psycopg.rows import dict_row
 
 from app.analytics.laps import LapClass
 from app.analytics.race_periods import RacePeriod
+from app.repositories import reads
 from app.services.analytics_service import SessionContext, classify, load_context
 
 PERIOD_NAMES = {"SC": "Safety Car", "VSC": "Virtual Safety Car", "RED": "red flag"}
 PAGE_NAMES = {"overview": "Overview", "driver": "Driver", "compare": "Driver Comparison", "anomalies": "Anomalies",
               "replay": "Replay", "assistant": "Assistant"}
+CARDS = {  # card id -> (the card's heading, what it shows), for the "Ask about this" line
+    "takeaways": ("Key takeaways", "the few facts that define this race"),
+    "result": ("Result", "the official classification: positions, gaps, grid and points"),
+    "race_story": ("Race story", "how the race unfolded, phase by phase"),
+    "running_order": ("Running order", "the order of the cars on a chosen lap, derived from lap times"),
+    "positions": ("Positions", "each driver's position lap by lap, derived from lap times"),
+    "gaps": ("Gap to the leader", "each driver's gap to the leader lap by lap"),
+    "highlights": ("Highlights", "the moments of the race worth a look: overtakes, pit stops and neutralisations"),
+    "tyre_strategy": ("Tyre strategy", "each driver's stints, compounds and pit stops"),
+    "teammates": ("Teammate battles", "how each pair of teammates compared on pace and result"),
+    "sectors": ("Sector times", "each driver's best sector times and where they were gained or lost"),
+    "speed_trace": ("Speed trace", "speed around a lap, for the drivers and lap chosen"),
+}
 LIMITATIONS = (
     "Car data is sampled at about 3.7 Hz: braking points are resolvable to roughly 20-25 m at high speed.",
     "Brake is on/off only (no pressure). There is no fuel-load data, so pace trends mix fuel burn-off and tyres.",
@@ -76,6 +90,7 @@ class AiContext:
     periods: list[RacePeriod]
     windows: dict[tuple[int, int], tuple[datetime, datetime]]
     roster: list[RosterEntry]
+    podium: list[tuple[int, str, str]] = field(default_factory=list)  # (position, acronym, full name)
 
     @property
     def session_key(self) -> int:
@@ -108,7 +123,15 @@ def build_context(conn: psycopg.Connection, session_key: int) -> AiContext | Non
         "FROM session_drivers WHERE session_key = %s ORDER BY driver_number", (session_key,))]
     drivers = sorted({e.number for e in roster} | {lap["driver_number"] for lap in analytics.laps})
     classes, periods, windows = classify(conn, analytics, drivers)
-    return AiContext(session, analytics, classes, periods, windows, roster)
+    podium = [(r["position"], r["acronym"], _display_name(r["full_name"]))
+              for r in reads.session_results(conn, session_key)
+              if r["position"] is not None and r["position"] <= 3 and r["status"] == "Finished"]
+    return AiContext(session, analytics, classes, periods, windows, roster, podium)
+
+
+def _display_name(full_name: str | None) -> str:
+    """"Max VERSTAPPEN" -> "Max Verstappen"; only the all-capitals surname words change."""
+    return " ".join(w.capitalize() if len(w) > 1 and w.isupper() else w for w in (full_name or "").split())
 
 
 def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:
@@ -121,7 +144,7 @@ def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:
 
 
 def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[int] | None = None,
-                  page: str | None = None, at_lap: int | None = None) -> str:
+                  page: str | None = None, at_lap: int | None = None, card: str | None = None) -> str:
     """The compact session description sent with every question."""
     s = ai.session
     where = ", ".join(x for x in (s.get("circuit_short_name"), s.get("country_name")) if x)
@@ -137,6 +160,9 @@ def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[in
     clean = sum(1 for c in ai.classes if c.clean)
     lines.append(f"Data: lap times for {len({c.driver_number for c in ai.classes})} drivers; {clean} clean laps "
                  "(lap 1, pit in/out laps, SC/VSC/red-flag laps and laps with incomplete telemetry are not clean).")
+    podium = getattr(ai, "podium", None)
+    if podium:
+        lines.append("Official podium: " + ", ".join(f"{pos} {acr} {name}" for pos, acr, name in podium) + ".")
     if drivers:
         lines.append("The user selected drivers: " + ", ".join(f"{n} {ai.acronym(n)}" for n in drivers) + ".")
     if laps:
@@ -144,5 +170,8 @@ def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[in
     viewing = _viewing(ai, page, at_lap)
     if viewing:
         lines.append(viewing)
+    if card in CARDS:
+        title, what = CARDS[card]
+        lines.append(f'The user pressed "Ask about this" on the {title} card, which shows {what}.')
     lines.append("Known limitations: " + " ".join(LIMITATIONS))
     return "\n".join(lines)

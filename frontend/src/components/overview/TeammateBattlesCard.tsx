@@ -7,6 +7,7 @@ import { useResults } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { useUpdateSearch } from "../../state/urlState";
 import { teamColour } from "../../utils/format";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
@@ -96,7 +97,7 @@ export function TeammateBattlesCard() {
       );
   }
   return (
-    <Card title="Teammate battles" subtitle="Closest finish first"
+    <Card title="Teammate battles" actions={<AskAboutThis card="teammates" />} subtitle="Closest finish first"
       provenance={<Badge tone="official">Official</Badge>}>{body}</Card>
   );
 }

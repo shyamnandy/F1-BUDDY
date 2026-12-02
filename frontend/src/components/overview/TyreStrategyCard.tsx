@@ -5,6 +5,7 @@
 import type { ProgressDriver, StintBar } from "../../api/types";
 import { useRaceProgress } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
@@ -86,7 +87,7 @@ export function TyreStrategyCard() {
     );
   }
   return (
-    <Card title="Tyre strategy" subtitle="Stints by lap, in finishing order"
+    <Card title="Tyre strategy" actions={<AskAboutThis card="tyre_strategy" />} subtitle="Stints by lap, in finishing order"
       provenance={<Badge tone="official">Official</Badge>}>
       {body}
     </Card>

@@ -169,10 +169,8 @@ def sectors(conn: psycopg.Connection, session_key: int) -> dict[str, Any] | None
     total_laps = max((len(t) for t in times.values()), default=0)
     order = _official_order(ctx, results, times, total_laps, statuses, rs.unfinished_laps(ctx.laps))
 
-    period_laps = [(p.start_lap, total_laps if p.end_lap is None else p.end_lap)
-                   for p in derive_race_periods(ctx.race_control, ctx.session["year"]) if p.start_lap is not None]
-    pit_in = {(p["driver_number"], p["lap_number"]) for p in ctx.pits}
-    summary = sec.sector_summary(sec.racing_laps(ctx.laps, pit_in, period_laps), ctx.laps)
+    summary = sec.race_sector_summary(ctx.laps, ctx.pits, derive_race_periods(ctx.race_control, ctx.session["year"]),
+                                      total_laps)
 
     def acronym(number: int) -> str | None:
         return (ctx.drivers.get(number) or {}).get("name_acronym")

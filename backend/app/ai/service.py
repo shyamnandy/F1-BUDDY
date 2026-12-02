@@ -15,6 +15,7 @@ import math
 import os
 import re
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -106,7 +107,8 @@ def normalise(question: str) -> str:
     return re.sub(r"\s+", " ", question).strip().lower().rstrip("?.! ")
 
 
-def _cache_key(question: str, laps: list[int], page: str | None, at_lap: int | None) -> str:
+def _cache_key(question: str, laps: list[int], page: str | None, at_lap: int | None,
+               history: Sequence[tuple[str, str]] = (), card: str | None = None) -> str:
     """Everything the prompt carries besides the session, drivers and persona, which have their own columns."""
     key = normalise(question)
     if laps:
@@ -115,6 +117,11 @@ def _cache_key(question: str, laps: list[int], page: str | None, at_lap: int | N
         key += f" [page {page}]"
     if at_lap is not None:
         key += f" [lap {at_lap}]"
+    if card:
+        key += f" [card {card}]"
+    if history:
+        earlier = "\n".join(f"{normalise(q)}\n{a.strip()}" for q, a in history)
+        key += f" [after {hashlib.sha256(earlier.encode()).hexdigest()[:16]}]"
     return key
 
 
@@ -132,20 +139,22 @@ def _evidence_and_limitations(tool_calls: list[dict[str, Any]]) -> tuple[list[di
 
 def _response(answer: str | None, message: str | None, tool_calls: list[dict[str, Any]], *, intent: str,
               grounding: dict[str, Any] | None, usage: dict[str, int], model: str | None, fallback_used: bool,
-              persona: str, cached_at: Any = None) -> dict[str, Any]:
+              persona: str, cached_at: Any = None, trace: dict[str, Any] | None = None,
+              latency_ms: int = 0) -> dict[str, Any]:
     evidence, limitations = _evidence_and_limitations(tool_calls)
     return {"answer_markdown": answer, "message": message, "intent": intent, "tool_calls": tool_calls,
             "evidence": evidence, "limitations": limitations,
             "grounding": grounding or {"verified": False, "unverified_numbers": []}, "usage": usage, "model": model,
             "fallback_used": fallback_used, "cached": cached_at is not None, "cached_at": cached_at,
-            "persona": persona}
+            "persona": persona, "latency_ms": latency_ms, "trace": trace}
 
 
-def _cached(pool: ConnectionPool, session_key: int, drivers: list[int], key: str,
-            persona: str) -> dict[str, Any] | None:
+def _cached(pool: ConnectionPool, session_key: int, drivers: list[int], key: str, persona: str,
+            started: float) -> dict[str, Any] | None:
     with pool.connection() as conn:
         row = conn.cursor(row_factory=dict_row).execute(
-            "SELECT created_at, intent, tool_calls, answer_markdown, grounding, model, fallback_used FROM ai_query_log "
+            "SELECT created_at, intent, tool_calls, answer_markdown, grounding, model, fallback_used, trace "
+            "FROM ai_query_log "
             "WHERE session_key = %s AND question_normalized = %s AND drivers = %s::smallint[] AND persona = %s "
             "AND answer_markdown IS NOT NULL AND (grounding->>'verified')::boolean AND answer_version = %s "
             "AND created_at > now() - make_interval(days => %s) ORDER BY created_at DESC LIMIT 1",
@@ -155,27 +164,30 @@ def _cached(pool: ConnectionPool, session_key: int, drivers: list[int], key: str
     return _response(row["answer_markdown"], None, row["tool_calls"], intent=row["intent"],
                      grounding=row["grounding"], usage={"input_tokens": 0, "output_tokens": 0, "model_calls": 0},
                      model=row["model"], fallback_used=row["fallback_used"], persona=persona,
-                     cached_at=row["created_at"])
+                     cached_at=row["created_at"], trace=row["trace"],
+                     latency_ms=round((time.perf_counter() - started) * 1000))
 
 
 def _log(pool: ConnectionPool, *, session_key: int, drivers: list[int], question: str, key: str, persona: str,
          result: LoopResult, tool_calls: list[dict[str, Any]], grounding: dict[str, Any] | None, latency_ms: int,
-         ip_hash: str) -> None:
+         ip_hash: str, trace: dict[str, Any]) -> None:
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO ai_query_log (session_key, drivers, question, question_normalized, intent, tool_calls, "
             "answer_markdown, grounding, model, fallback_used, input_tokens, output_tokens, latency_ms, ip_hash, "
-            "answer_version, persona) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "answer_version, persona, trace) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (session_key, drivers, question, key, result.intent, Jsonb(tool_calls), result.answer,
              Jsonb(grounding) if grounding else None, result.model, result.fallback_used,
              result.usage["input_tokens"], result.usage["output_tokens"], latency_ms, ip_hash, ANSWER_VERSION,
-             persona))
+             persona, Jsonb(trace)))
 
 
 def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelClient | None, limiter: RateLimiter,
                     hash_ip, *, session_key: int, question: str, drivers: list[int], laps: list[int], ip: str,
                     overload: OverloadMemory | None = None, persona: str = "fan", page: str | None = None,
-                    at_lap: int | None = None) -> dict[str, Any]:
+                    at_lap: int | None = None, on_event: Callable[[dict[str, Any]], None] | None = None,
+                    history: Sequence[tuple[str, str]] = (), card: str | None = None) -> dict[str, Any]:
+    started = time.perf_counter()  # the origin of every timing in the trace
     prompt = system_prompt(persona)  # an unknown persona fails here, before the database or an hourly question
     drivers = sorted(set(drivers))
     with pool.connection() as conn:
@@ -186,8 +198,8 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
     unknown = [d for d in drivers if d not in roster]
     if unknown:
         raise invalid(f"Driver(s) {', '.join(map(str, unknown))} aren't in session {session_key}.")
-    key = _cache_key(question, laps, page, at_lap)
-    cached = _cached(pool, session_key, drivers, key, persona)
+    key = _cache_key(question, laps, page, at_lap, history, card)
+    cached = _cached(pool, session_key, drivers, key, persona, started)
     if cached is not None:
         return cached
     if client is None:
@@ -198,22 +210,33 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
         raise ApiError(429, "rate_limited", f"Question limit reached for now. Try again in {seconds // 60 + 1} min.",
                        headers={"Retry-After": str(seconds)})
 
-    started = time.perf_counter()
+    if on_event is not None:
+        try:
+            on_event({"step": "context"})
+        except Exception:  # a broken listener never breaks the answer
+            log.exception("an AI step listener failed")
+    building = time.perf_counter()
     with pool.connection() as conn:
         ai = build_context(conn, session_key)
+    context = context_block(ai, drivers, laps, page, at_lap, card)
+    context_step = {"step": "context", "at_ms": round((building - started) * 1000),
+                    "ms": round((time.perf_counter() - building) * 1000), "detail": {}}
     env = ToolEnv(pool, ai)
     loop = AgentLoop(client, DbQuota(pool, settings.caps, overload), lambda name, args: execute(name, args, env),
                      declarations=declarations(), thinking_level=settings.thinking_level,
-                     grounding_retry=settings.grounding_retry, system_prompt=prompt)
-    result = loop.run(question, context_block(ai, drivers, laps, page, at_lap))
+                     grounding_retry=settings.grounding_retry, system_prompt=prompt, on_event=on_event)
+    result = loop.run(question, context, history, t0=started)
     latency_ms = round((time.perf_counter() - started) * 1000)
     tool_calls = [{"name": o.name, "arguments": o.arguments, "result": o.result, "duration_ms": o.duration_ms,
                    "is_error": o.is_error} for o in result.tool_calls]
-    grounding = ({"verified": result.grounding.verified, "unverified_numbers": result.grounding.unverified_numbers}
-                 if result.grounding else None)
+    grounding = ({"verified": result.grounding.verified, "unverified_numbers": result.grounding.unverified_numbers,
+                  "checked": result.grounding.checked} if result.grounding else None)
+    trace = {"timeline": [context_step, *result.timeline], "context": context, "follow_ups": len(history), "card": card,
+             "run_ms": latency_ms}
     try:
         _log(pool, session_key=session_key, drivers=drivers, question=question, key=key, persona=persona,
-             result=result, tool_calls=tool_calls, grounding=grounding, latency_ms=latency_ms, ip_hash=hash_ip(ip))
+             result=result, tool_calls=tool_calls, grounding=grounding, latency_ms=latency_ms, ip_hash=hash_ip(ip),
+             trace=trace)
     except Exception:  # never lose an answer because the log write failed
         log.exception("could not log an AI query")
     log.info("ai query session=%s intent=%s model=%s calls=%d tools=%d verified=%s failure=%s %d ms", session_key,
@@ -228,4 +251,4 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
         raise ApiError(503, "ai_unavailable", result.message)
     return _response(result.answer, result.message, tool_calls, intent=result.intent, grounding=grounding,
                      usage={**result.usage, "model_calls": result.model_calls}, model=result.model,
-                     fallback_used=result.fallback_used, persona=persona)
+                     fallback_used=result.fallback_used, persona=persona, trace=trace, latency_ms=latency_ms)

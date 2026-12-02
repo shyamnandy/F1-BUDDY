@@ -117,7 +117,7 @@ export function RunningOrderCard({ state, loading, error, selected, onToggleDriv
 
   // Only an order at a lap is worth explaining; the assistant then answers at the same lap.
   const ask = state && state.lap > 0 && state.order.length > 0
-    ? <AskAboutThis question={`Explain the running order at lap ${state.lap}.`} />
+    ? <AskAboutThis card="running_order" lap={state.lap} />
     : undefined;
 
   return (

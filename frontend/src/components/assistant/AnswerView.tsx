@@ -1,37 +1,17 @@
 /**
  * One answer in the conversation (spec §11.6, §11.8): the answer, or the reason there isn't one; badges for whether
  * its numbers were checked against the data and for saved or cached answers; the persona it was asked as and the
- * model that answered; then the evidence it rests on and its limitations, folded away until asked for.
+ * model that answered; then how it was made ("Behind this answer") and its limitations, folded away until asked for.
  */
 import type { ReactNode } from "react";
 
-import type { AiAnswer, Persona } from "../../api/types";
 import type { Turn } from "../../state/assistant";
 import { formatDate } from "../../utils/format";
 import { Badge } from "../ui/Badge";
+import { BehindThisAnswer } from "./BehindThisAnswer";
+import { PERSONA_LABELS } from "./labels";
 import { Markdown } from "./Markdown";
-
-export const PERSONA_LABELS: Record<Persona, string> = { fan: "Fan", engineer: "Race Engineer" };
-
-const TOOL_LABELS: Record<string, string> = {
-  get_race_result: "Race result",
-  get_running_order: "Running order",
-  get_race_control: "Race control",
-  get_lap_times: "Lap times",
-  compare_drivers: "Driver comparison",
-};
-
-/** A tool's name in plain words: "get_race_result" -> "Race result"; others just lose their underscores. */
-export const toolLabel = (name: string): string => TOOL_LABELS[name] ?? name.replace(/_/g, " ");
-
-/** The tools whose data the answer used (a call that errored supplied none), each with its source when known. */
-function evidenceOf(answer: AiAnswer): { name: string; source?: string }[] {
-  const names = [...new Set(answer.tool_calls.filter((call) => !call.is_error).map((call) => call.name))];
-  return names.map((name) => {
-    const source = answer.evidence.find((entry) => entry.tool === name)?.source;
-    return { name, source: typeof source === "string" ? source : undefined };
-  });
-}
+import { traceView } from "./trace";
 
 const Chevron = () => (
   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"
@@ -56,12 +36,24 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function AnswerView({ turn }: { turn: Turn }) {
+function PlainFold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className={SUMMARY}>
+        <Chevron />
+        {title}
+      </summary>
+      <div className="pb-2 pl-5 pt-1">{children}</div>
+    </details>
+  );
+}
+
+export function AnswerView({ turn, onInspect }: { turn: Turn; onInspect?: () => void }) {
   const { answer, saved } = turn;
   const markdown = answer ? answer.answer_markdown : saved?.answer_markdown ?? null;
   const model = answer ? answer.model : saved?.model ?? null;
   const limitations = answer?.limitations ?? saved?.limitations ?? [];
-  const evidence = answer ? evidenceOf(answer) : [];
+  const view = traceView(turn);
   const unchecked = answer?.grounding.unverified_numbers ?? [];
 
   let grounding = null;
@@ -91,18 +83,16 @@ export function AnswerView({ turn }: { turn: Turn }) {
       <p className="mt-2 text-[12px] text-muted">
         {`as ${PERSONA_LABELS[turn.persona]}${model ? ` · ${model}` : ""}`}
       </p>
-      {(evidence.length > 0 || limitations.length > 0) && (
+      {(view || limitations.length > 0) && (
         <div className="mt-2 border-t border-line pt-1">
-          {evidence.length > 0 && (
-            <Fold title="Evidence">
-              {evidence.map(({ name, source }) => (
-                <li key={name}>
-                  <span className="font-medium">{toolLabel(name)}</span>
-                  {source && <span className="text-muted">{` · ${source}`}</span>}
-                </li>
-              ))}
-            </Fold>
-          )}
+          {view && (onInspect
+            ? (
+              <button type="button" onClick={onInspect} className={`${SUMMARY} w-full`}>
+                <Chevron />
+                Behind this answer
+              </button>
+            )
+            : <PlainFold title="Behind this answer"><BehindThisAnswer view={view} /></PlainFold>)}
           {limitations.length > 0 && (
             <Fold title="Limitations">
               {limitations.map((text) => <li key={text}>{text}</li>)}

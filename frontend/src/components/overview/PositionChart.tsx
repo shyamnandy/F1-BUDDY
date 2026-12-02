@@ -7,6 +7,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 
 import { useRaceProgress } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ChartTable } from "../ui/ChartTable";
@@ -86,7 +87,7 @@ export function PositionChart() {
     );
   }
   return (
-    <Card title="Positions" subtitle="Place by lap, leader at the top"
+    <Card title="Positions" actions={<AskAboutThis card="positions" />} subtitle="Place by lap, leader at the top"
       provenance={<Badge tone="derived">Derived from lap times</Badge>}>
       {body}
     </Card>

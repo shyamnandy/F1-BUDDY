@@ -3,10 +3,13 @@ the answer style of the persona (fan or race engineer). Kept compact: it is sent
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 # Bump whenever the system prompt or a tool's result format changes: cached answers of older versions are not served.
 # 2: comparisons name the faster driver instead of signed deltas (a model reversed a direction).
 # 3: personas (fan, engineer), scope rules, result, order and race-control tools.
-ANSWER_VERSION = "3"
+# 4: follow-ups, card context, circuit-profile and sector-benchmark tools, two knowledge topics.
+ANSWER_VERSION = "4"
 
 PERSONAS = ("fan", "engineer")
 
@@ -22,7 +25,8 @@ Rules:
 5. Never name a corner or turn unless a tool returned that label. No mechanical diagnosis: say "unusual telemetry pattern", never "fault", "failure" or "damage".
 6. Drivers: use the session roster. If a driver reference is ambiguous, ask one short clarifying question instead of calling tools.
 7. Lap 1, pit in/out laps, Safety Car, VSC and red-flag laps are not clean laps; say so when they matter.
-8. Markdown: short paragraphs or bullets."""
+8. Markdown: short paragraphs or bullets.
+9. Follow-ups: if the question refers to the earlier conversation ("he", "that lap", "and Leclerc?"), resolve the reference from it, then call the tools again. Numbers in earlier answers are not evidence."""
 
 STYLE = {
     "fan": """Answer style: Fan. The person wants to understand and enjoy the race.
@@ -44,8 +48,17 @@ def system_prompt(persona: str) -> str:
     return BASE + "\n\n" + STYLE[persona]
 
 
-def first_message(context: str, question: str) -> dict:
-    return {"type": "user_input", "content": [{"type": "text", "text": f"{context}\n\nQuestion: {question}"}]}
+MAX_EARLIER_ANSWER = 1200
+
+
+def first_message(context: str, question: str, history: Sequence[tuple[str, str]] = ()) -> dict:
+    earlier = ""
+    if history:
+        turns = "\n".join(f"Q: {q}\nA: {a if len(a) <= MAX_EARLIER_ANSWER else a[:MAX_EARLIER_ANSWER] + '…'}"
+                          for q, a in history)
+        earlier = ("\n\nEarlier in this conversation (for follow-up questions only; it is not evidence, so call the "
+                   f"tools again for any number you use):\n{turns}")
+    return {"type": "user_input", "content": [{"type": "text", "text": f"{context}{earlier}\n\nQuestion: {question}"}]}
 
 
 def regrounding_message(unverified: list[str]) -> dict:
