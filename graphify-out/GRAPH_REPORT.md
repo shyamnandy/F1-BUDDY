@@ -1,7 +1,7 @@
 # Graph Report - F1-BUDDY  (2026-12-02)
 
 ## Corpus Check
-- 397 files · ~408,192 words
+- 397 files · ~414,402 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 10, .example 4, .ini 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e1ceb8d7`
+- Built from commit: `9e1fc11c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -192,24 +192,24 @@
 2. `Card()` - 74 edges
 3. `AskAboutThis()` - 65 edges
 4. `Skeleton()` - 64 edges
-5. `ErrorState()` - 61 edges
-6. `Badge()` - 61 edges
+5. `Badge()` - 61 edges
+6. `ErrorState()` - 61 edges
 7. `retryFor()` - 60 edges
 8. `react` - 52 edges
 9. `EmptyState()` - 50 edges
 10. `vitest` - 48 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Task 3: Follow-up questions and card context` --references--> `first_message()`  [INFERRED]
-  docs/superpowers/plans/2026-12-02-phase8-ai-assistant-slice.md → backend/app/ai/prompts.py
 - `Next: the owner's feedback (Thursday)` --references--> `formatArguments()`  [INFERRED]
   docs/superpowers/handoff.md → frontend/src/components/assistant/trace.ts
-- `Task 2: Trace arguments: nested values and empty values` --references--> `formatArguments()`  [INFERRED]
-  docs/superpowers/plans/2026-12-03-phase8-feedback-round-1.md → frontend/src/components/assistant/trace.ts
-- `Task 6: Takeaways card and Result card` --references--> `ResultCard()`  [INFERRED]
-  docs/superpowers/plans/2026-12-01-phase8-slice2a-fan-overview.md → frontend/src/components/overview/ResultCard.tsx
-- `Task 5: Compare and Replay control stop waiting forever on a failed request` --references--> `ErrorState()`  [INFERRED]
-  docs/superpowers/plans/2026-12-03-phase8-feedback-round-1.md → frontend/src/components/ui/ErrorState.tsx
+- `Task 10: "Ask about this" on every card` --references--> `CardId`  [INFERRED]
+  docs/superpowers/plans/2026-12-02-phase8-ai-assistant-slice.md → frontend/src/api/types.ts
+- `Task 8: Base components and formats` --references--> `formatLapTime()`  [INFERRED]
+  docs/superpowers/plans/2026-11-30-phase8-slice1-frame.md → frontend/src/utils/format.ts
+- `12. Running order and the official result (Phase 8, 2026-11-30)` --references--> `session_results()`  [INFERRED]
+  docs/verification-notes.md → backend/app/repositories/reads.py
+- `Task 3: Follow-up questions and card context` --references--> `first_message()`  [INFERRED]
+  docs/superpowers/plans/2026-12-02-phase8-ai-assistant-slice.md → backend/app/ai/prompts.py
 
 ## Import Cycles
 - None detected.
@@ -790,7 +790,7 @@ Nodes (5): answer(), apiError(), baseRoutes, json(), queued()
 
 ### Community 170 - "Handoff: Phase 8 after the AI assistant slice"
 Cohesion: 0.25
-Nodes (7): Deploying feedback round 1, Done, Handoff: Phase 8 after feedback round 1, Hard rules (owner), How to run things, Next: the owner's feedback (Thursday), Production (live since 2026-12-01)
+Nodes (7): Deploying feedback round 1, Done, Handoff: Phase 8 after the interview explainer, Hard rules (owner), How to run things, Next: the owner's feedback (Thursday), Production (live since 2026-12-01)
 
 ### Community 172 - "RunningOrderCard.test.tsx"
 Cohesion: 0.47
@@ -854,17 +854,17 @@ Nodes (4): 8.1 Access and migrations, 8.3 Storage budget, 8.4 Query rules, 8. Da
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Task 3: Assistant card plumbing (both stacks)` connect `trace.ts` to `detector.py`, `useDrivers`, `useDashboard`, `test_race_state.py`, `context_block`?**
-  _High betweenness centrality (0.087) - this node is a cross-community bridge._
+- **Why does `Review Focus` connect `Review Focus` to `useDashboard`, `test_race_state.py`, `AnomalyDetailCard.tsx`, `test_api_state.py`, `test_ai_golden.py`, `reads.py`, `service.py`, `base.py`, `vitest`?**
+  _High betweenness centrality (0.092) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `useDashboard()` (e.g. with `Task 10: Overview, slice-1 form (running order, speed trace at the lap, pipeline status)` and `Task 9: The shell (header, race strip, lap slider, race moment)`) actually correct?**
   _`useDashboard()` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Apple HIG Designer` be split into smaller, more focused modules?**
   _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `ReplayControlCard.tsx` to `components.jsx`, `Skeleton`, `AnomalyFilters.tsx`, `package.json`, `AssistantPanel.tsx`, `LapSlider.tsx`, `Conversation.tsx`, `AnswerView.tsx`, `Badge`, `GapChart.tsx`, `LapSlider.test.tsx`, `preferences.tsx`, `vitest`, `useDashboard`, `BehindThisAnswer.tsx`, `types.ts`, `main.tsx`, `useDrivers`, `AnomalyDetailCard.tsx`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+- **Why does `Task 3: Assistant card plumbing (both stacks)` connect `trace.ts` to `detector.py`, `useDrivers`, `useDashboard`, `test_race_state.py`, `context_block`?**
+  _High betweenness centrality (0.087) - this node is a cross-community bridge._
 - **Should `MASTER PROJECT EXECUTION PROMPT — v2` be split into smaller, more focused modules?**
   _Cohesion score 0.125 - nodes in this community are weakly interconnected._
-- **Why does `Review Focus` connect `Review Focus` to `useDashboard`, `test_race_state.py`, `AnomalyDetailCard.tsx`, `test_api_state.py`, `test_ai_golden.py`, `reads.py`, `service.py`, `base.py`, `vitest`?**
-  _High betweenness centrality (0.068) - this node is a cross-community bridge._
+- **Why does `Task 7: Tokens, preferences (theme and persona), URL state, API client and types` connect `vitest` to `ReplayControlCard.tsx`, `assistantState.test.tsx`, `Review Focus`, `GapChart.tsx`, `AssistantPanel.tsx`, `preferences.tsx`?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `Apple HIG Design Reference Guide` be split into smaller, more focused modules?**
   _Cohesion score 0.1 - nodes in this community are weakly interconnected._

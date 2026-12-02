@@ -1,6 +1,6 @@
-# Handoff: Phase 8 after feedback round 1
+# Handoff: Phase 8 after the interview explainer
 
-Updated: 2026-12-03 (Thu). Written so a fresh Claude Code chat can continue without the earlier conversation.
+Updated: 2026-12-03 (Thu), after the explainer slice. Written so a fresh Claude Code chat can continue without the earlier conversation.
 Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the work stands.
 
 ## Hard rules (owner)
@@ -25,6 +25,8 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
 - **Open: the keep-alive isn't holding Render awake.** The first `/health` took **45 s** (Render was asleep). A first-time visitor sees the "waking up" notice for that long. The owner should check the cron-job.org job (`GET /health` every 10 minutes, `docs/deployment.md` §8): is it enabled, and is its history green?
 
 ### Deploying feedback round 1
+**Status:** committed and pushed (`9e1fc11` is on origin/main), so Render and Vercel redeployed. The smoke test below hasn't been confirmed yet.
+
 1. **No migration, no new environment variables, and no answer-version bump.** `ANSWER_VERSION` stays "4" on purpose so the 13 saved example answers stay visible: they're served by version, and a bump would turn every example chip into a live Gemini call. The owner commits and pushes; Render and Vercel redeploy.
 2. **Smoke test on Vercel** (never press Ask buttons in automated checks; asking by hand is fine):
    - Type half a question in the docked assistant panel, open the full-page assistant: the text is still there.
@@ -105,6 +107,13 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
     - three Sonnet batch reviews and an Opus final review. The final review found 1 Critical (an answer-version bump would have hidden the saved examples) and 1 Important (the draft re-rendered the app per keystroke); both are fixed, and the re-review is clean;
     - no browser check this round: the changes are error states and test timing, and the visible flows are in the smoke test above.
 
+- **Interview explainer (2026-12-03).** The owner had no change list and asked for the explainer only, so this slice changed no code.
+  - File: `docs/interview-explainer.html` (a page body for the Artifact tool: no doctype, its own `<title>` and `<style>`, the app's colour tokens in light and dark).
+  - Published privately: https://claude.ai/artifact/KgzEkWuZ5HCVDZy8AMPkGp. To update it, edit the file and publish the same `file_path`, or pass that URL as `url` from a new chat (read it first).
+  - Contents: a 30-second pitch; a system diagram (data path, control plane through `producer_commands`, the Gemini relay, keep-alive); the pipeline with a commit-order diagram (DB commit, then offsets; why a crash gives no duplicates); analytics and anomalies (the 359 → 210 → 189 story, the hand check); the AI loop with a diagram (cache, context, model, parallel tools, grounding with one regeneration, model switch); $0 operations; six "what went wrong" stories; nine likely interview questions with answers; a numbers cheat sheet; honest limits.
+  - Every number was checked against `docs/verification-notes.md`, `docs/deployment.md`, `docs/ai-eval/results.jsonl` and the source (`backend/app/ai/*.py`). One local render check in headless Chromium (desktop light, phone dark).
+  - Not yet known: the interview date, and the cron-job.org keep-alive status (the owner hasn't checked it).
+
 ## Next: the owner's feedback (Thursday)
 The whole UI exists. Collect the owner's change list and fix it. Keep the assistant first if time runs short.
 
@@ -129,7 +138,7 @@ The whole UI exists. Collect the owner's change list and fix it. Keep the assist
 
 **Phase 9 items:** the keep-alive (above); Render peak memory (the owner checks the Metrics tab now that /pace and the AI context are cached in-process); the cold `/pace` time on Render.
 
-**Offered, not yet answered:** an end-to-end interview explainer covering the pipeline and the bot's internals, with diagrams and real numbers. Asked again at the end of feedback round 1: when is the interview? If it's soon, write the explainer first.
+**Interview:** the explainer is written (above). The date still isn't known. Ask for it, and ask whether the owner wants changes to the explainer (for example a printable one-pager, or more on a part they expect questions about).
 
 ## How to run things
 - **Local stack:** `python scripts/dev.py up` (it applies migrations, rebuilds the API image, and is needed after backend changes).
