@@ -26,7 +26,11 @@ Updated: 2026-12-02 (Wed). Written so a fresh Claude Code chat can continue with
 3. Run `python scripts/dev.py ai-examples --session 11377 --persona fan --cloud`, then the same with `--persona engineer`. `ANSWER_VERSION` is now "4", so the old saved answers aren't served. Reruns skip answers already saved; rerun if "model overloaded" skips some.
 4. Smoke-test the stream against Render. The `curl -N` command is in `docs/deployment.md`. Expect `event: step` frames, then `event: answer`, plus an `access-control-allow-origin` header. Then ask one question in the real browser on Vercel and watch the live steps.
 5. **Gemini relay (found after the first deploy on 2026-12-02).** Google refused most Gemini calls from Render's Singapore addresses with "User location is not supported". The fix is `frontend/api/gemini.ts`, a Vercel Function pinned to `iad1`. The backend sends its Gemini calls there when `GEMINI_BASE_URL` and `GEMINI_RELAY_SECRET` are set on Render, and the same secret is set on Vercel. Setup and checks: `docs/deployment.md` §7a. It was verified locally end to end: the relay forwards to Google and returned a verified answer.
-6. Open Phase 9 item: Render peak memory (the owner checks the Metrics tab). Also read the `context` step's time in "Behind this answer" on Render. Locally it's about 2.3 s per question (build_context). If it's over about 3 s on Render, add a short per-process cache of the AiContext per finished session.
+6. **Two follow-up fixes from the first live run:**
+   - The AI context is now cached per session in memory (`context.cached_context`). It's rebuilt when the laps, pit-stop, race-control or results row counts change, or after 10 minutes. Locally the step went from 2.4 s to 2 ms; on Render it took 6.4 s per question.
+   - `get_sector_benchmark` takes the whole field in one call. A model had paged through 5 drivers at a time and run out of calls.
+   - Producer tests flaked once (91/91 on rerun).
+7. Open Phase 9 item: Render peak memory (the owner checks the Metrics tab). Also read the `context` step's time in "Behind this answer" on Render. Locally it's about 2.3 s per question (build_context). If it's over about 3 s on Render, add a short per-process cache of the AiContext per finished session.
 
 ## Done
 - **Earlier work:**

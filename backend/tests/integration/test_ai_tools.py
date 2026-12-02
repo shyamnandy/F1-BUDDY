@@ -311,3 +311,14 @@ def test_without_drivers_the_benchmark_lists_the_top_three(env):
     assert set(leaders) == {"sector_1", "sector_2", "sector_3", "top_speed"}
     assert all(len(v) == 3 for v in leaders.values())
     assert [x["best_s"] for x in leaders["sector_1"]] == sorted(x["best_s"] for x in leaders["sector_1"])
+
+
+def test_the_whole_field_fits_in_one_benchmark_call(env):
+    # A model asked "who had the highest top speed" once paged through the field five drivers at a time and ran out
+    # of model calls; one call must cover all 22 cars.
+    acronyms = [e.acronym for e in env.ai.roster]
+    outcome = execute("get_sector_benchmark", {"drivers": acronyms}, env)
+    assert not outcome.is_error, outcome.result
+    rows = outcome.result["drivers"]
+    assert len(rows) == 22 and min(r["top_speed_rank"] for r in rows if r["top_speed_rank"]) == 1
+    assert len(json.dumps(outcome.result)) < 14000  # about 3.5k tokens for the whole field

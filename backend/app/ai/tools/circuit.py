@@ -64,7 +64,7 @@ register(Tool("get_circuit_profile", ProfileArgs, declaration(
 
 class BenchmarkArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    drivers: list[DriverRef] = Field(default_factory=list, max_length=5)
+    drivers: list[DriverRef] = Field(default_factory=list, max_length=22)
 
 
 def _rank(value: float, values: list[float], faster_is_lower: bool) -> int:
@@ -128,5 +128,7 @@ def run_benchmark(args: BenchmarkArgs, env: ToolEnv) -> dict:
 register(Tool("get_sector_benchmark", BenchmarkArgs, declaration(
     "get_sector_benchmark", "Sector times against the whole field: each sector's best, every chosen driver's best and "
     "median per sector with their rank and gap to the field's best, ideal laps, and speed-trap top speeds with rank. "
-    "For who was quickest where.",
-    {"drivers": {"type": "array", "items": DRIVER, "maxItems": 5}}, []), run_benchmark))
+    "For who was quickest where, and who had the highest top speed. Leave drivers empty for the field's leaders "
+    "(the top three in each sector and in top speed); name drivers (any number, the whole field in one call) for "
+    "their own rows and ranks.",
+    {"drivers": {"type": "array", "items": DRIVER, "maxItems": 22}}, []), run_benchmark))

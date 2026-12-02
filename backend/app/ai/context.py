@@ -4,6 +4,8 @@ references ("VER", "Verstappen", "3", "car 3") resolve through the session's ros
 from __future__ import annotations
 
 import re
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -132,6 +134,39 @@ def build_context(conn: psycopg.Connection, session_key: int) -> AiContext | Non
 def _display_name(full_name: str | None) -> str:
     """"Max VERSTAPPEN" -> "Max Verstappen"; only the all-capitals surname words change."""
     return " ".join(w.capitalize() if len(w) > 1 and w.isupper() else w for w in (full_name or "").split())
+
+
+CACHE_TTL_S = 600.0
+CACHE_SESSIONS = 3
+_cache: dict[int, tuple[tuple, float, AiContext]] = {}
+_cache_lock = threading.Lock()
+
+
+def _fingerprint(conn: psycopg.Connection, session_key: int) -> tuple:
+    """Row counts that change whenever a replay adds data (laps, stops, race control, the classification)."""
+    return tuple(conn.execute(
+        "SELECT (SELECT count(*) FROM laps WHERE session_key = %(s)s), "
+        "(SELECT count(*) FROM pit_stops WHERE session_key = %(s)s), "
+        "(SELECT count(*) FROM race_control_messages WHERE session_key = %(s)s), "
+        "(SELECT count(*) FROM session_results WHERE session_key = %(s)s)", {"s": session_key}).fetchone())
+
+
+def cached_context(conn: psycopg.Connection, session_key: int, clock=time.monotonic) -> tuple[AiContext | None, bool]:
+    """build_context, kept in memory per session: building it joins every lap to the session's telemetry (about
+    6 s on Render's 0.1 CPU). Rebuilt when the row counts change (a replay adds data) or after CACHE_TTL_S. In
+    memory: the API runs one worker. The context is only read by the tools, never changed. Returns (context, hit)."""
+    fingerprint, now = _fingerprint(conn, session_key), clock()
+    with _cache_lock:
+        entry = _cache.get(session_key)
+        if entry is not None and entry[0] == fingerprint and now - entry[1] < CACHE_TTL_S:
+            return entry[2], True
+    ai = build_context(conn, session_key)
+    if ai is not None:
+        with _cache_lock:
+            _cache[session_key] = (fingerprint, now, ai)
+            while len(_cache) > CACHE_SESSIONS:
+                _cache.pop(min(_cache, key=lambda k: _cache[k][1]))
+    return ai, False
 
 
 def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:

@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from app.ai.agent_loop import QUOTA_MESSAGE, AgentLoop, LoopResult
-from app.ai.context import LIMITATIONS, build_context, context_block
+from app.ai.context import LIMITATIONS, cached_context, context_block
 from app.ai.llm_client import ModelClient
 from app.ai.prompts import ANSWER_VERSION, system_prompt
 from app.ai.quota import Caps, choose_model, mark_exhausted, record_call
@@ -217,10 +217,10 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
             log.exception("an AI step listener failed")
     building = time.perf_counter()
     with pool.connection() as conn:
-        ai = build_context(conn, session_key)
+        ai, reused = cached_context(conn, session_key)
     context = context_block(ai, drivers, laps, page, at_lap, card)
     context_step = {"step": "context", "at_ms": round((building - started) * 1000),
-                    "ms": round((time.perf_counter() - building) * 1000), "detail": {}}
+                    "ms": round((time.perf_counter() - building) * 1000), "detail": {"cached": reused}}
     env = ToolEnv(pool, ai)
     loop = AgentLoop(client, DbQuota(pool, settings.caps, overload), lambda name, args: execute(name, args, env),
                      declarations=declarations(), thinking_level=settings.thinking_level,
