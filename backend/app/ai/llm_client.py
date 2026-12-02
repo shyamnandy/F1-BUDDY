@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -51,10 +52,18 @@ class ModelClient(Protocol):
                thinking_level: str) -> ModelTurn: ...
 
 
-def http_options(timeout_s: float = DEFAULT_TIMEOUT_S):
+def http_options(timeout_s: float = DEFAULT_TIMEOUT_S, base_url: str | None = None, relay_secret: str | None = None):
+    """The SDK's transport settings. base_url and relay_secret send the requests through the Gemini relay
+    (frontend/api/gemini.ts): Google refuses most calls from Render's Singapore addresses ("User location is not
+    supported"), so production sends them from Vercel's US region instead."""
     from google.genai import types
 
-    return types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1), timeout=int(timeout_s * 1000))
+    extra: dict[str, Any] = {}
+    if base_url:
+        extra["base_url"] = base_url
+    if relay_secret:
+        extra["headers"] = {"x-relay-secret": relay_secret}
+    return types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1), timeout=int(timeout_s * 1000), **extra)
 
 
 def parse_turn(steps: list[dict[str, Any]], status: str, usage: dict[str, Any] | None) -> ModelTurn:
@@ -118,12 +127,20 @@ def classify_error(exc: Exception) -> Exception:
 class GeminiClient:
     api_key: str
     timeout_s: float = DEFAULT_TIMEOUT_S
+    base_url: str | None = None  # the Gemini relay, when set (GEMINI_BASE_URL)
+    relay_secret: str | None = field(default=None, repr=False)  # GEMINI_RELAY_SECRET
     _client: Any = field(default=None, init=False, repr=False)
+
+    @classmethod
+    def from_env(cls, api_key: str) -> "GeminiClient":
+        env = lambda name: os.environ.get(name, "").strip() or None  # noqa: E731
+        return cls(api_key, base_url=env("GEMINI_BASE_URL"), relay_secret=env("GEMINI_RELAY_SECRET"))
 
     def __post_init__(self) -> None:
         from google import genai
 
-        self._client = genai.Client(api_key=self.api_key, http_options=http_options(self.timeout_s))
+        self._client = genai.Client(api_key=self.api_key,
+                                    http_options=http_options(self.timeout_s, self.base_url, self.relay_secret))
 
     def create(self, *, model: str, system: str, history: list[dict[str, Any]], tools: list[dict[str, Any]],
                thinking_level: str) -> ModelTurn:

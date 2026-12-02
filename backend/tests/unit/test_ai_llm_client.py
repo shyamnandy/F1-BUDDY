@@ -113,3 +113,28 @@ def test_the_answer_text_is_joined_from_model_output():
 ])
 def test_blocked_empty_or_unfinished_turns_say_why(steps, status, reason):
     assert reason in parse_turn(steps, status, None).problem
+
+
+def test_without_a_relay_the_sdk_talks_to_google_directly():
+    options = http_options()
+    assert options.base_url is None and not options.headers
+
+
+def test_the_relay_settings_reach_the_sdk():
+    options = http_options(base_url="https://f1-buddy.vercel.app/api/gemini/", relay_secret="s3")
+    assert options.base_url == "https://f1-buddy.vercel.app/api/gemini/"
+    assert options.headers == {"x-relay-secret": "s3"}
+    assert options.retry_options.attempts == 1 and options.timeout == 30_000
+
+
+def test_the_client_reads_the_relay_from_the_environment(monkeypatch):
+    from app.ai.llm_client import GeminiClient
+
+    monkeypatch.setenv("GEMINI_BASE_URL", " https://relay.example/api/gemini/ ")
+    monkeypatch.setenv("GEMINI_RELAY_SECRET", "s3")
+    client = GeminiClient.from_env("KEY")
+    assert (client.base_url, client.relay_secret) == ("https://relay.example/api/gemini/", "s3")
+    assert "s3" not in repr(client)  # the secret never shows up in logs
+    monkeypatch.setenv("GEMINI_BASE_URL", "")
+    monkeypatch.delenv("GEMINI_RELAY_SECRET")
+    assert GeminiClient.from_env("KEY").base_url is None

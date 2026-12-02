@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     if not (key and url and args.model):
         print("Needs --model, DATABASE_URL and GEMINI_API_KEY.", file=sys.stderr)
         return 2
-    client = GeminiClient(key)
+    client = GeminiClient.from_env(key)
     rows, unavailable_in_a_row = [], 0
     with ConnectionPool(url, min_size=1, max_size=3, open=True) as pool:
         with pool.connection() as conn:

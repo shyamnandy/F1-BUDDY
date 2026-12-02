@@ -57,7 +57,7 @@ def create_app(database_url: str | None = None, cors_origins: list[str] | None =
     app.state.ai_settings = ai_settings or AiSettings.from_env()
     if ai_client is FROM_ENV:
         key = os.environ.get("GEMINI_API_KEY", "").strip()
-        ai_client = GeminiClient(key) if key else None
+        ai_client = GeminiClient.from_env(key) if key else None
     app.state.ai_client = ai_client
     app.state.ai_ip_limiter = RateLimiter(limit=app.state.ai_settings.per_ip_hourly, window_s=3600)
     app.state.ai_ip_hash = ip_hasher(app.state.auth.jwt_secret or None)

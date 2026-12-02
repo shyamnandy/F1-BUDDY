@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Needs DATABASE_URL and GEMINI_API_KEY.", file=sys.stderr)
         return 2
     with ConnectionPool(url, min_size=1, max_size=3, open=True) as pool:
-        generate(pool, GeminiClient(key), args.session, [args.persona] if args.persona else sorted(EXAMPLES),
+        generate(pool, GeminiClient.from_env(key), args.session, [args.persona] if args.persona else sorted(EXAMPLES),
                  args.model)
     return 0
 

@@ -102,6 +102,8 @@ python scripts/dev.py migrate --cloud
 | `ADMIN_PASSWORD_HASH` | the `$argon2id$…` line, without quotes |
 | `JWT_SECRET` | from step 1 |
 | `GEMINI_API_KEY` | from Google AI Studio (a project with no billing) |
+| `GEMINI_BASE_URL` | `https://<project>.vercel.app/api/gemini/` (the Gemini relay; see below) |
+| `GEMINI_RELAY_SECRET` | a long random string, the same as on Vercel |
 | `PRODUCER_ID` | `producer-render` |
 | `CONSUMER_ID` | `consumer-render` |
 | `CLIENT_IP_HEADER` | `True-Client-IP` |
@@ -122,6 +124,19 @@ python scripts/dev.py migrate --cloud
 ## 7. Connect them
 
 On Render, set `CORS_ORIGINS=https://<project>.vercel.app` (comma-separated if there are several origins) and save. Render redeploys.
+
+## 7a. Gemini relay (Render can't call Gemini directly)
+
+Google geolocates the address that calls the Gemini API, and it refuses most calls from Render's Singapore servers with **"User location is not supported for the API use"**, although Singapore is a supported country (Render's outbound addresses are mislabelled). So the backend sends its Gemini requests to a small Vercel Function, `frontend/api/gemini.ts`, pinned to Vercel's US region (`iad1` in `frontend/vercel.json`), which forwards them unchanged to Google. Everything else stays on Render, next to the database. It costs about 0.3 s per model call. The relay needs a shared secret header and only reaches `generativelanguage.googleapis.com`, so it isn't an open proxy. Locally, leave both settings empty: calls go straight to Google.
+
+1. Make a secret: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Vercel → the project → **Settings → Environment Variables** → `GEMINI_RELAY_SECRET` = the secret (Production). Vercel reads it at the next deploy.
+3. Check the relay once deployed (no API key needed). Without the secret it must answer 403; with it, Google answers (an error about the missing API key proves the request reached Google from the US):
+   ```
+   curl -s -X POST https://<project>.vercel.app/api/gemini/v1/interactions
+   curl -s -X POST https://<project>.vercel.app/api/gemini/v1/interactions -H "x-relay-secret: <secret>"
+   ```
+4. Render → **Environment** → add `GEMINI_BASE_URL=https://<project>.vercel.app/api/gemini/` and `GEMINI_RELAY_SECRET=<secret>`. Render redeploys.
 
 ## 8. Keep-alive
 
