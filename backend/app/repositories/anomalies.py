@@ -67,7 +67,7 @@ def runs(conn: psycopg.Connection, session_key: int, method_version: str) -> tup
 
 def list_anomalies(conn: psycopg.Connection, session_key: int, method_version: str, *, driver_number: int | None,
                    lap_number: int | None, types: list[str], severities: list[str], order: str, limit: int,
-                   offset: int) -> tuple[int, list[dict[str, Any]]]:
+                   offset: int, up_to_lap: int | None = None) -> tuple[int, list[dict[str, Any]]]:
     where = ["a.session_key = %(session)s", "a.method_version = %(version)s"]
     params: dict[str, Any] = {"session": session_key, "version": method_version, "limit": limit, "offset": offset}
     if driver_number is not None:
@@ -76,6 +76,9 @@ def list_anomalies(conn: psycopg.Connection, session_key: int, method_version: s
     if lap_number is not None:
         where.append("a.lap_number = %(lap)s")
         params["lap"] = lap_number
+    if up_to_lap is not None:
+        where.append("a.lap_number <= %(up_to_lap)s")
+        params["up_to_lap"] = up_to_lap
     if types:
         where.append("a.anomaly_type = ANY(%(types)s)")
         params["types"] = types

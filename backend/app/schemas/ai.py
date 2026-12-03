@@ -23,6 +23,9 @@ class HistoryTurn(BaseModel):
 
     question: str = Field(min_length=1, max_length=MAX_QUESTION)
     answer: str = Field(min_length=1, max_length=4000)
+    # The live cutoff the answer was given at; omitted means the full race. A live question only gets earlier turns
+    # given at its own lap or before, so a later lap (or the result) never reaches the model through the history.
+    cutoff_lap: int | None = Field(None, ge=1, le=200)
 
     @field_validator("question")
     @classmethod
@@ -42,6 +45,8 @@ class AiQuery(BaseModel):
     at_lap: int | None = Field(None, ge=1, le=200)
     history: list[HistoryTurn] = Field(default_factory=list, max_length=2)
     card: CardId | None = None
+    # Live mode: the race so far ends at this lap; the assistant knows nothing later. Omitted: the full race.
+    cutoff_lap: int | None = Field(None, ge=1, le=200)
 
     @field_validator("question")
     @classmethod

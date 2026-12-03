@@ -99,3 +99,57 @@ def test_pace_matches_the_classified_laps(client):
 def test_pace_unknown_session_is_404(client):
     r = client.get("/api/sessions/999999/pace")
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+
+
+# ------------------------------------------------------------------ live mode: up_to_lap (live demo redesign §7.4)
+
+def _order_at(client, lap):
+    return [row["driver_number"] for row in client.get("/api/sessions/11377/state", params={"lap": lap}).json()["order"]]
+
+
+def test_pace_up_to_a_lap_uses_only_the_laps_run_so_far(client):
+    r = client.get("/api/sessions/11377/pace", params={"up_to_lap": 29})
+    assert r.status_code == 200
+    rows = r.json()["drivers"]
+    assert all(row["laps"] <= 29 for row in rows)
+    assert all(row["best_clean_lap"] is None or row["best_clean_lap"] <= 29 for row in rows)
+    assert any(row["best_clean_lap"] is not None for row in rows)  # clean laps 28-29 (telemetry covers 28-32)
+    assert [row["driver_number"] for row in rows] == _order_at(client, 29)  # running order, not the result
+
+
+def test_pace_without_a_cutoff_is_the_whole_race(client):
+    full = client.get("/api/sessions/11377/pace").json()
+    assert max(row["laps"] for row in full["drivers"]) == 51
+    assert client.get("/api/sessions/11377/pace", params={"up_to_lap": 29}).json() != full
+    assert client.get("/api/sessions/11377/pace").json() == full  # the cut didn't replace the cached full table
+
+
+def test_sectors_up_to_a_lap_use_only_the_laps_run_so_far(client):
+    full = client.get("/api/sessions/11377/sectors").json()
+    r = client.get("/api/sessions/11377/sectors", params={"up_to_lap": 5}).json()
+    assert all(d["laps_used"] <= 4 for d in r["drivers"])  # laps 2-5: lap 1 is never a racing lap
+    assert any(d["laps_used"] > 0 for d in r["drivers"])
+    for cut, whole in zip(r["field_best"], full["field_best"]):
+        assert cut["time_s"] >= whole["time_s"]
+    assert r["field_best"] != full["field_best"]
+    assert [d["driver_number"] for d in r["drivers"]] == _order_at(client, 5)
+
+
+@pytest.mark.parametrize("path", ["pace", "sectors"])
+@pytest.mark.parametrize("value", [0, 201])
+def test_a_cutoff_out_of_range_is_refused(client, path, value):
+    assert client.get(f"/api/sessions/11377/{path}", params={"up_to_lap": value}).status_code == 422
+
+
+def test_live_pace_reuses_the_assistants_context_instead_of_classifying_again(client, monkeypatch):
+    # Classifying runs the telemetry completeness query (seconds on Render); a live dashboard asks for a new cut
+    # every lap, so the cut is taken from the cached race context instead.
+    from app.services import race_state_service, session_cache
+    session_cache.clear()
+    calls = []
+    real = race_state_service.classify
+    monkeypatch.setattr(race_state_service, "classify", lambda *a, **k: calls.append(a) or real(*a, **k))
+    first = client.get("/api/sessions/11377/pace", params={"up_to_lap": 27})
+    second = client.get("/api/sessions/11377/pace", params={"up_to_lap": 28})
+    assert first.status_code == second.status_code == 200 and calls == []
+    assert all(row["laps"] <= 28 for row in second.json()["drivers"])

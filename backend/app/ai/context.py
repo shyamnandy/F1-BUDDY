@@ -5,14 +5,15 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
 
-from app.analytics.laps import LapClass
+from app.analytics.cutoff import cut_session, lap_end_time
+from app.analytics.laps import LapClass, classify_laps
 from app.analytics.race_periods import RacePeriod
 from app.repositories import reads
 from app.services import session_cache
@@ -111,6 +112,7 @@ class AiContext:
     windows: dict[tuple[int, int], tuple[datetime, datetime]]
     roster: list[RosterEntry]
     podium: list[tuple[int, str, str]] = field(default_factory=list)  # (position, acronym, full name)
+    total_laps: int | None = None  # the race's length when the context is cut at a lap (live mode)
 
     @property
     def session_key(self) -> int:
@@ -118,6 +120,8 @@ class AiContext:
 
     @property
     def lap_count(self) -> int:
+        if self.total_laps is not None:
+            return self.total_laps
         return max((lap["lap_number"] for lap in self.analytics.laps), default=0)
 
     def resolve(self, ref: Any) -> int:
@@ -161,6 +165,39 @@ def cached_context(conn: psycopg.Connection, session_key: int, clock=time.monoto
     return session_cache.cached("context", conn, session_key, lambda: build_context(conn, session_key), clock)
 
 
+def cut_ai_context(ai: AiContext, up_to_lap: int) -> AiContext:
+    """What the assistant may know at the end of lap `up_to_lap` (live demo redesign §7.4): laps, stints, stops and
+    messages up to then (cut_session), laps classified again with only that knowledge, race periods that had started
+    by the leader's end of lap N (one still running has no end and no end lap, as derive_race_periods gives a period
+    in progress), no official podium. lap_count stays the race's length. At or past the last
+    lap the context itself is returned."""
+    analytics = cut_session(ai.analytics, up_to_lap)
+    if analytics is ai.analytics:
+        return ai
+    end = lap_end_time(ai.analytics, up_to_lap)
+    periods = []
+    for p in ai.periods:
+        started = p.start <= end if end is not None else p.start_lap is not None and p.start_lap <= up_to_lap
+        if not started:
+            continue
+        if p.end is None or p.end_lap is None or p.end_lap > up_to_lap or (end is not None and p.end > end):
+            p = replace(p, end=None, end_lap=None)
+        periods.append(p)
+    known = {(c.driver_number, c.lap_number): c.completeness for c in ai.classes if c.completeness is not None}
+    rows = analytics.lap_rows(sorted({l["driver_number"] for l in analytics.laps}))
+    pit_in = {(p["driver_number"], p["lap_number"]) for p in analytics.pits}
+    return replace(ai, analytics=analytics, classes=classify_laps(rows, pit_in, periods, known), periods=periods,
+                   windows={k: w for k, w in ai.windows.items() if k[1] <= up_to_lap}, podium=[],
+                   total_laps=ai.lap_count)
+
+
+def cached_cut_context(conn: psycopg.Connection, ai: AiContext, up_to_lap: int,
+                       clock=time.monotonic) -> tuple[AiContext, bool]:
+    """cut_ai_context, kept per (session, lap) next to the full context. Returns (context, hit)."""
+    return session_cache.cached("context_cut", conn, ai.session_key, lambda: cut_ai_context(ai, up_to_lap), clock,
+                                variant=up_to_lap)
+
+
 def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:
     """The page and race moment the user is looking at (Phase 8 design §5.3, §6), so "this lap" has a meaning."""
     moment = f"looking at the race at lap {at_lap} of {ai.lap_count}" if at_lap is not None else None
@@ -170,9 +207,18 @@ def _viewing(ai: AiContext, page: str | None, at_lap: int | None) -> str | None:
     return f"The user is {moment}." if moment else None
 
 
+def _period(p: RacePeriod, cutoff_lap: int | None) -> str:
+    name = PERIOD_NAMES.get(p.period_type, p.period_type)
+    if cutoff_lap is not None and p.end is None:
+        return f"{name} from lap {p.start_lap}, still out at lap {cutoff_lap}"
+    return f"{name} laps {p.start_lap}-{p.end_lap}"
+
+
 def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[int] | None = None,
-                  page: str | None = None, at_lap: int | None = None, card: str | None = None) -> str:
-    """The compact session description sent with every question."""
+                  page: str | None = None, at_lap: int | None = None, card: str | None = None,
+                  cutoff_lap: int | None = None) -> str:
+    """The compact session description sent with every question. With `cutoff_lap` (live mode; `ai` already cut
+    by cut_ai_context) the race is described as still running at that lap."""
     s = ai.session
     where = ", ".join(x for x in (s.get("circuit_short_name"), s.get("country_name")) if x)
     lines = [f"Session {s['session_key']}: {s.get('year')} {s.get('location') or ''} {s.get('session_name') or ''} "
@@ -180,15 +226,19 @@ def context_block(ai: AiContext, drivers: list[int] | None = None, laps: list[in
     lines.append("Drivers (number acronym name, team): " + "; ".join(
         f"{e.number} {e.acronym} {e.full_name or ''} ({e.team or '?'})" for e in ai.roster))
     if ai.periods:
-        lines.append("Race periods: " + "; ".join(
-            f"{PERIOD_NAMES.get(p.period_type, p.period_type)} laps {p.start_lap}-{p.end_lap}" for p in ai.periods))
+        lines.append("Race periods: " + "; ".join(_period(p, cutoff_lap) for p in ai.periods))
     else:
         lines.append("Race periods: none.")
     clean = sum(1 for c in ai.classes if c.clean)
     lines.append(f"Data: lap times for {len({c.driver_number for c in ai.classes})} drivers; {clean} clean laps "
                  "(lap 1, pit in/out laps, SC/VSC/red-flag laps and laps with incomplete telemetry are not clean).")
     podium = getattr(ai, "podium", None)
-    if podium:
+    if cutoff_lap is not None:
+        total = ai.lap_count
+        lines.append(f"This is lap {cutoff_lap} of {total} and the race is still running. You only have data up to "
+                     f"the end of lap {cutoff_lap}. Never state or guess what happens later or the final result. "
+                     f"Start the answer with 'As of lap {cutoff_lap} of {total}'.")
+    elif podium:
         lines.append("Official podium: " + ", ".join(f"{pos} {acr} {name}" for pos, acr, name in podium) + ".")
     if drivers:
         lines.append("The user selected drivers: " + ", ".join(f"{n} {ai.acronym(n)}" for n in drivers) + ".")

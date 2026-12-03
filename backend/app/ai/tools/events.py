@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.knowledge import DECLARATION as KNOWLEDGE_DECLARATION
 from app.ai.knowledge import KnowledgeArgs, lookup_knowledge
-from app.ai.tools.base import DriverRef, Tool, ToolEnv, declaration, register
+from app.ai.tools.base import DriverRef, Tool, ToolEnv, declaration, register, require_lap
 from app.analytics.race_events import race_events
 from app.anomaly_detection.methods import ANOMALY_TYPES, METHOD_VERSION
 from app.repositories import anomalies as repo
@@ -29,6 +29,8 @@ class AnomalyArgs(BaseModel):
 def run_anomalies(args: AnomalyArgs, env: ToolEnv) -> dict:
     ai = env.ai
     number = ai.resolve(args.driver) if args.driver is not None else None
+    if args.lap is not None:
+        require_lap(env, args.lap)
     with env.pool.connection() as conn:
         latest, completed = repo.runs(conn, ai.session_key, METHOD_VERSION)
         if completed is None:
@@ -38,7 +40,7 @@ def run_anomalies(args: AnomalyArgs, env: ToolEnv) -> dict:
                             "are no stored anomalies to report.", "limitations": []}
         total, rows = repo.list_anomalies(conn, ai.session_key, METHOD_VERSION, driver_number=number,
                                           lap_number=args.lap, types=list(args.types), severities=[], order="severity",
-                                          limit=MAX_ANOMALIES, offset=0)
+                                          limit=MAX_ANOMALIES, offset=0, up_to_lap=env.cutoff_lap)
     items = [{"driver_number": a["driver_number"], "acronym": a["name_acronym"], "lap": a["lap_number"],
               "type": a["anomaly_type"], "severity": a["severity"], "observed": a["observed_value"],
               "baseline": a["baseline_value"], "robust_z": a["robust_z"],

@@ -7,7 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.ai.tools.base import LAP_RANGE, DriverRef, Tool, ToolEnv, compact, declaration, lap_range, r, register
+from app.ai.tools.base import (LAP_RANGE, DriverRef, Tool, ToolEnv, compact, declaration, lap_range, r, register,
+                               require_lap)
 from app.analytics.comparison import MODES, compare, select_laps
 from app.analytics.lap_report import lap_report
 from app.services.analytics_service import lap_input
@@ -47,6 +48,8 @@ def run_compare(args: CompareArgs, env: ToolEnv) -> dict:
     a, b = ai.resolve(args.driver_a), ai.resolve(args.driver_b)
     if a == b:
         raise ValueError("Pick two different drivers to compare.")
+    if args.laps:
+        require_lap(env, int(args.laps.split("-")[0]))
     lap_a, lap_b, selection = select_laps(ai.driver_classes(a), ai.driver_classes(b), args.mode, args.laps)
     with env.pool.connection() as conn:
         first = lap_input(conn, ai.analytics, a, lap_a, ai.classes)
@@ -105,6 +108,7 @@ class LapArgs(BaseModel):
 
 def _report(env: ToolEnv, number: int, lap: int) -> dict[str, Any]:
     ai = env.ai
+    require_lap(env, lap)
     with env.pool.connection() as conn:
         data = lap_input(conn, ai.analytics, number, lap, ai.classes)
     report = lap_report(data, ai.classes, [s for s in ai.analytics.stints if s["driver_number"] == number],
@@ -172,8 +176,11 @@ CHANNELS: dict[str, dict[str, Any]] = {
 
 def _selected_laps(env: ToolEnv, number: int, args: ChannelArgs) -> tuple[list[int], list[str]]:
     if args.laps:
+        for lap in args.laps:
+            require_lap(env, lap)
         return list(dict.fromkeys(args.laps)), []
     first, last = lap_range(args.lap_range)
+    require_lap(env, first)
     clean = [c.lap_number for c in env.ai.driver_classes(number)
              if c.clean and first <= c.lap_number <= last and c.lap_duration is not None]
     if not clean:

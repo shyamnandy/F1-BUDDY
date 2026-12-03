@@ -7,7 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.tools.base import LAP_RANGE, DriverRef, Tool, ToolEnv, compact, declaration, lap_range, register
+from app.ai.tools.base import (LAP_RANGE, DriverRef, Tool, ToolEnv, compact, declaration, lap_range, register,
+                               require_lap)
 from app.analytics.race_control import cars_in, message_kind
 from app.repositories import reads
 from app.services.race_state_service import compute_state
@@ -26,6 +27,9 @@ class RaceResultArgs(BaseModel):
 
 def run_result(args: RaceResultArgs, env: ToolEnv) -> dict:
     ai = env.ai
+    if env.cutoff_lap is not None:  # live mode: the classification would tell the end of the race
+        raise ValueError("The official result is published at the chequered flag; use get_running_order for the "
+                         f"order at lap {env.cutoff_lap}.")
     numbers = {ai.resolve(d) for d in args.drivers}
     with env.pool.connection() as conn:
         rows = reads.session_results(conn, ai.session_key)
@@ -70,8 +74,11 @@ ORDER_KEYS = ("position", "driver_number", "acronym", "laps_completed", "behind_
 def run_order(args: RunningOrderArgs, env: ToolEnv) -> dict:
     ai = env.ai
     numbers = {ai.resolve(d) for d in args.drivers}
-    with env.pool.connection() as conn:
-        statuses = {r["driver_number"]: r["status"] for r in reads.session_results(conn, ai.session_key)}
+    require_lap(env, args.lap)
+    statuses: dict[int, str] = {}
+    if env.cutoff_lap is None:  # live mode leaves out the classification; retirements come from the laps run
+        with env.pool.connection() as conn:
+            statuses = {r["driver_number"]: r["status"] for r in reads.session_results(conn, ai.session_key)}
     state = compute_state(ai.analytics, statuses, lap=args.lap)
     order = []
     for row in state["order"]:
@@ -80,7 +87,7 @@ def run_order(args: RunningOrderArgs, env: ToolEnv) -> dict:
         entry = {**asdict(row), "acronym": ai.acronym(row.driver_number)}
         order.append({**compact(entry, ORDER_KEYS, 3), "retired": entry["retired"]})
     fastest = state["fastest_lap"]
-    return {"lap": state["lap"], "total_laps": state["total_laps"], "track_status": state["track_status"],
+    return {"lap": state["lap"], "total_laps": ai.lap_count, "track_status": state["track_status"],
             "order": order,
             "fastest_lap_so_far": None if fastest is None else
             {"acronym": ai.acronym(fastest["driver_number"]), **fastest},

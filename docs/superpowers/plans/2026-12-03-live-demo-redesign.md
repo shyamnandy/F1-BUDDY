@@ -234,9 +234,11 @@ At the end of each Part also update `docs/superpowers/handoff.md` (what was done
 - Test: `backend/tests/unit/test_cutoff.py` (use `tests/unit/analytics_fixtures.py`)
 
 **Interfaces:**
-- Produces: `lap_end_time(ctx: SessionContext, lap: int) -> datetime | None` (latest `date_start + lap_duration` among
-  laps numbered `lap`; None if none timed); `cut_session(ctx: SessionContext, up_to_lap: int) -> SessionContext`
-  (new object; `laps`, `pits` with `lap_number <= N`; `stints` starting ≤ N with `lap_end` clipped to N;
+- Produces: `lap_end_time(ctx: SessionContext, lap: int) -> datetime | None` (the leader's end of lap N: the earliest
+  `date_start + lap_duration` among laps numbered `lap`, per spec §7.4 — corrected from "latest" in Part B; None if
+  none timed); `cut_session(ctx: SessionContext, up_to_lap: int) -> SessionContext`
+  (new object; `laps`, `pits` with `lap_number <= N`; `stints` starting ≤ N, one still running at N left open
+  (`lap_end` None — corrected in Part B from "clipped to N");
   `race_control` and `weather` with `date <= lap_end_time(N)`; other fields shared). `up_to_lap >= last lap` returns
   `ctx` unchanged.
 

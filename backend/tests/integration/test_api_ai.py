@@ -157,7 +157,41 @@ def test_the_cache_keeps_personas_pages_and_laps_apart(api):
         assert ask(client, Q, drivers=[3], **changed).status_code == 503  # a miss reaches the empty scripted model
 
 
-@pytest.mark.parametrize("extra", [{"persona": "boss"}, {"page": "settings"}, {"at_lap": 0}])
+def test_a_live_question_tells_the_model_the_lap_and_the_tools_hold_back_the_result(api):
+    client, model, _ = api
+    model.script += [calls(("get_race_result", {})),
+                     answer("As of lap 9 of 51, the race is still running, so there is no winner yet.")]
+    body = ask(client, "Who won?", cutoff_lap=9).json()
+    first = json.dumps(model.last["history"][0])
+    assert "This is lap 9 of 51 and the race is still running" in first and "Official podium" not in first
+    refused = body["tool_calls"][0]
+    assert refused["is_error"] and "chequered flag" in refused["result"]["message"]
+
+
+def test_a_full_race_answer_is_never_served_in_live_mode(api):
+    client, model, _ = api
+    model.script += BEST_LAP
+    ask(client, Q)
+    assert ask(client, Q).json()["cached"] is True
+    assert ask(client, Q, cutoff_lap=29).status_code == 503  # a miss reaches the empty scripted model
+
+
+def test_a_cutoff_at_the_last_lap_is_the_full_race(api):
+    client, model, _ = api
+    model.script += BEST_LAP
+    ask(client, Q)
+    assert ask(client, Q, cutoff_lap=51).json()["cached"] is True  # the flag has fallen: same answer, same cache
+
+
+def test_a_cutoff_past_the_last_lap_is_refused(api):
+    client, model, _ = api
+    response = ask(client, "Who's leading?", cutoff_lap=52)
+    assert response.status_code == 422 and "51" in response.json()["error"]["message"]
+    assert model.requests == 0
+
+
+@pytest.mark.parametrize("extra", [{"persona": "boss"}, {"page": "settings"}, {"at_lap": 0}, {"cutoff_lap": 0},
+                                   {"cutoff_lap": 201}])
 def test_a_bad_persona_page_or_lap_is_refused(api, extra):
     assert ask(api[0], "Who won?", **extra).status_code == 422
 
@@ -308,6 +342,34 @@ def test_a_follow_up_sends_the_history_and_gets_its_own_cache_entry(api):
         keys = [r[0] for r in conn.execute("SELECT question_normalized FROM ai_query_log ORDER BY created_at")]
     assert keys[0] == "what was verstappen's best clean lap"
     assert re.fullmatch(r"what was verstappen's best clean lap \[after [0-9a-f]{16}\]", keys[1])
+
+
+def test_in_live_mode_earlier_answers_from_later_laps_never_reach_the_model(api):
+    client, model, _ = api
+    history = [{"question": "Who won?", "answer": "Russell won."},  # asked in Full race
+               {"question": "Safety Car?", "answer": "Laps 31-35.", "cutoff_lap": 40}]  # before scrubbing back
+    model.script += [answer("As of lap 20 of 51, Russell leads.")]
+    body = ask(client, "And now?", cutoff_lap=20, history=history).json()
+    text = json.dumps(model.last["history"][0])
+    assert "Russell won" not in text and "Laps 31-35" not in text and body["trace"]["follow_ups"] == 0
+
+
+def test_in_live_mode_earlier_answers_up_to_the_lap_are_kept(api):
+    client, model, _ = api
+    history = [{"question": "Who leads?", "answer": "Russell leads at lap 9.", "cutoff_lap": 9},
+               {"question": "Safety Car?", "answer": "Laps 31-35.", "cutoff_lap": 40}]
+    model.script += [answer("As of lap 20 of 51, Russell leads.")]
+    body = ask(client, "And now?", cutoff_lap=20, history=history).json()
+    text = json.dumps(model.last["history"][0])
+    assert "Russell leads at lap 9." in text and "Laps 31-35" not in text and body["trace"]["follow_ups"] == 1
+
+
+def test_in_full_race_mode_every_earlier_answer_is_kept(api):
+    client, model, _ = api
+    history = [{"question": "Who leads?", "answer": "Russell leads at lap 9.", "cutoff_lap": 9},
+               {"question": "Who won?", "answer": "Russell won."}]
+    model.script += [answer("Russell.")]
+    assert ask(client, "And the gap?", history=history).json()["trace"]["follow_ups"] == 2
 
 
 def test_a_card_question_names_the_card_and_caches_per_card(api):

@@ -26,7 +26,14 @@ LAP_RANGE = r"^\d{1,3}-\d{1,3}$"
 @dataclass
 class ToolEnv:
     pool: ConnectionPool
-    ai: AiContext
+    ai: AiContext  # cut at cutoff_lap when there is one (cut_ai_context)
+    cutoff_lap: int | None = None  # live mode: the race so far ends at this lap
+
+
+def require_lap(env: ToolEnv, lap: int) -> None:
+    """Live mode: a lap after the cutoff hasn't happened yet, so no tool may read it."""
+    if env.cutoff_lap is not None and lap > env.cutoff_lap:
+        raise ValueError(f"Lap {lap} hasn't been run yet; the race is at lap {env.cutoff_lap} of {env.ai.lap_count}.")
 
 
 @dataclass(frozen=True)

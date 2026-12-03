@@ -19,6 +19,7 @@ from app.analytics import race_story as story_mod
 from app.analytics import pace as pace_mod
 from app.analytics import sectors as sec
 from app.analytics import takeaways as takeaways_mod
+from app.analytics.cutoff import cut_session
 from app.analytics.race_periods import derive_race_periods
 from app.anomaly_detection.methods import METHOD_VERSION
 from app.repositories import anomalies as anomaly_repo
@@ -161,12 +162,23 @@ SECTOR_PROVENANCE = {
 }
 
 
-def sectors(conn: psycopg.Connection, session_key: int) -> dict[str, Any] | None:
-    """The Sectors response; None for an unknown session. Drivers are in official order, as in race_progress."""
+def _results(conn: psycopg.Connection, session_key: int, up_to_lap: int | None) -> list[dict[str, Any]]:
+    """The official classification, or none while the race is cut at a lap (live mode): it would tell the end."""
+    return [] if up_to_lap is not None else reads.session_results(conn, session_key)
+
+
+def _load(conn: psycopg.Connection, session_key: int, up_to_lap: int | None) -> SessionContext | None:
     ctx = load_context(conn, session_key)
+    return cut_session(ctx, up_to_lap) if ctx is not None and up_to_lap is not None else ctx
+
+
+def sectors(conn: psycopg.Connection, session_key: int, up_to_lap: int | None = None) -> dict[str, Any] | None:
+    """The Sectors response; None for an unknown session. Drivers are in official order, as in race_progress.
+    With `up_to_lap`, only laps up to it count and drivers follow the running order at that lap."""
+    ctx = _load(conn, session_key, up_to_lap)
     if ctx is None:
         return None
-    results = reads.session_results(conn, session_key)
+    results = _results(conn, session_key, up_to_lap)
     statuses = {r["driver_number"]: r["status"] for r in results}
     times = rs.lap_times(ctx.laps)
     total_laps = max((len(t) for t in times.values()), default=0)
@@ -197,22 +209,47 @@ PACE_PROVENANCE = {
 }
 
 
-def pace(conn: psycopg.Connection, session_key: int, clock=time.monotonic) -> dict[str, Any] | None:
+def pace(conn: psycopg.Connection, session_key: int, clock=time.monotonic,
+         up_to_lap: int | None = None) -> dict[str, Any] | None:
     """The Pace response; None for an unknown session. Cached per session like the AI context (classifying every
-    driver took about 6 s on Render's 0.1 CPU); rebuilt when the row counts change or after the cache's TTL."""
-    return session_cache.cached("pace", conn, session_key, lambda: _pace(conn, session_key), clock)[0]
+    driver took about 6 s on Render's 0.1 CPU); rebuilt when the row counts change or after the cache's TTL.
+    With `up_to_lap`, only laps up to it count (live mode), cached apart from the whole race."""
+    if up_to_lap is None:
+        return session_cache.cached("pace", conn, session_key, lambda: _pace(conn, session_key), clock)[0]
+    return session_cache.cached("pace_cut", conn, session_key, lambda: _pace(conn, session_key, up_to_lap), clock,
+                                variant=up_to_lap)[0]
 
 
-def _pace(conn: psycopg.Connection, session_key: int) -> dict[str, Any] | None:
-    ctx = load_context(conn, session_key)
-    if ctx is None:
+def _cut_classes(conn: psycopg.Connection, session_key: int, up_to_lap: int) -> tuple[SessionContext, list] | None:
+    """The race cut at a lap and its laps classified, taken from the assistant's cached race context: classifying
+    from scratch runs the telemetry completeness query, and a live dashboard asks for a new cut every lap."""
+    from app.ai.context import cached_context, cached_cut_context  # local: app.ai.tools imports this module
+
+    ai, _ = cached_context(conn, session_key)
+    if ai is None:
         return None
-    results = reads.session_results(conn, session_key)
+    cut, _ = cached_cut_context(conn, ai, up_to_lap)
+    return cut.analytics, cut.classes
+
+
+def _pace(conn: psycopg.Connection, session_key: int, up_to_lap: int | None = None) -> dict[str, Any] | None:
+    if up_to_lap is None:
+        ctx = load_context(conn, session_key)
+        if ctx is None:
+            return None
+        classes = None
+    else:
+        found = _cut_classes(conn, session_key, up_to_lap)
+        if found is None:
+            return None
+        ctx, classes = found
+    results = _results(conn, session_key, up_to_lap)
     statuses = {r["driver_number"]: r["status"] for r in results}
     times = rs.lap_times(ctx.laps)
     total_laps = max((len(t) for t in times.values()), default=0)
     order = _official_order(ctx, results, times, total_laps, statuses, rs.unfinished_laps(ctx.laps))
-    classes, _, _ = classify(conn, ctx, sorted({lap["driver_number"] for lap in ctx.laps}))
+    if classes is None:
+        classes, _, _ = classify(conn, ctx, sorted({lap["driver_number"] for lap in ctx.laps}))
     table = pace_mod.pace_table(classes, ctx.stints, order)
     for row in table["drivers"]:
         info = ctx.drivers.get(row["driver_number"]) or {}

@@ -34,3 +34,26 @@ def test_pace_is_computed_once_per_unchanged_session(monkeypatch):
     assert race_state_service.pace(None, 5) == race_state_service.pace(None, 5) == {"session_key": 5}
     assert calls == [5]
     session_cache.clear()
+
+
+def test_variants_of_a_kind_are_kept_apart(monkeypatch):
+    session_cache.clear()
+    monkeypatch.setattr(session_cache, "fingerprint", lambda conn, key: (1,))
+    assert session_cache.cached("a", None, 7, lambda: "lap 9", variant=9) == ("lap 9", False)
+    assert session_cache.cached("a", None, 7, lambda: "lap 10", variant=10) == ("lap 10", False)
+    assert session_cache.cached("a", None, 7, lambda: "lap 9 again", variant=9) == ("lap 9", True)
+    assert session_cache.cached("a", None, 7, lambda: "whole race") == ("whole race", False)
+    session_cache.clear()
+
+
+def test_a_cut_pace_table_is_cached_apart_from_the_whole_race(monkeypatch):
+    session_cache.clear()
+    calls = []
+    monkeypatch.setattr(session_cache, "fingerprint", lambda conn, key: (1,))
+    monkeypatch.setattr(race_state_service, "_pace",
+                        lambda conn, key, up_to_lap=None: calls.append(up_to_lap) or {"up_to_lap": up_to_lap})
+    assert race_state_service.pace(None, 5, up_to_lap=9) == {"up_to_lap": 9}
+    assert race_state_service.pace(None, 5) == {"up_to_lap": None}
+    assert race_state_service.pace(None, 5, up_to_lap=9) == {"up_to_lap": 9}
+    assert calls == [9, None]
+    session_cache.clear()

@@ -198,11 +198,21 @@ def test_the_list_leaves_out_speed_segments_and_the_detail_has_them(client, run)
     assert len(body["context"]["segment"]["distance_m"]) > 40
 
 
+def test_a_cutoff_leaves_out_anomalies_on_later_laps(client, run):
+    full = anomalies(client)
+    assert any(i["lap_number"] > 7 for i in full["items"])  # the cut below has something to remove
+    cut = anomalies(client, up_to_lap=7)
+    assert cut["items"] and all(i["lap_number"] <= 7 for i in cut["items"])
+    assert cut["total"] == sum(1 for i in full["items"] if i["lap_number"] <= 7)
+    assert anomalies(client, up_to_lap=7, lap_number=9)["total"] == 0
+
+
 @pytest.mark.parametrize(("path", "params", "status"), [
     ("/api/anomalies", {"session_key": SESSION, "anomaly_type": "engine_failure"}, 422),
     ("/api/anomalies", {"session_key": SESSION, "severity": "critical"}, 422),
     ("/api/anomalies", {"session_key": SESSION, "order": "random"}, 422),
     ("/api/anomalies", {"session_key": SESSION, "limit": 500}, 422),
+    ("/api/anomalies", {"session_key": SESSION, "up_to_lap": 0}, 422),
     ("/api/anomalies", {"session_key": 424242}, 404),
     (f"/api/anomalies/{uuid.uuid4()}", {}, 404),
     ("/api/anomalies/not-a-uuid", {}, 422),

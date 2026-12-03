@@ -1,7 +1,7 @@
 """Answering one question (spec §11.3, §11.6, §11.8): the answer cache, the per-IP hourly cap, the loop, logging.
 
-Order: session and drivers are checked; a cached answer (same normalised question, session, drivers, laps, persona,
-page and lap, grounding verified, under 7 days old) is returned without quota or an hourly question; otherwise the
+Order: session, drivers and the live cutoff are checked; a cached answer (same normalised question, session, drivers,
+laps, persona, page, lap and cutoff, grounding verified, under 7 days old) is returned without quota or an hourly question; otherwise the
 per-IP cap applies, the loop runs with the persona's system prompt (Phase 8 design §7), and the question is logged in
 ai_query_log with a keyed hash of the IP, never the IP.
 """
@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from app.ai.agent_loop import QUOTA_MESSAGE, AgentLoop, LoopResult
-from app.ai.context import LIMITATIONS, cached_context, context_block
+from app.ai.context import LIMITATIONS, cached_context, cached_cut_context, context_block
 from app.ai.llm_client import ModelClient
 from app.ai.prompts import ANSWER_VERSION, system_prompt
 from app.ai.quota import Caps, choose_model, mark_exhausted, record_call
@@ -104,12 +104,16 @@ class DbQuota:
 
 
 def normalise(question: str) -> str:
-    return re.sub(r"\s+", " ", question).strip().lower().rstrip("?.! ")
+    """Square brackets become parentheses: they mark the cache key's own parts ([lap 30], [upto 9]), and a question
+    must never spell one out (a full-race answer filed under a live key would tell lap-9 viewers who won)."""
+    text = question.replace("[", "(").replace("]", ")")
+    return re.sub(r"\s+", " ", text).strip().lower().rstrip("?.! ")
 
 
 def _cache_key(question: str, laps: list[int], page: str | None, at_lap: int | None,
-               history: Sequence[tuple[str, str]] = (), card: str | None = None) -> str:
-    """Everything the prompt carries besides the session, drivers and persona, which have their own columns."""
+               history: Sequence[tuple[str, str]] = (), card: str | None = None, cutoff_lap: int | None = None) -> str:
+    """Everything the prompt carries besides the session, drivers and persona, which have their own columns. A live
+    cutoff has its own key, so a full-race answer (who won) is never served to someone watching lap 9."""
     key = normalise(question)
     if laps:
         key += f" [laps {','.join(str(n) for n in sorted(set(laps)))}]"
@@ -119,10 +123,24 @@ def _cache_key(question: str, laps: list[int], page: str | None, at_lap: int | N
         key += f" [lap {at_lap}]"
     if card:
         key += f" [card {card}]"
+    if cutoff_lap is not None:
+        key += f" [upto {cutoff_lap}]"
     if history:
         earlier = "\n".join(f"{normalise(q)}\n{a.strip()}" for q, a in history)
         key += f" [after {hashlib.sha256(earlier.encode()).hexdigest()[:16]}]"
     return key
+
+
+def known_history(history: Sequence[tuple], cutoff_lap: int | None) -> list[tuple[str, str]]:
+    """The earlier (question, answer[, cutoff_lap]) turns a question may see. Without a cutoff, all of them. With one,
+    only turns answered at that lap or earlier: a full-race turn (no cutoff) or a later lap's turn would carry the
+    future ("Russell won") past every tool's cut."""
+    kept = []
+    for turn in history:
+        question, answer, turn_cutoff = (*turn, None)[:3]
+        if cutoff_lap is None or (turn_cutoff is not None and turn_cutoff <= cutoff_lap):
+            kept.append((question, answer))
+    return kept
 
 
 def ip_hasher(secret: str | None):
@@ -186,7 +204,8 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
                     hash_ip, *, session_key: int, question: str, drivers: list[int], laps: list[int], ip: str,
                     overload: OverloadMemory | None = None, persona: str = "fan", page: str | None = None,
                     at_lap: int | None = None, on_event: Callable[[dict[str, Any]], None] | None = None,
-                    history: Sequence[tuple[str, str]] = (), card: str | None = None) -> dict[str, Any]:
+                    history: Sequence[tuple] = (), card: str | None = None,
+                    cutoff_lap: int | None = None) -> dict[str, Any]:
     started = time.perf_counter()  # the origin of every timing in the trace
     prompt = system_prompt(persona)  # an unknown persona fails here, before the database or an hourly question
     drivers = sorted(set(drivers))
@@ -195,10 +214,18 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
             raise not_found(f"Session {session_key} is not in the database.")
         roster = {r[0] for r in conn.execute("SELECT driver_number FROM session_drivers WHERE session_key = %s",
                                              (session_key,))}
+        total = (conn.execute("SELECT max(lap_number) FROM laps WHERE session_key = %s", (session_key,)).fetchone()[0]
+                 if cutoff_lap is not None else None)
+    if cutoff_lap is not None:
+        if total is None or cutoff_lap > total:
+            raise invalid(f"Lap {cutoff_lap} is beyond the last lap ({total or 0}).")
+        if cutoff_lap == total:  # the chequered flag has fallen: the full race is known
+            cutoff_lap = None
+    history = known_history(history, cutoff_lap)
     unknown = [d for d in drivers if d not in roster]
     if unknown:
         raise invalid(f"Driver(s) {', '.join(map(str, unknown))} aren't in session {session_key}.")
-    key = _cache_key(question, laps, page, at_lap, history, card)
+    key = _cache_key(question, laps, page, at_lap, history, card, cutoff_lap)
     cached = _cached(pool, session_key, drivers, key, persona, started)
     if cached is not None:
         return cached
@@ -218,10 +245,12 @@ def answer_question(pool: ConnectionPool, settings: AiSettings, client: ModelCli
     building = time.perf_counter()
     with pool.connection() as conn:
         ai, reused = cached_context(conn, session_key)
-    context = context_block(ai, drivers, laps, page, at_lap, card)
+        if cutoff_lap is not None:
+            ai, _ = cached_cut_context(conn, ai, cutoff_lap)
+    context = context_block(ai, drivers, laps, page, at_lap, card, cutoff_lap)
     context_step = {"step": "context", "at_ms": round((building - started) * 1000),
                     "ms": round((time.perf_counter() - building) * 1000), "detail": {"cached": reused}}
-    env = ToolEnv(pool, ai)
+    env = ToolEnv(pool, ai, cutoff_lap)
     loop = AgentLoop(client, DbQuota(pool, settings.caps, overload), lambda name, args: execute(name, args, env),
                      declarations=declarations(), thinking_level=settings.thinking_level,
                      grounding_retry=settings.grounding_retry, system_prompt=prompt, on_event=on_event)

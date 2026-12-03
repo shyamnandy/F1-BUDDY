@@ -77,3 +77,118 @@ def test_no_classification_means_no_podium_line():
     ai = fake_ai()
     ai.podium = []
     assert "Official podium" not in context_block(ai)
+
+
+# ------------------------------------------------------------------ live mode: the context cut at lap N (§7.4)
+
+from datetime import timedelta  # noqa: E402
+
+from app.ai.context import AiContext, cached_cut_context, cut_ai_context  # noqa: E402
+from app.ai.tools.base import ToolEnv, require_lap  # noqa: E402
+from app.analytics.laps import Completeness, LapClass  # noqa: E402
+from app.analytics.race_periods import RacePeriod  # noqa: E402
+from app.services import session_cache  # noqa: E402
+from test_cutoff import LAP_S, START, TOTAL  # noqa: E402
+from test_cutoff import context as session_context  # noqa: E402
+
+
+def _at(lap: float):
+    return START + timedelta(seconds=lap * LAP_S)
+
+
+def full_ai() -> AiContext:
+    analytics = session_context()
+    ok = Completeness(100, 3.7, 0.3, True)
+    classes = [LapClass(l["driver_number"], l["lap_number"], l["lap_duration"], l["lap_number"] > 1,
+                        [] if l["lap_number"] > 1 else ["lap_1"], [], ok) for l in analytics.laps]
+    windows = {(l["driver_number"], l["lap_number"]): (_at(l["lap_number"] - 1), _at(l["lap_number"]))
+               for l in analytics.laps}
+    periods = [RacePeriod("VSC", _at(1.5), _at(2.5), 2, 3), RacePeriod("SC", _at(6.5), _at(11.5), 7, 12),
+               RacePeriod("SC", _at(15.5), _at(17.5), 16, 18)]
+    return AiContext({"session_key": 7, "year": 2026}, analytics, classes, periods, windows, ROSTER,
+                     [(1, "ONE", "One"), (2, "TWO", "Two"), (3, "TRE", "Three")])
+
+
+def test_the_cut_context_has_no_lap_after_the_cut():
+    cut = cut_ai_context(full_ai(), 9)
+    assert cut.classes and max(c.lap_number for c in cut.classes) == 9
+    assert max(lap for _, lap in cut.windows) == 9
+    assert max(l["lap_number"] for l in cut.analytics.laps) == 9
+
+
+def test_periods_after_the_cut_are_dropped_and_a_running_one_is_still_open():
+    cut = cut_ai_context(full_ai(), 9)
+    # A running period has no end yet, as derive_race_periods gives it: end_lap 9 would read as "ended on lap 9".
+    assert [(p.period_type, p.start_lap, p.end_lap) for p in cut.periods] == [("VSC", 2, 3), ("SC", 7, None)]
+    assert cut.periods[0].end is not None and cut.periods[1].end is None
+
+
+def test_a_period_starting_after_the_leaders_lap_end_is_dropped_whatever_its_lap_number():
+    ai = full_ai()
+    ai.periods.append(RacePeriod("VSC", _at(9) + timedelta(seconds=5), _at(9.8), 9, 9))  # labelled lap 9, after it
+    assert [(p.period_type, p.start_lap) for p in cut_ai_context(ai, 9).periods] == [("VSC", 2), ("SC", 7)]
+
+
+def test_the_cut_context_has_no_podium_and_keeps_the_race_length():
+    full = full_ai()
+    cut = cut_ai_context(full, 9)
+    assert cut.podium == [] and cut.lap_count == TOTAL == full.lap_count
+    assert full.podium and len(full.classes) == 2 * TOTAL  # the full context is untouched
+
+
+def test_laps_are_classified_again_with_what_was_known_at_the_cut():
+    cut = cut_ai_context(full_ai(), 9)
+    lap8 = next(c for c in cut.classes if c.driver_number == 1 and c.lap_number == 8)
+    assert "in_lap" in lap8.reasons  # the pit on lap 8 still counts
+    lap9 = next(c for c in cut.classes if c.driver_number == 1 and c.lap_number == 9)
+    assert any(r.startswith("race_period:SC") for r in lap9.reasons)
+
+
+def test_a_cut_at_the_last_lap_is_the_full_context():
+    full = full_ai()
+    assert cut_ai_context(full, TOTAL) is full
+
+
+def test_the_cut_context_is_cached_per_session_and_lap(monkeypatch):
+    session_cache.clear()
+    monkeypatch.setattr(session_cache, "fingerprint", lambda conn, key: (1,))
+    full = full_ai()
+    first, hit = cached_cut_context(None, full, 9)
+    assert hit is False and cached_cut_context(None, full, 9) == (first, True)
+    assert cached_cut_context(None, full, 10)[1] is False
+    session_cache.clear()
+
+
+def test_a_lap_after_the_cutoff_is_refused_with_where_the_race_is():
+    env = ToolEnv(None, cut_ai_context(full_ai(), 9), cutoff_lap=9)
+    require_lap(env, 9)
+    with pytest.raises(ValueError, match=r"^Lap 12 hasn't been run yet; the race is at lap 9 of 20\.$"):
+        require_lap(env, 12)
+    require_lap(ToolEnv(None, full_ai()), 18)  # no cutoff: anything goes
+
+
+def live_fake_ai():
+    ai = fake_ai()
+    ai.lap_count = 51
+    ai.podium = [(1, "RUS", "George Russell")]
+    return ai
+
+
+def test_a_live_context_says_the_race_is_still_running_and_how_to_answer():
+    text = context_block(live_fake_ai(), cutoff_lap=9)
+    assert "This is lap 9 of 51 and the race is still running." in text
+    assert "You only have data up to the end of lap 9." in text
+    assert "Never state or guess what happens later or the final result." in text
+    assert "Start the answer with 'As of lap 9 of 51'." in text
+    assert "Official podium" not in text
+
+
+def test_a_safety_car_still_out_at_the_cut_is_described_as_running():
+    ai = live_fake_ai()
+    ai.periods = [RacePeriod("SC", _at(6.5), None, 7, None)]
+    assert "Safety Car from lap 7, still out at lap 9" in context_block(ai, cutoff_lap=9)
+
+
+def test_without_a_cutoff_the_context_is_unchanged():
+    assert "still running" not in context_block(live_fake_ai())
+    assert "Official podium" in context_block(live_fake_ai())

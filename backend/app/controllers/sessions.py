@@ -74,21 +74,24 @@ def get_race_progress(request: Request, session_key: int):
     return progress
 
 
+UP_TO_LAP = Query(None, ge=1, le=200, description="live mode: count only laps up to this one")
+
+
 @router.get("/{session_key}/sectors", response_model=Sectors)
-def get_sectors(request: Request, session_key: int):
+def get_sectors(request: Request, session_key: int, up_to_lap: int | None = UP_TO_LAP):
     """Each driver's best and median sectors and top speed, plus the field's best sectors."""
     with request.app.state.pool.connection() as conn:
-        summary = sectors(conn, session_key)
+        summary = sectors(conn, session_key, up_to_lap)
     if summary is None:
         raise not_found(f"Session {session_key} is not in the database.")
     return summary
 
 
 @router.get("/{session_key}/pace", response_model=Pace)
-def get_pace(request: Request, session_key: int):
+def get_pace(request: Request, session_key: int, up_to_lap: int | None = UP_TO_LAP):
     """Each driver's clean-lap pace, consistency, rank and per-stint degradation."""
     with request.app.state.pool.connection() as conn:
-        result = pace(conn, session_key)
+        result = pace(conn, session_key, up_to_lap=up_to_lap)
     if result is None:
         raise not_found(f"Session {session_key} is not in the database.")
     return result

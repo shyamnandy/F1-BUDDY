@@ -24,7 +24,8 @@ def _answer(request: Request, body: AiQuery, on_event=None) -> dict:
                            session_key=body.session_key, question=body.question, drivers=body.drivers, laps=body.laps,
                            ip=client_ip(request), overload=state.ai_overload,
                            persona=body.persona, page=body.page, at_lap=body.at_lap,
-                           history=[(t.question, t.answer) for t in body.history], card=body.card, on_event=on_event)
+                           history=[(t.question, t.answer, t.cutoff_lap) for t in body.history], card=body.card,
+                           cutoff_lap=body.cutoff_lap, on_event=on_event)
 
 
 @router.post("/query", response_model=AiAnswer)

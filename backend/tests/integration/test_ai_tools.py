@@ -329,3 +329,147 @@ def test_the_whole_field_fits_in_one_benchmark_call(env):
     rows = outcome.result["drivers"]
     assert len(rows) == 22 and min(r["top_speed_rank"] for r in rows if r["top_speed_rank"]) == 1
     assert len(json.dumps(outcome.result)) < 14000  # about 3.5k tokens for the whole field
+
+
+# ------------------------------------------------------------------ live mode: tools cut at lap N (§7.4)
+# Car data covers laps 28-32, so the cut is at lap 29: VER and RUS still have a clean lap (28, 29) to analyse, their
+# fastest (lap 30) and both Safety Cars (from lap 31) are in the future.
+
+from app.ai.context import cut_ai_context  # noqa: E402
+from app.analytics.cutoff import lap_end_time  # noqa: E402
+
+CUT = 29
+LAP_KEYS = {"lap", "lap_number", "best_lap", "start_lap", "end_lap", "laps_completed"}
+
+
+@pytest.fixture(scope="module")
+def cut_env(env):
+    return ToolEnv(env.pool, cut_ai_context(env.ai, CUT), cutoff_lap=CUT)
+
+
+def lap_numbers(value, key=None):
+    """Every lap number in a tool result: keys named like a lap, and [lap, time, status] rows under 'laps'."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from lap_numbers(v, k)
+    elif isinstance(value, list):
+        if key == "laps" and all(isinstance(x, int) for x in value):
+            yield from value  # evidence lists of lap numbers
+        for item in value:
+            if key == "laps" and isinstance(item, list) and item and isinstance(item[0], int):
+                yield item[0]
+            else:
+                yield from lap_numbers(item, key if isinstance(item, list) else None)
+    elif isinstance(value, int) and not isinstance(value, bool) and key in LAP_KEYS:
+        yield value
+
+
+def test_the_race_result_waits_for_the_chequered_flag(cut_env):
+    result = error(cut_env, "get_race_result")
+    assert result["error"] == "unavailable" and "chequered flag" in result["message"]
+    assert "get_running_order" in result["message"]
+
+
+def test_the_running_order_stops_at_the_cut(cut_env):
+    assert "hasn't been run yet; the race is at lap 29 of 51" in error(cut_env, "get_running_order", lap=30)["message"]
+    order = call(cut_env, "get_running_order", lap=CUT)
+    assert (order["lap"], order["total_laps"]) == (CUT, 51)
+    assert all(row["laps_completed"] <= CUT for row in order["order"])
+
+
+def test_lap_times_stop_at_the_cut(env, cut_env):
+    assert max(row[0] for row in call(env, "get_lap_times", drivers=["VER"])["drivers"][0]["laps"]) == 51
+    result = call(cut_env, "get_lap_times", drivers=["VER"])["drivers"][0]
+    assert max(row[0] for row in result["laps"]) == CUT
+    assert result["fastest_clean"]["lap"] <= CUT
+
+
+def test_a_lap_after_the_cut_cant_be_analysed(cut_env):
+    assert "hasn't been run yet" in error(cut_env, "analyze_lap", driver="VER", lap=30)["message"]
+    assert call(cut_env, "analyze_lap", driver="VER", lap=28)["lap"] == 28
+
+
+def test_comparisons_pick_laps_run_so_far(cut_env):
+    result = call(cut_env, "compare_drivers", driver_a="VER", driver_b="RUS")
+    assert {x["lap"] for x in result["evidence"]["laps"]} <= {28, 29}
+    assert "hasn't been run yet" in error(cut_env, "compare_drivers", driver_a="VER", driver_b="RUS", mode="same_lap",
+                                          laps="30")["message"]
+
+
+def test_channel_tools_refuse_laps_after_the_cut_and_limit_ranges(cut_env):
+    assert "hasn't been run yet" in error(cut_env, "analyze_speed", driver="VER", laps=[28, 30])["message"]
+    assert call(cut_env, "analyze_speed", driver="VER", lap_range="28-32")["evidence"]["laps"] == [28, 29]
+
+
+def test_race_control_stops_at_the_end_of_the_lap(env, cut_env):
+    end = lap_end_time(env.ai.analytics, CUT)
+    assert all(m["date"] <= end for m in cut_env.ai.analytics.race_control)
+    full, cut = call(env, "get_race_control"), call(cut_env, "get_race_control")
+    assert cut["total"] < full["total"]
+    assert all(m["lap"] is None or m["lap"] <= CUT for m in cut["messages"])
+
+
+def test_no_safety_car_before_it_happens(cut_env):
+    assert call(cut_env, "analyze_race_event")["events"] == []
+
+
+def test_the_sector_benchmark_uses_laps_run_so_far(env, cut_env):
+    full = call(env, "get_sector_benchmark", drivers=["VER"])
+    cut = call(cut_env, "get_sector_benchmark", drivers=["VER"])
+    assert cut["drivers"][0]["laps_used"] < full["drivers"][0]["laps_used"]
+    assert cut["data_used"]["laps"] < full["data_used"]["laps"]
+
+
+def test_the_circuit_profile_uses_a_lap_run_so_far(cut_env):
+    assert call(cut_env, "get_circuit_profile")["reference"]["lap"] <= CUT
+    assert "hasn't been run yet" in error(cut_env, "get_circuit_profile", driver="VER", lap=30)["message"]
+
+
+def test_anomalies_stop_at_the_cut(synthetic_race_db):
+    with ConnectionPool(synthetic_race_db[0], min_size=1, max_size=2, open=True) as pool:
+        execute_run(pool, start_run(pool, 990001), 990001)
+        with pool.connection() as conn:
+            ai = build_context(conn, 990001)
+        full = call(ToolEnv(pool, ai), "get_anomalies")
+        cut_env = ToolEnv(pool, cut_ai_context(ai, 8), cutoff_lap=8)
+        cut = call(cut_env, "get_anomalies")
+        assert "hasn't been run yet" in error(cut_env, "get_anomalies", lap=9)["message"]
+    assert any(i["lap"] > 8 for i in full["items"])
+    assert cut["items"] and all(i["lap"] <= 8 for i in cut["items"])
+    assert cut["total"] == sum(1 for i in full["items"] if i["lap"] <= 8)
+
+
+DEFAULT_ARGUMENTS = {
+    "get_lap_times": {"drivers": ["VER", "RUS"]}, "compare_drivers": {"driver_a": "VER", "driver_b": "RUS"},
+    "analyze_lap": {"driver": "VER", "lap": CUT}, "analyze_speed": {"driver": "VER", "lap_range": "20-40"},
+    "analyze_braking": {"driver": "VER", "lap_range": "20-40"},
+    "analyze_throttle": {"driver": "VER", "lap_range": "20-40"},
+    "analyze_rpm": {"driver": "VER", "lap_range": "20-40"}, "get_running_order": {"lap": CUT},
+    "lookup_knowledge": {"topic": "regulations_2026"}, "get_sector_benchmark": {"drivers": ["VER", "RUS"]},
+}
+
+
+@pytest.mark.parametrize("name", sorted(REGISTRY))
+def test_no_tool_returns_a_lap_after_the_cut(cut_env, name):
+    outcome = execute(name, DEFAULT_ARGUMENTS.get(name, {}), cut_env)
+    if outcome.is_error:
+        assert name == "get_race_result", outcome.result
+        return
+    laps = list(lap_numbers(outcome.result))
+    assert all(n <= CUT for n in laps), (name, sorted(set(laps))[-5:])
+
+
+def test_the_lap_scan_finds_laps_after_the_cut_in_a_full_result(env):
+    assert max(lap_numbers(call(env, "get_lap_times", drivers=["VER"]))) == 51
+    assert max(lap_numbers(call(env, "analyze_race_event", drivers=["VER"]))) == 38
+    assert max(lap_numbers(call(env, "get_running_order", lap=40))) == 40
+
+
+def test_a_safety_car_still_out_at_the_cut_has_not_ended(env):
+    sc = ToolEnv(env.pool, cut_ai_context(env.ai, 33), cutoff_lap=33)
+    events = call(sc, "analyze_race_event", drivers=["VER"])["events"]
+    assert [(e["start_lap"], e["end_lap"], e["end"]) for e in events] == [(31, None, None)]
+    compared = execute("compare_drivers", {"driver_a": "VER", "driver_b": "RUS", "mode": "same_lap", "laps": "32"}, sc)
+    assert not compared.is_error and not any("ended" in note for note in compared.result["limitations"])
+    stints = call(sc, "get_lap_times", drivers=["VER"])["drivers"][0]["stints"]
+    assert stints[-1]["laps"].endswith("-")  # still on those tyres, not a stint that ended at the cut

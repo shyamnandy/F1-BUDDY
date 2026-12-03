@@ -142,6 +142,34 @@ def test_comparisons_that_cannot_be_made_say_why(client, params, status):
     assert response.json()["error"]["message"]
 
 
+# ------------------------------------------------------------------ live mode: up_to_lap (live demo redesign §7.4)
+
+def test_a_comparison_up_to_a_lap_picks_laps_run_so_far(client):
+    # Clean laps 28-30; fastest of all is lap 30 for both, so a cut at 29 must pick from 28-29.
+    body = get(client, "/api/analytics/driver-comparison", session_key=11377, driver_a=3, driver_b=63,
+               up_to_lap=29).json()
+    assert body["laps"]["a"]["lap_number"] <= 29 and body["laps"]["b"]["lap_number"] <= 29
+
+
+def test_a_same_lap_comparison_after_the_cutoff_says_the_lap_hasnt_been_run(client):
+    response = get(client, "/api/analytics/driver-comparison", session_key=11377, driver_a=3, driver_b=63,
+                   mode="same_lap", laps="30", up_to_lap=29)
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == "Lap 30 hasn't been run yet."
+
+
+def test_a_median_comparison_range_starting_after_the_cutoff_says_so(client):
+    response = get(client, "/api/analytics/driver-comparison", session_key=11377, driver_a=3, driver_b=63,
+                   mode="median_clean", laps="30-40", up_to_lap=29)
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == "Lap 30 hasn't been run yet."
+
+
+def test_a_comparison_without_a_cutoff_is_unchanged(client):
+    body = get(client, "/api/analytics/driver-comparison", session_key=11377, driver_a=3, driver_b=63).json()
+    assert (body["laps"]["a"]["lap_number"], body["laps"]["b"]["lap_number"], body["lap_delta_s"]) == (30, 30, 0.353)
+
+
 # ------------------------------------------------------------------ race events
 
 def test_race_events_report_each_safety_car_and_are_stored(client, seeded):

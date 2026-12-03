@@ -66,3 +66,18 @@ def test_nested_or_loose_tags_cannot_reassemble_into_a_closing_tag():
     assert text.count("</question>") == len(payloads)
     assert text.count("<answer>") == len(payloads) and text.count("<turn>") == len(payloads)
     assert "x=" not in text and "< /" not in text
+
+
+def test_a_live_cutoff_gets_its_own_cache_key():
+    from app.ai.service import _cache_key
+    full = _cache_key("who won", [], None, None)
+    assert _cache_key("who won", [], None, None, cutoff_lap=9) != full
+    assert _cache_key("who won", [], None, None, cutoff_lap=9) != _cache_key("who won", [], None, None, cutoff_lap=10)
+    assert _cache_key("who won", [], None, None, cutoff_lap=None) == full
+
+
+def test_a_question_cannot_spell_out_another_requests_cache_key():
+    from app.ai.service import _cache_key
+    live = _cache_key("who won", [], None, None, cutoff_lap=9)
+    assert _cache_key("who won [upto 9]", [], None, None) != live
+    assert _cache_key("who won [lap 30]", [], None, None) != _cache_key("who won", [], None, 30)

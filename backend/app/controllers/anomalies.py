@@ -28,7 +28,8 @@ def list_anomalies(request: Request, session_key: int, driver_number: int | None
                    anomaly_type: list[str] = Query(default=[], description=", ".join(ANOMALY_TYPES)),
                    severity: list[str] = Query(default=[], description="low, medium, high"),
                    order: Literal["time", "severity"] = "time", limit: int = Query(50, ge=1, le=200),
-                   offset: int = Query(0, ge=0)):
+                   offset: int = Query(0, ge=0),
+                   up_to_lap: int | None = Query(None, ge=1, le=200, description="live mode: laps up to this one")):
     unknown = [t for t in anomaly_type if t not in ANOMALY_TYPES] + [s for s in severity if s not in SEVERITIES]
     if unknown:
         raise invalid(f"Unknown filter value(s): {', '.join(unknown)}.",
@@ -39,7 +40,7 @@ def list_anomalies(request: Request, session_key: int, driver_number: int | None
         latest, completed = repo.runs(conn, session_key, METHOD_VERSION)
         total, rows = repo.list_anomalies(conn, session_key, METHOD_VERSION, driver_number=driver_number,
                                           lap_number=lap_number, types=anomaly_type, severities=severity, order=order,
-                                          limit=limit, offset=offset)
+                                          limit=limit, offset=offset, up_to_lap=up_to_lap)
     return AnomalyList(session_key=session_key, method_version=METHOD_VERSION, latest_run=latest,
                        last_completed_run=completed, total=total, limit=limit, offset=offset,
                        items=[_item(r, with_segment=False) for r in rows])

@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, Request
 
 from app.analytics.comparison import MODES, compare, select_laps
+from app.analytics.cutoff import cut_session
 from app.analytics.lap_report import lap_report
 from app.analytics.race_events import race_events
 from app.schemas.analytics import Comparison, LapAnalysis, RaceEvents
@@ -43,11 +44,19 @@ def lap_analysis(request: Request, session_key: int, driver_number: int = Query(
 @router.get("/driver-comparison", response_model=Comparison)
 def driver_comparison(request: Request, session_key: int, driver_a: int = Query(ge=0, le=99),
                       driver_b: int = Query(ge=0, le=99), mode: str = "fastest_clean",
-                      laps: str | None = Query(None, description="same_lap: a lap number; median_clean: a range like 20-40")):
+                      laps: str | None = Query(None, description="same_lap: a lap number; median_clean: a range like 20-40"),
+                      up_to_lap: int | None = Query(None, ge=1, le=200,
+                                                    description="live mode: pick laps only up to this one")):
     if mode not in MODES:
         raise invalid(f"mode must be one of {', '.join(MODES)}.")
+    if up_to_lap is not None and laps:
+        first = laps.strip().split("-")[0]
+        if first.isdigit() and int(first) > up_to_lap:
+            raise invalid(f"Lap {int(first)} hasn't been run yet.")
     with request.app.state.pool.connection() as conn:
         ctx = _context(conn, session_key, (driver_a, driver_b))
+        if up_to_lap is not None:
+            ctx = cut_session(ctx, up_to_lap)
         classes, periods, _ = classify(conn, ctx, [driver_a, driver_b])
         try:
             lap_a, lap_b, selection = select_laps([c for c in classes if c.driver_number == driver_a],

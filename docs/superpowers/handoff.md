@@ -1,6 +1,6 @@
-# Handoff: live demo redesign, Part A (frame) done
+# Handoff: live demo redesign, Parts A (frame) and B (Live mode backend) done
 
-Updated: 2026-12-03 (Thu), after Part A of the live demo redesign. Written so a fresh Claude Code chat can continue without the earlier conversation.
+Updated: 2026-12-03 (Thu), after Part B of the live demo redesign. Written so a fresh Claude Code chat can continue without the earlier conversation.
 Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the work stands.
 
 ## Hard rules (owner)
@@ -145,10 +145,23 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
       - a Replay page with no way to pick a driver.
     - The deferred minors are in the ledger ("Final: minor (deferred)").
 
-## Next: live demo redesign Part B (Live mode backend)
-Start a new chat with: `Execute Part B of docs/superpowers/plans/2026-12-03-live-demo-redesign.md (spec: docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md) using superpowers:executing-plans. Don't commit; give me the git commands and the next prompt at the end.` Docker Desktop must be running for the backend tests. After that: Part C (Live mode frontend; Part B must be pushed and deployed on Render first), then Part D (Compare). If time runs short before the interview, Part D is the one to trim.
+- **Live demo redesign, Part B: Live mode backend (2026-12-03).** Backend only; no migration, no new dependency. "Live" is a cut of the stored race at lap N; the server enforces it.
+  - **`app/analytics/cutoff.py`:** `cut_session(ctx, N)` keeps laps and pits ≤ N, stints that started by N (one still running is left open, `lap_end` None), and race control and weather up to `lap_end_time(ctx, N)`, the moment the *leader* finished lap N (the plan said "latest car"; a lapped car finishes lap 29 while the leader is on lap 31, which leaked the Safety Car). At or past the last lap it returns the context itself.
+  - **`up_to_lap`** (1–200) on `GET /api/sessions/{key}/pace`, `/sectors`, `/api/analytics/driver-comparison` and `/api/anomalies`. With it: laps ≤ N only, no official results (drivers follow the running order at N), comparison laps ≤ N (a lap after N → 422 "Lap X hasn't been run yet."), anomalies `lap_number ≤ N`. The cut pace table is cached apart from the full one (`session_cache` has a `variant`) and is built from the assistant's cached race context, so a new lap doesn't rerun the telemetry query. Without the parameter every response is as before.
+  - **Assistant:** `POST /api/ai/query` (and `/query/stream`) take `cutoff_lap`. Past the last lap → 422; at the last lap it is the full race. The context is cut (`cut_ai_context`: laps classified again with what was known at N, periods that had started, a running one still open, no podium, `lap_count` still 51) and cached per lap. The prompt says "This is lap N of 51 and the race is still running … Start the answer with 'As of lap N of 51'." Tools get `ToolEnv.cutoff_lap`: `get_race_result` refuses ("published at the chequered flag"), and any lap after N is refused with "Lap X hasn't been run yet; the race is at lap N of 51." (running order, lap analysis, channel tools, comparisons, anomalies, circuit profile). Everything else reads the cut context. The answer cache key adds `[upto N]`, and square brackets in a question become parentheses so a question can't spell out another key.
+  - **Earlier turns:** each history turn may carry the `cutoff_lap` it was answered at. In live mode only turns at that lap or earlier reach the model; a full-race turn ("Russell won") or a later lap's turn is dropped. **Part C must send `cutoff_lap` on each history turn** (omitted means full race, so in live mode it would be dropped).
+  - **Verified:** backend 662 and producer 91 tests pass (`python scripts/dev.py test`). A test runs every registered tool on a context cut at lap 29 and checks no lap after 29 appears anywhere in its result. A fresh Opus review found 0 Critical, 2 Important and 8 Minor issues; 4 minors were raised to Important because the live assistant would say something false or from the future. All 6 are fixed, each with a test that failed first: earlier answers carrying later laps; live pace reclassifying every lap; an open Safety Car read as "ended at N"; a running stint shown as "32-32"; a crafted question colliding with a live cache key; and a period started after the leader's lap end being kept. The rulings and the deferred minors are in the ledger.
 
-**Before Part B:** commit and push Part A (the owner), then check https://f1-buddy.vercel.app at a laptop width: the sidebar, the stream strip (it shows "Idle" until a replay runs from Admin), the clock, and the full-height assistant.
+## Next: live demo redesign Part C (Live mode frontend)
+**Before Part C:** commit and push Part B (the owner). Render redeploys the backend on push; wait for it, then check that `https://f1-buddy.onrender.com/api/sessions/11377/pace?up_to_lap=9` answers (first load about 45 s).
+
+Start a new chat with: `Execute Part C of docs/superpowers/plans/2026-12-03-live-demo-redesign.md (spec: docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md) using superpowers:executing-plans. Don't commit; give me the git commands and the next prompt at the end.` After that: Part D (Compare). If time runs short before the interview, Part D is the one to trim.
+
+**Notes for Part C from Part B's review:**
+- Send `cutoff_lap` on the query **and on each history turn** (`HistoryTurn.cutoff_lap`).
+- The server does not cut `/race-progress`, `/story`, `/state` or anomaly detail; Part C draws those only to lap N and locks the final-only cards (spec §7.4 table).
+- In live mode the stream strip's Analysis tile should show the cut anomaly `total` (from `/api/anomalies?up_to_lap=N`), not `last_completed_run.summary.anomalies` (the whole race).
+- The backend doesn't reject an `at_lap` later than `cutoff_lap`: send `at_lap` equal to the cutoff (Review Focus #3).
 
 **Still-open minors:**
 - **Tests:** `TakeawaysCard.test.tsx` used to flake about once in 3–5 full runs. Part A raised Testing Library's async timeout to 3 s in `tests/setup.ts`: the first `findBy` of a file was timing out at 1 s under the full parallel run. Watch whether the flake is gone.
