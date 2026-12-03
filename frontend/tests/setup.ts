@@ -33,5 +33,6 @@ afterEach(() => {
   vi.restoreAllMocks();  // e.g. a Storage.prototype spy that throws
   vi.useRealTimers();
   localStorage.clear();
+  sessionStorage.clear();
   delete document.documentElement.dataset.theme;
 });

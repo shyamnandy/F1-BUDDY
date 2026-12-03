@@ -5,17 +5,24 @@
 import type { Persona } from "../../api/types";
 import { useTakeaways } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { useEvidence } from "../../state/evidence";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
+import { LockedCard } from "../ui/LockedCard";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
 
 export const SOURCE_LABEL = { official: "Official", derived: "Derived from lap times" } as const;
 
+/** Live mode before the flag: locked (the takeaways are about the whole race), and nothing is fetched. */
 export function TakeawaysCard({ persona }: { persona: Persona }) {
+  return useCut().locked ? <LockedCard title="Key takeaways" /> : <TakeawaysBody persona={persona} />;
+}
+
+function TakeawaysBody({ persona }: { persona: Persona }) {
   const { sessionKey } = useDashboard();
   const takeaways = useTakeaways(sessionKey, persona);
   const follow = useEvidence();

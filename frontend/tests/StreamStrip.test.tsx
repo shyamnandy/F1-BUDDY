@@ -27,7 +27,7 @@ const strip = () => screen.findByRole("region", { name: "Data stream" });
 describe("the stream strip", () => {
   it("shows a running replay: producer, Kafka lag, events processed and the lap analysed", async () => {
     stubApi({ ...routes, "/api/replay/status": running });
-    renderApp("/?lap=30");
+    renderApp("/?lap=30&view=full");  // the whole race's count (live mode has its own test)
 
     const region = await strip();
     await waitFor(() => expect(region).toHaveTextContent("Streaming"));
@@ -83,5 +83,22 @@ describe("the stream strip's analysis tile", () => {
     renderApp("/?lap=30");
     const value = await screen.findByText("Lap 30 of 51 analysed");
     expect(value).not.toHaveClass("truncate");
+  });
+
+  it("counts only the anomalies up to the lap in live mode", async () => {
+    // Part B: the run's summary counts the whole race; live mode shows the cut list's total.
+    const { calls } = stubApi({
+      ...routes,
+      "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 },
+      "/api/anomalies": (_body: unknown, url: URL) => Promise.resolve(new Response(JSON.stringify(
+        url.searchParams.get("up_to_lap") === "9" ? { ...fx.anomalyList, total: 2 } : fx.anomalyList))),
+    });
+    renderApp("/");
+
+    const region = await strip();
+    await waitFor(() => expect(region).toHaveTextContent("Lap 9 of 51 analysed"));
+    await waitFor(() => expect(region).toHaveTextContent("2 anomalies"));
+    expect(region).not.toHaveTextContent("6 anomalies");
+    expect(calls.filter((c) => c.startsWith("/api/anomalies?")).every((c) => c.includes("up_to_lap=9"))).toBe(true);
   });
 });

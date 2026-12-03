@@ -7,10 +7,12 @@ import { useState } from "react";
 import type { SessionResult } from "../../api/types";
 import { useResults } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { teamColour } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
+import { LockedCard } from "../ui/LockedCard";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorState, retryFor } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
@@ -86,7 +88,12 @@ function Classification({ rows }: { rows: SessionResult[] }) {
   );
 }
 
+/** Live mode before the flag: locked (the finish isn't known yet), and nothing is fetched. */
 export function ResultCard() {
+  return useCut().locked ? <LockedCard title="Result" /> : <ResultBody />;
+}
+
+function ResultBody() {
   const { sessionKey } = useDashboard();
   const results = useResults(sessionKey);
   const [open, setOpen] = useState(false);

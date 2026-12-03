@@ -12,6 +12,8 @@ import { useRaceState, useReplayStatus, useSessions } from "../../hooks/queries"
 import { useSlow } from "../../hooks/useSlow";
 import { useAssistantModal } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
+import { cutPeriods } from "../../state/cut";
+import { useLiveRun, useView, useViewAutoSwitch } from "../../state/view";
 import { LapSlider } from "../race/LapSlider";
 import { RaceStrip } from "../race/RaceStrip";
 import { StreamStrip } from "../stream/StreamStrip";
@@ -44,6 +46,11 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
     speed: run?.effective_speed ?? 1,
     endSeconds: end,
   };
+  // Live mode during a run: the slider stops at the streamed lap (scrubbed back, the stream moves on unseen until
+  // "Follow replay"); a run that stops early pins its last lap.
+  useViewAutoSwitch();
+  const { cutoff, pending } = useView();
+  const maxLap = useLiveRun();
   const [menuOpen, setMenuOpen] = useState(false);
   // The stream strip is the dashboard's: Admin has its own pipeline card, and the assistant's page is a conversation.
   const { pathname } = useLocation();
@@ -69,10 +76,11 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
           {totalLaps > 0 && (
             <LapSlider
               totalLaps={totalLaps}
-              periods={session.data?.periods ?? []}
+              periods={pending ? [] : cutPeriods(session.data?.periods ?? [], cutoff)}  // Live mode: none still to come
               lap={moment.lap ?? state.data?.lap}
               following={moment.following}
               runActive={moment.runActive}
+              maxLap={maxLap}
               onChange={moment.setLap}
               onFollow={moment.follow}
             />

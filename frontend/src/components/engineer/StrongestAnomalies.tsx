@@ -6,7 +6,7 @@ import { Link, useLocation } from "react-router";
 
 import type { AnomalyList } from "../../api/types";
 import { TOP_ANOMALIES, useAnomalies } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { anomalyTypeLabel } from "../../utils/labels";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
@@ -33,9 +33,9 @@ function Empty({ list }: { list: AnomalyList }) {
 }
 
 export function StrongestAnomalies() {
-  const { sessionKey } = useDashboard();
+  const { sessionKey, cutoff } = useCut();  // Live mode: anomalies up to the lap on screen
   const { search } = useLocation();
-  const anomalies = useAnomalies(sessionKey, TOP_ANOMALIES);
+  const anomalies = useAnomalies(sessionKey, TOP_ANOMALIES, cutoff);
   const list = anomalies.data;
 
   let body;

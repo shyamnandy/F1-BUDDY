@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+﻿import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
 import { apiGet, apiStream } from "../api/client";
 import type {
@@ -38,6 +38,20 @@ export const useDrivers = (sessionKey?: number) =>
     enabled: sessionKey !== undefined,
   });
 
+/**
+ * Live mode asks for a cut of the race (`up_to_lap`); while the next one loads, the previous answer may stay on screen
+ * only if it was cut no later than the new one (the next lap of the same run). A whole race, or a later lap's cut,
+ * would show the future under the earlier lap.
+ */
+function bridgeEarlier<T>(upToLap: number | undefined, cutOf: (key: readonly unknown[]) => unknown) {
+  return (previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }): T | undefined => {
+    if (!previousQuery) return previous;
+    const was = cutOf(previousQuery.queryKey);
+    if (upToLap === undefined) return was === undefined ? previous : undefined;
+    return typeof was === "number" && was <= upToLap ? previous : undefined;
+  };
+}
+
 // A finished race's analysis never changes, so these are fetched once per session.
 const historical = <T,>(sessionKey: number | undefined, path: string, params?: Record<string, string | number>) => ({
   queryKey: [path, sessionKey, params ?? null],
@@ -46,8 +60,19 @@ const historical = <T,>(sessionKey: number | undefined, path: string, params?: R
   staleTime: Infinity,
 });
 
+/** `historical` for the cut aggregates: the earlier cut of the same race bridges the next lap's request. */
+const cutAggregate = <T,>(sessionKey: number | undefined, path: string, upToLap?: number) => ({
+  ...historical<T>(sessionKey, path, upToLap === undefined ? undefined : { up_to_lap: upToLap }),
+  placeholderData: (previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }) =>
+    previousQuery?.queryKey[1] === sessionKey
+      ? bridgeEarlier<T>(upToLap, (key) => (key[2] as { up_to_lap?: number } | null)?.up_to_lap)(previous, previousQuery)
+      : undefined,
+});
+
 export const useRaceProgress = (sessionKey?: number) => useQuery(historical<RaceProgress>(sessionKey, "race-progress"));
-export const useSectors = (sessionKey?: number) => useQuery(historical<Sectors>(sessionKey, "sectors"));
+/** Live mode passes `upToLap`: the numbers over the laps up to it (its own cache entry), else the whole race. */
+export const useSectors = (sessionKey?: number, upToLap?: number) =>
+  useQuery(cutAggregate<Sectors>(sessionKey, "sectors", upToLap));
 export const useStory = (sessionKey?: number) => useQuery(historical<RaceStory>(sessionKey, "story"));
 export const useTakeaways = (sessionKey: number | undefined, persona: Persona) =>
   useQuery(historical<Takeaways>(sessionKey, "takeaways", { persona }));
@@ -60,7 +85,8 @@ export const useLaps = (sessionKey?: number, driverNumber?: number) =>
     enabled: sessionKey !== undefined && driverNumber !== undefined,
   });
 
-export const usePace = (sessionKey?: number) => useQuery(historical<Pace>(sessionKey, "pace"));
+export const usePace = (sessionKey?: number, upToLap?: number) =>
+  useQuery(cutAggregate<Pace>(sessionKey, "pace", upToLap));
 
 /** One lap in detail; the previous lap stays on screen while the next loads. */
 export const useLapAnalysis = (sessionKey?: number, driver?: number, lap?: number) =>
@@ -72,17 +98,18 @@ export const useLapAnalysis = (sessionKey?: number, driver?: number, lap?: numbe
     placeholderData: keepPreviousData,
   });
 
-/** Two drivers compared; `laps` ("12,14") is needed for same_lap and median_clean. */
+/** Two drivers compared; `laps` ("12,14") is needed for same_lap and median_clean; `upToLap` in Live mode. */
 export const useComparison = (
   sessionKey: number | undefined, a: number | undefined, b: number | undefined, mode: ComparisonMode, laps?: string,
+  upToLap?: number,
 ) =>
   useQuery({
-    queryKey: ["comparison", sessionKey, a, b, mode, laps ?? null],
+    queryKey: ["comparison", sessionKey, a, b, mode, laps ?? null, upToLap ?? null],
     queryFn: () => apiGet<Comparison>("/api/analytics/driver-comparison",
-      { session_key: sessionKey, driver_a: a, driver_b: b, mode, laps }),
+      { session_key: sessionKey, driver_a: a, driver_b: b, mode, laps, up_to_lap: upToLap }),
     enabled: sessionKey !== undefined && a !== undefined && b !== undefined
       && (mode === "fastest_clean" || Boolean(laps)),
-    placeholderData: keepPreviousData,
+    placeholderData: bridgeEarlier<Comparison>(upToLap, (key) => key[6] ?? undefined),
   });
 
 export interface AnomalyFilters {
@@ -98,18 +125,18 @@ export interface AnomalyFilters {
 /** The overview's one anomalies request; the engineer cards share it, so it is fetched once. */
 export const TOP_ANOMALIES: AnomalyFilters = { types: [], severities: [], order: "severity", limit: 5, offset: 0 };
 
-/** The anomalies of a session; the list polls while a detection run is in progress. */
-export const useAnomalies = (sessionKey: number | undefined, filters: AnomalyFilters) =>
+/** The anomalies of a session (Live mode: up to `upToLap`); the list polls while a detection run is in progress. */
+export const useAnomalies = (sessionKey: number | undefined, filters: AnomalyFilters, upToLap?: number) =>
   useQuery({
-    queryKey: ["anomalies", sessionKey, filters],
+    queryKey: ["anomalies", sessionKey, filters, upToLap ?? null],
     queryFn: () => apiGet<AnomalyList>("/api/anomalies", {
       session_key: sessionKey, driver_number: filters.driver, lap_number: filters.lap,
       anomaly_type: filters.types.length ? filters.types : undefined,
       severity: filters.severities.length ? filters.severities : undefined,
-      order: filters.order, limit: filters.limit, offset: filters.offset,
+      order: filters.order, limit: filters.limit, offset: filters.offset, up_to_lap: upToLap,
     }),
     enabled: sessionKey !== undefined,
-    placeholderData: keepPreviousData,
+    placeholderData: bridgeEarlier<AnomalyList>(upToLap, (key) => key[3] ?? undefined),
     refetchInterval: (query) => (query.state.data?.latest_run?.status === "RUNNING" ? ANOMALY_POLL_MS : false),
   });
 

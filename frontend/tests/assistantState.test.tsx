@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AiAnswer } from "../src/api/types";
 import { useUrlState } from "../src/state/urlState";
+import { useView } from "../src/state/view";
 import { PreferencesProvider } from "../src/state/preferences";
 import { AssistantProvider, useAssistant, useAssistantModal, type Assistant } from "../src/state/assistant";
 import * as fx from "./api-fixtures";
@@ -29,8 +30,10 @@ function Probe() {
   current = useAssistant();
   const { setSession } = useUrlState();
   modal = useAssistantModal();
+  const { setView } = useView();
   return (
     <>
+      <button type="button" onClick={() => setView("live")}>Go live</button>
       <button type="button" onClick={() => setSession(9158)}>Switch race</button>
       <output data-testid="steps">{current.turns.at(-1)?.steps.map((s) => s.step).join(",")}</output>
       <output data-testid="status">{current.turns.map((t) => t.status).join(",")}</output>
@@ -62,6 +65,7 @@ async function renderAssistant(routes: Routes, path = "/?drivers=3") {
 }
 
 const STREAM = "POST /api/ai/query/stream";
+const FULL = "/?drivers=3&view=full";
 
 /** A stream route that answers each question with the next text, and records nothing else. */
 function answering(texts: string[]): Routes {
@@ -112,7 +116,8 @@ describe("the assistant state", () => {
 
   it("sends at most the last two answers, each cut to 4,000 characters", async () => {
     const long = "x".repeat(5000);
-    const { posted } = await renderAssistant(answering(["warm", "first answer", long, "third answer"]));
+    // The full race view: history turns carry no cutoff (the live cutoff on history has its own test).
+    const { posted } = await renderAssistant(answering(["warm", "first answer", long, "third answer"]), FULL);
     await settled();
 
     for (const question of ["Q1", "Q2", "Q3"]) {
@@ -130,8 +135,35 @@ describe("the assistant state", () => {
     expect(current.followUp).toEqual({ count: 2, last: "Q4" });
   });
 
+  it("in live mode sends the lap on screen as the cutoff, on the question and on each earlier turn", async () => {
+    const { posted } = await renderAssistant({
+      ...answering(["warm", "a1", "a2"]),
+      "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 },
+    });
+    await settled();
+    expect(lastPosted(posted)).toMatchObject({ at_lap: 9, cutoff_lap: 9 });
+
+    act(() => current.ask("Q1"));
+    await settled();
+    expect(lastPosted(posted).cutoff_lap).toBe(9);
+    expect(lastPosted(posted).history).toEqual([{ question: "warm-up?", answer: "warm", cutoff_lap: 9 }]);
+  });
+
+  it("in the full race view sends no cutoff anywhere", async () => {
+    const { posted } = await renderAssistant({
+      ...answering(["warm", "a1"]),
+      "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 },
+    }, FULL);
+    await settled();
+
+    act(() => current.ask("Q1"));
+    await settled();
+    expect(lastPosted(posted)).not.toHaveProperty("cutoff_lap");
+    expect(lastPosted(posted).history).toEqual([{ question: "warm-up?", answer: "warm" }]);
+  });
+
   it("sends no history after New topic, for an example, or for a card question", async () => {
-    const { posted } = await renderAssistant(answering(["warm", "a1", "a2", "a3", "a4", "a5"]));
+    const { posted } = await renderAssistant(answering(["warm", "a1", "a2", "a3", "a4", "a5"]), FULL);
     await settled();
 
     act(() => current.ask("Q1"));
@@ -274,4 +306,21 @@ data: ${JSON.stringify(data)}
     await settled();
     expect(lastPosted(api.posted)).not.toHaveProperty("laps");
   });
+
+  it("hides answers given with more of the race than the live view knows", async () => {
+    // Review: the server never sees them, but the panel would still show "Who won?" under "Knows: up to lap 9".
+    await renderAssistant({
+      ...answering(["warm", "Russell won."]),
+      "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 },
+    }, FULL);
+    await settled();
+    act(() => current.ask("Who won?"));
+    await settled();
+    expect(screen.getByTestId("count")).toHaveTextContent("2");
+
+    await userEvent.click(screen.getByRole("button", { name: "Go live" }));
+
+    expect(screen.getByTestId("count")).toHaveTextContent("0");
+  });
 });
+

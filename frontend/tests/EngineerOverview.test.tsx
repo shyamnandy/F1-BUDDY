@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -44,7 +44,7 @@ describe("Engineer overview", () => {
 
   it("summarises the data in four tiles", async () => {
     stubApi(routes);
-    renderApp(PATH);
+    renderApp(`${PATH}&view=full`);  // the whole race (the Safety Cars come out after lap 30)
     const kpis = await card("Data at a glance");
     expect(await kpis.findByText("78 of 102")).toBeInTheDocument();
     expect(kpis.getByText("76% of laps analysed")).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("Engineer overview", () => {
 
   it("gives every card an ask button", async () => {
     stubApi(routes);
-    renderApp(PATH);
+    renderApp(`${PATH}&view=full`);
     await screen.findByRole("heading", { name: "Race pace" });
     for (const title of ["Data at a glance", "Race pace", "Strongest anomalies", "Data trust", "Key takeaways"]) {
       expect(await screen.findByRole("button", { name: `Ask the assistant about ${title}` })).toBeInTheDocument();
@@ -221,5 +221,84 @@ describe("Engineer overview", () => {
     renderApp(PATH);
     const trust = await card("Data trust");
     expect(await trust.findByText("Not run")).toBeInTheDocument();
+  });
+});
+
+describe("Engineer overview in live mode (lap 9 of 51)", () => {
+  const live: Routes = { ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } };
+
+  it("computes pace and anomalies up to the lap and locks the takeaways", async () => {
+    const { calls } = stubApi(live);
+    renderApp(PATH);
+
+    expect(await screen.findByRole("region", { name: "Key takeaways" })).toHaveTextContent(
+      "Revealed at the chequered flag");
+    await waitFor(() => expect(calls).toContain("/api/sessions/11377/pace?up_to_lap=9"));
+    const anomalyCalls = calls.filter((c) => c.startsWith("/api/anomalies?"));
+    expect(anomalyCalls.length).toBeGreaterThan(0);
+    expect(anomalyCalls.every((c) => c.includes("up_to_lap=9"))).toBe(true);
+    expect(calls.some((c) => c === "/api/sessions/11377/pace")).toBe(false);  // never the whole race's pace
+  });
+
+  it("sends no up_to_lap in the full race view", async () => {
+    const { calls } = stubApi(live);
+    renderApp(`${PATH}&view=full`);
+
+    await card("Race pace");
+    await waitFor(() => expect(calls).toContain("/api/sessions/11377/pace"));
+    expect(calls.some((c) => c.includes("up_to_lap"))).toBe(false);
+  });
+
+  it("counts the anomalies and race periods only up to the lap in Data at a glance", async () => {
+    stubApi({
+      ...live,
+      "/api/anomalies": (_body: unknown, url: URL) => Promise.resolve(new Response(JSON.stringify(
+        url.searchParams.get("up_to_lap") === "9" ? { ...fx.anomalyList, total: 2 } : fx.anomalyList))),
+    });
+    renderApp(PATH);
+
+    const kpis = await card("Data at a glance");
+    expect(await kpis.findByText("Up to lap 9")).toBeInTheDocument();
+    expect(kpis.queryByText("1 high · 2 medium · 3 low")).toBeNull();  // the whole race's breakdown
+    expect(kpis.queryByText("2 Safety Cars")).toBeNull();  // both come out after lap 30
+    expect(kpis.getByText("Green flag so far")).toBeInTheDocument();
+  });
+});
+
+describe("Engineer overview never bridges a later cutoff (review of Part C)", () => {
+  const live: Routes = { ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } };
+
+  it("doesn't show the whole race's anomalies while the lap-9 list loads after switching to Live", async () => {
+    stubApi({
+      ...live,
+      "/api/anomalies": (_b: unknown, url: URL) => url.searchParams.has("up_to_lap")
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(new Response(JSON.stringify(fx.anomalyList), { status: 200 })),
+    });
+    renderApp(`${PATH}&view=full`);
+    const strongest = await card("Strongest anomalies");
+    expect(await strongest.findByText(/VER was 22\.4 km\/h slower/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Live" }));
+
+    await waitFor(() => expect(strongest.queryByText(/VER was 22\.4 km\/h slower/)).toBeNull());
+  });
+
+  it("keeps the previous lap's pace on screen while the next lap's loads", async () => {
+    const { calls } = stubApi({
+      ...live,
+      "/api/sessions/11377/pace": (_b: unknown, url: URL) => url.searchParams.get("up_to_lap") === "10"
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(new Response(JSON.stringify(fx.pace), { status: 200 })),
+      "/api/sessions/11377/state": (_b: unknown, url: URL) => Promise.resolve(new Response(JSON.stringify(
+        { ...fx.raceState30, lap: Number(url.searchParams.get("lap") ?? 9) }), { status: 200 })),
+    });
+    renderApp(`${PATH}&lap=9`);
+    expect(await screen.findByRole("table", { name: /race pace/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("slider", { name: "Lap" }), { target: { value: "10" } });
+    await waitFor(() => expect(calls).toContain("/api/sessions/11377/pace?up_to_lap=10"));
+
+    expect(screen.getByRole("table", { name: /race pace/i })).toBeInTheDocument();  // not a skeleton
   });
 });

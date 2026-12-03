@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 import type { AnomalyList } from "../../api/types";
 import { useAnomalies, useDrivers } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { useUpdateSearch } from "../../state/urlState";
 import { teamColour } from "../../utils/format";
 import { anomalyTypeLabel, formatAnomalyValue } from "../../utils/labels";
@@ -65,11 +66,11 @@ function Rows({ list }: { list: AnomalyList }) {
 }
 
 export function AnomalyListCard() {
-  const { sessionKey } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
   const { search } = useLocation();
   const update = useUpdateSearch();
   const { filters, page, active } = useAnomalyFilters();
-  const anomalies = useAnomalies(sessionKey, filters);
+  const anomalies = useAnomalies(sessionKey, filters, cutoff);  // Live mode: up to the lap on screen
   const list = anomalies.data;
 
   const goTo = (n: number) => update((p) => (n <= 1 ? p.delete("page") : p.set("page", String(n))), { replace: false });

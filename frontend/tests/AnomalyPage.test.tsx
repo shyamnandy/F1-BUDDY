@@ -88,3 +88,23 @@ describe("Anomaly page", () => {
     expect(screen.getByRole("link", { name: "All anomalies" })).toBeInTheDocument();
   });
 });
+
+describe("Anomaly page in live mode", () => {
+  it("locks an anomaly from a lap after the one on screen", async () => {
+    // A shared link to the lap-27 anomaly, opened while the race is at lap 9.
+    stubApi({ ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } });
+    renderApp(`/anomalies/${ID}`);
+
+    expect(await screen.findByText("Revealed at the chequered flag")).toBeInTheDocument();
+    expect(screen.queryByText(/^VER was 22\.4 km\/h slower/)).toBeNull();
+  });
+
+  it("shows it once the race has reached its lap", async () => {
+    stubApi(routes);  // lap 30
+    renderApp(`/anomalies/${ID}`);
+
+    const detail = await card("Speed deficit · VER · Lap 27");
+    expect(await detail.findByText(/^VER was 22\.4 km\/h slower/)).toBeInTheDocument();
+    expect(screen.queryByText("Revealed at the chequered flag")).toBeNull();
+  });
+});

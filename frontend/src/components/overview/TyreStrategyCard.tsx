@@ -2,9 +2,12 @@
  * Tyre strategy (phase 8 slice 2A): one track per car, in official order, with a segment per stint in its tyre
  * colour and the compound letter inside (never colour alone). A retired car's track ends at its last lap.
  */
+import { useMemo } from "react";
 import type { ProgressDriver, StintBar } from "../../api/types";
 import { useRaceProgress } from "../../hooks/queries";
+import { cutProgress } from "../../state/cut";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
@@ -63,8 +66,12 @@ function Track({ driver, total, lap }: { driver: ProgressDriver; total: number; 
 }
 
 export function TyreStrategyCard() {
-  const { sessionKey, state } = useDashboard();
-  const progress = useRaceProgress(sessionKey);
+  const { state } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
+  const query = useRaceProgress(sessionKey);
+  // Live mode: drawn only to the lap on screen, cars in their order at that lap (spec §7.4).
+  const data = useMemo(() => query.data && cutProgress(query.data, cutoff), [query.data, cutoff]);
+  const progress = { ...query, data };
   const lap = state.data?.lap;
 
   let body;
@@ -75,10 +82,11 @@ export function TyreStrategyCard() {
   } else if (progress.data.drivers.length === 0) {
     body = <EmptyState title="No tyre data for this race yet." />;
   } else {
+    const total = progress.data.total_laps;
     body = (
       <div className="tabular grid gap-1.5">
         {progress.data.drivers.map((d) => (
-          <Track key={d.driver_number} driver={d} total={progress.data.total_laps} lap={lap} />
+          <Track key={d.driver_number} driver={d} total={total} lap={lap} />
         ))}
         <p className="mt-1 text-[12px] text-muted">
           Compounds: S soft, M medium, H hard, I intermediate, W wet. The bar marks the dashboard's lap.
@@ -87,7 +95,7 @@ export function TyreStrategyCard() {
     );
   }
   return (
-    <Card title="Tyre strategy" actions={<AskAboutThis card="tyre_strategy" />} subtitle="Stints by lap, in finishing order"
+    <Card title="Tyre strategy" actions={<AskAboutThis card="tyre_strategy" />} subtitle={cutoff ? `Stints by lap, in order at lap ${cutoff}` : "Stints by lap, in finishing order"}
       provenance={<Badge tone="official">Official</Badge>}>
       {body}
     </Card>

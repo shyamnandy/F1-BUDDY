@@ -5,7 +5,9 @@
  */
 import type { StoryKind, StoryMoment } from "../../api/types";
 import { useStory } from "../../hooks/queries";
+import { cutStory } from "../../state/cut";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { useEvidence } from "../../state/evidence";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
@@ -29,8 +31,11 @@ function currentIndex(moments: StoryMoment[], lap: number): number {
 }
 
 export function RaceStoryCard() {
-  const { sessionKey, state } = useDashboard();
-  const story = useStory(sessionKey);
+  const { state, session } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
+  const query = useStory(sessionKey);
+  // Live mode: only the moments up to the lap on screen.
+  const story = { ...query, data: query.data && cutStory(query.data, cutoff, session.data?.periods ?? []) };
   const follow = useEvidence();
 
   let body;

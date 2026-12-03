@@ -54,10 +54,10 @@ function stubWidth(docked: boolean) {
 }
 
 /** The docked panel, once the race (lap 30, VER chosen) has loaded. */
-async function dockedPanel(extra: Routes = {}) {
+async function dockedPanel(extra: Routes = {}, path = "/?drivers=3") {
   stubWidth(true);
   const api = stubApi({ ...routes, ...extra });
-  renderApp("/?drivers=3", <SessionSwitch to={9158} />);
+  renderApp(path, <SessionSwitch to={9158} />);
   const panel = await screen.findByRole("complementary", { name: "Assistant" });
   await within(panel).findByText("Asking about: 2026 Baku Race · lap 30 · VER");
   const box = within(panel).getByRole("textbox", { name: "Ask about this race" });
@@ -101,8 +101,8 @@ describe("the assistant panel", () => {
     expect(within(panel).getByText("Answering as: Fan")).toBeInTheDocument();
   });
 
-  it("shows a saved example answer without asking the model", async () => {
-    const { panel, calls } = await dockedPanel();
+  it("shows a saved example answer without asking the model in the full race view", async () => {
+    const { panel, calls } = await dockedPanel({}, "/?drivers=3&view=full");
 
     const example = await within(panel).findByRole("button", { name: /Who won the race, and by how much\?/ });
     expect(example).toHaveTextContent("Result and podium");
@@ -117,6 +117,20 @@ describe("the assistant panel", () => {
     expect(posts(calls)).toEqual([]);
   });
 
+  it("hides saved answers in live mode and asks the model as of the lap instead", async () => {
+    // A saved answer knows the whole race (who won); live mode knows only up to the lap on screen.
+    const { panel, posted } = await dockedPanel();
+
+    const example = await within(panel).findByRole("button", { name: /Who won the race, and by how much\?/ });
+    expect(within(panel).queryByText("Saved answer")).toBeNull();
+
+    await userEvent.click(example);
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ question: "Who won the race, and by how much?", cutoff_lap: 30 });
+    expect(within(panel).queryByText("Saved answer · 30 Nov 2026")).toBeNull();
+  });
+
   it("asks the model when an example has no saved answer", async () => {
     const { panel, posted } = await dockedPanel();
 
@@ -127,7 +141,7 @@ describe("the assistant panel", () => {
     expect(posted[0]).toMatchObject({ question: "What were the key moments of this race?", persona: "fan" });
   });
 
-  it("sends the question with persona, page, lap and drivers", async () => {
+  it("sends the question with persona, page, lap, drivers and the live cutoff", async () => {
     const { box, posted } = await dockedPanel();
 
     await userEvent.type(box, "Who won?{Enter}");
@@ -135,8 +149,20 @@ describe("the assistant panel", () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toEqual({
       session_key: 11377, question: "Who won?", persona: "fan", page: "overview", at_lap: 30, drivers: [3],
+      cutoff_lap: 30,
     });
     expect(box).toHaveValue("");
+  });
+
+  it("sends no cutoff in the full race view", async () => {
+    const { box, posted } = await dockedPanel({}, "/?drivers=3&view=full");
+
+    await userEvent.type(box, "Who won?{Enter}");
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual({
+      session_key: 11377, question: "Who won?", persona: "fan", page: "overview", at_lap: 30, drivers: [3],
+    });
   });
 
   it("renders the answer with its checks, evidence and limitations", async () => {

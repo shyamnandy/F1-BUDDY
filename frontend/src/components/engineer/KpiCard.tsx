@@ -1,10 +1,11 @@
 /**
  * Data at a glance (phase 8 remaining pages): how many laps are clean, what happened in the race, what detection
- * found and how much telemetry backs it.
+ * found and how much telemetry backs it. In Live mode the laps, periods and anomalies stop at the lap on screen.
  */
 import type { PeriodSpan, Severity } from "../../api/types";
 import { TOP_ANOMALIES, useAnomalies, usePace, useSession } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { cutPeriods } from "../../state/cut";
+import { useCut } from "../../state/view";
 import { formatCount } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
@@ -17,23 +18,23 @@ const PERIOD_WORDS: Record<string, [string, string]> = {
   SC: ["Safety Car", "Safety Cars"], VSC: ["VSC", "VSCs"], RED: ["red flag", "red flags"],
 };
 
-/** "1 Safety Car · 1 VSC · 1 red flag", or "Green flag all race". */
-function periodsDetail(periods: PeriodSpan[]): string {
+/** "1 Safety Car · 1 VSC · 1 red flag", or "Green flag all race" ("so far" in Live mode). */
+function periodsDetail(periods: PeriodSpan[], live: boolean): string {
   const parts = Object.entries(PERIOD_WORDS).flatMap(([type, [one, many]]) => {
     const n = periods.filter((p) => p.period_type === type).length;
     return n ? [`${n} ${n === 1 ? one : many}`] : [];
   });
-  return parts.length ? parts.join(" · ") : "Green flag all race";
+  return parts.length ? parts.join(" · ") : live ? "Green flag so far" : "Green flag all race";
 }
 
 const COULDNT_LOAD = "Couldn't load";
 const SEVERITIES: Severity[] = ["high", "medium", "low"];
 
 export function KpiCard() {
-  const { sessionKey } = useDashboard();
-  const pace = usePace(sessionKey);
+  const { sessionKey, cutoff } = useCut();  // Live mode: pace and anomalies up to the lap on screen
+  const pace = usePace(sessionKey, cutoff);
   const session = useSession(sessionKey);
-  const anomalies = useAnomalies(sessionKey, TOP_ANOMALIES);
+  const anomalies = useAnomalies(sessionKey, TOP_ANOMALIES, cutoff);
 
   const sources = [pace, session, anomalies];
   const failedSources = sources.filter((q) => q.isError && !q.data);
@@ -47,6 +48,11 @@ export function KpiCard() {
   } else {
     const summary = anomalies.data?.last_completed_run?.summary;
     const bySeverity = summary?.by_severity;
+    const periods = session.data ? cutPeriods(session.data.periods, cutoff) : [];
+    // Live mode: the run's summary counts the whole race; the cut list's total counts up to the lap.
+    const live = cutoff !== undefined;
+    const anomalyCount = live ? anomalies.data?.total ?? 0 : summary?.anomalies ?? 0;
+    const anomalyDetail = live ? `Up to lap ${cutoff}` : SEVERITIES.map((s) => `${bySeverity?.[s] ?? 0} ${s}`).join(" · ");
     body = (
       <>
         <div className="grid grid-cols-2 gap-3">
@@ -56,13 +62,11 @@ export function KpiCard() {
                 badge={<Badge tone="derived">Derived</Badge>} />
             : <KpiTile label="Clean laps" value="—" detail={COULDNT_LOAD} />}
           {session.data
-            ? <KpiTile label="Race periods" value={String(session.data.periods.length)} detail={periodsDetail(session.data.periods)} />
+            ? <KpiTile label="Race periods" value={String(periods.length)} detail={periodsDetail(periods, live)} />
             : <KpiTile label="Race periods" value="—" detail={COULDNT_LOAD} />}
           {anomalies.data
-            ? <KpiTile label="Anomalies" value={summary ? formatCount(summary.anomalies ?? 0) : "—"}
-                detail={summary
-                  ? SEVERITIES.map((s) => `${bySeverity?.[s] ?? 0} ${s}`).join(" · ")
-                  : "Detection hasn't run"}
+            ? <KpiTile label="Anomalies" value={summary ? formatCount(anomalyCount) : "—"}
+                detail={summary ? anomalyDetail : "Detection hasn't run"}
                 badge={<Badge tone="derived">Derived</Badge>} />
             : <KpiTile label="Anomalies" value="—" detail={COULDNT_LOAD} />}
           {session.data

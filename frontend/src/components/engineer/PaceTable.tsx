@@ -8,7 +8,7 @@ import { Link, useLocation } from "react-router";
 
 import type { PaceRow } from "../../api/types";
 import { usePace } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { useUrlState } from "../../state/urlState";
 import { formatLapTime, teamColour } from "../../utils/format";
 import { reasonLabel } from "../../utils/labels";
@@ -91,8 +91,8 @@ function PaceRowView({ row, ranked, selected, onToggle }:
 }
 
 export function PaceTable() {
-  const { sessionKey } = useDashboard();
-  const pace = usePace(sessionKey);
+  const { sessionKey, cutoff } = useCut();
+  const pace = usePace(sessionKey, cutoff);  // Live mode: over the laps up to the one on screen
   const { drivers, toggleDriver } = useUrlState();
   const [sort, setSort] = useState<Sort>("official");
   const rows = useMemo(() => sorted(pace.data?.drivers ?? [], sort), [pace.data, sort]);

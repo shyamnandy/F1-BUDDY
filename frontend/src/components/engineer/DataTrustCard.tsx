@@ -3,7 +3,7 @@
  * and which numbers are official, derived or approximate.
  */
 import { TOP_ANOMALIES, useAnomalies, useReplayStatus } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { formatCount, formatDate } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { PipelineRows, Row } from "../PipelineStatus";
@@ -18,9 +18,9 @@ const PROVENANCE = [
 ];
 
 export function DataTrustCard() {
-  const { sessionKey } = useDashboard();
+  const { sessionKey, cutoff } = useCut();  // Live mode: anomalies up to the lap on screen
   const replay = useReplayStatus();
-  const anomalies = useAnomalies(sessionKey, TOP_ANOMALIES);
+  const anomalies = useAnomalies(sessionKey, TOP_ANOMALIES, cutoff);
   const status = replay.data;
   const progress = status?.progress;
   const failed = status?.consumer.failed_total;

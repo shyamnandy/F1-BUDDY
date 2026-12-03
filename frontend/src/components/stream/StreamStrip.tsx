@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { AnomalyFilters } from "../../hooks/queries";
 import { isRunActive, useAnomalies, useReplayStatus } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { formatCount } from "../../utils/format";
 import { pushSample, ratePerSecond, rateSeries, type RateSample } from "../../utils/streamRates";
 import { DOT, type Tone } from "../PipelineStatus";
@@ -52,8 +53,9 @@ function Tile({ label, value, tone, idle, children }:
 
 export function StreamStrip() {
   const status = useReplayStatus();
-  const { sessionKey, state } = useDashboard();
-  const anomalies = useAnomalies(sessionKey, LATEST_RUN).data;
+  const { state } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
+  const anomalies = useAnomalies(sessionKey, LATEST_RUN, cutoff).data;
 
   // One sample per poll that answered, kept across renders (adjusted during render, React's pattern for state
   // derived from a changing value).
@@ -115,7 +117,8 @@ export function StreamStrip() {
   let detection = "Detection not run";
   if (anomalies?.latest_run?.status === "RUNNING") detection = "Detection running";
   else if (anomalies?.last_completed_run) {
-    const count = anomalies.last_completed_run.summary.anomalies ?? anomalies.total;
+    // The run's summary counts the whole race; in Live mode only the list's total is cut to the lap on screen.
+    const count = cutoff !== undefined ? anomalies.total : anomalies.last_completed_run.summary.anomalies ?? anomalies.total;
     detection = `${formatCount(count)} ${count === 1 ? "anomaly" : "anomalies"}`;
   }
 

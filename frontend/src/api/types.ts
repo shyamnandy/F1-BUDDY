@@ -192,6 +192,8 @@ export type CardId =
 export interface HistoryTurn {
   question: string;
   answer: string;
+  /** The live cutoff the turn was answered at; omitted for a full-race answer (dropped in live mode). */
+  cutoff_lap?: number;
 }
 
 export type StepName = "context" | "model" | "tools" | "grounding" | "regenerate" | "switch" | "wait";
@@ -235,6 +237,8 @@ export interface AiQuery {
   at_lap?: number | null;
   history?: HistoryTurn[];
   card?: CardId;
+  /** Live mode: the assistant knows the race only up to the end of this lap; omitted for the full race. */
+  cutoff_lap?: number;
 }
 
 export interface ToolCall {

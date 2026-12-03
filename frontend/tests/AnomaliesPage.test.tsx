@@ -264,3 +264,14 @@ describe("Anomaly filters: stale driver and lap typing", () => {
     expect(lap).toHaveValue(null);
   });
 });
+
+describe("Anomalies page in live mode (lap 9 of 51)", () => {
+  it("asks only for the anomalies up to the lap", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } });
+    renderApp("/anomalies");
+
+    await card("Anomalies");
+    await waitFor(() => expect(calls.some((c) => c.startsWith("/api/anomalies?"))).toBe(true));
+    expect(calls.filter((c) => c.startsWith("/api/anomalies?")).every((c) => c.includes("up_to_lap=9"))).toBe(true);
+  });
+});

@@ -2,11 +2,14 @@
  * Gap chart (phase 8 slice 2A): how far each emphasised car runs behind the leader, lap by lap. Laps where a car is
  * a lap or more down are left out (a time gap would mislead); the leader's own line sits on zero.
  */
+import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import type { ProgressPoint } from "../../api/types";
 import { useRaceProgress } from "../../hooks/queries";
+import { cutProgress } from "../../state/cut";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
@@ -20,8 +23,12 @@ const TICK = { fill: "var(--muted)", fontSize: 12 };
 const AXIS_LINE = { stroke: "var(--line)" };
 
 export function GapChart() {
-  const { sessionKey, state } = useDashboard();
-  const progress = useRaceProgress(sessionKey);
+  const { state } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
+  const query = useRaceProgress(sessionKey);
+  // Live mode: drawn only to the lap on screen, cars in their order at that lap (spec §7.4).
+  const data = useMemo(() => query.data && cutProgress(query.data, cutoff), [query.data, cutoff]);
+  const progress = { ...query, data };
   const emphasised = useEmphasised(progress.data?.drivers);
   const lap = state.data?.lap;
 

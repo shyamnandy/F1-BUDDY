@@ -57,7 +57,7 @@ describe("Driver page", () => {
 
   it("summarises the driver's race", async () => {
     stubApi(routes);
-    renderApp(PATH);
+    renderApp(`${PATH}&view=full`);  // the result (Live mode has its own test)
     const summary = await card("Driver summary");
     expect(await summary.findByText("Max VERSTAPPEN")).toBeInTheDocument();
     expect(summary.getByText("Red Bull Racing")).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe("Driver page", () => {
   it("shows the official position whatever the status, and the sector times with units", async () => {
     const lapped = fx.results.map((r) => (r.driver_number === 3 ? { ...r, position: 14, status: "Lapped" } : r));
     stubApi({ ...routes, "/api/sessions/11377/results": lapped });
-    renderApp(PATH);
+    renderApp(`${PATH}&view=full`);  // the result (Live mode has its own test)
     const summary = await card("Driver summary");
     expect(await summary.findByText("P14 · Lapped")).toBeInTheDocument();
     const laps = await card("Laps");
@@ -174,7 +174,7 @@ describe("Driver page", () => {
   it("says when the result can't be loaded", async () => {
     stubApi({ ...routes, "/api/sessions/11377/results": () =>
       json({ error: { code: "server_error", message: "No results.", details: null } }, 500) });
-    renderApp(PATH);
+    renderApp(`${PATH}&view=full`);  // the result (Live mode has its own test)
     const summary = await card("Driver summary");
     expect(await summary.findByText("Couldn't load the result.")).toBeInTheDocument();
   });
@@ -193,5 +193,34 @@ describe("Driver page", () => {
     stubApi({ ...routes, "/api/sessions/11377/laps": [] });
     renderApp(PATH);
     expect(await screen.findByText("No timed laps for this car yet.")).toBeInTheDocument();
+  });
+});
+
+describe("Driver page in live mode (lap 9 of 51)", () => {
+  it("shows the place at the lap instead of the result, and only the laps run so far", async () => {
+    const { calls } = stubApi(routes);
+    renderApp("/driver?drivers=3&lap=9");
+
+    const summary = await card("Driver summary");
+    expect(await summary.findByText("P3 at lap 9")).toBeInTheDocument();
+    expect(summary.queryByText(/Finished/)).toBeNull();
+    expect(calls.some((c) => c.includes("/results"))).toBe(false);  // no result, no points
+    await waitFor(() => expect(calls).toContain("/api/sessions/11377/pace?up_to_lap=9"));
+
+    const laps = await card("Laps");
+    const numbers = (await laps.findAllByRole("button", { name: /^Lap \d+$/ }))
+      .map((b) => Number(b.textContent));
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(Math.max(...numbers)).toBeLessThanOrEqual(9);
+    expect(calls.some((c) => c === "/api/sessions/11377/pace")).toBe(false);
+  });
+
+  it("shows the result in the full race view", async () => {
+    stubApi(routes);
+    renderApp("/driver?drivers=3&lap=9&view=full");
+
+    const summary = await card("Driver summary");
+    expect(await summary.findByText(/Finished/)).toBeInTheDocument();
+    expect(summary.queryByText("P3 at lap 9")).toBeNull();
   });
 });

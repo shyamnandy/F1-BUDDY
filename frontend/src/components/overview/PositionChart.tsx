@@ -3,10 +3,13 @@
  * colours (2.5 px; a team's second car dashed), the rest a 1 px muted line. At most 22 cars x the race laps, well
  * under 2,000 points. A retired car's line simply stops at its last lap.
  */
+import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useRaceProgress } from "../../hooks/queries";
+import { cutProgress } from "../../state/cut";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
@@ -21,8 +24,12 @@ const AXIS_LINE = { stroke: "var(--line)" };
 const POSITION_TICKS = [1, 5, 10, 15, 20];
 
 export function PositionChart() {
-  const { sessionKey, state } = useDashboard();
-  const progress = useRaceProgress(sessionKey);
+  const { state } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
+  const query = useRaceProgress(sessionKey);
+  // Live mode: drawn only to the lap on screen, cars in their order at that lap (spec §7.4).
+  const data = useMemo(() => query.data && cutProgress(query.data, cutoff), [query.data, cutoff]);
+  const progress = { ...query, data };
   const emphasised = useEmphasised(progress.data?.drivers);
   const lap = state.data?.lap;
 

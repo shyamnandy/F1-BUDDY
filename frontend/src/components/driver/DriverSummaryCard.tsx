@@ -1,10 +1,12 @@
 /**
  * Driver summary (phase 8 remaining pages): who the car is, how it finished, where its clean pace ranks and which
- * tyres it ran, all in a few lines.
+ * tyres it ran, all in a few lines. In Live mode its place at the lap on screen stands in for the result (no points),
+ * and the pace is over the laps up to it.
  */
-import type { SessionResult } from "../../api/types";
+import type { OrderEntry, SessionResult } from "../../api/types";
 import { usePace, useResults } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { formatLapTime, teamColour } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { TyreIcon } from "../race/TyreIcon";
@@ -20,6 +22,13 @@ function resultText(r: SessionResult): string {
   return r.laps ? `${r.status} · ${r.laps} ${r.laps === 1 ? "lap" : "laps"}` : r.status;
 }
 
+/** "P5 at lap 9", or "Out · 7 laps" for a car already retired, from the running order at the lap. */
+function placeText(row: OrderEntry | undefined, lap: number): string {
+  if (!row) return "—";
+  if (row.retired) return `Out · ${row.laps_completed} ${row.laps_completed === 1 ? "lap" : "laps"}`;
+  return `P${row.position} at lap ${lap}`;
+}
+
 function Fact({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="min-w-0 rounded-lg border border-line p-3">
@@ -31,9 +40,10 @@ function Fact({ label, value, detail }: { label: string; value: string; detail?:
 }
 
 export function DriverSummaryCard({ car, driver }: DriverProps) {
-  const { sessionKey } = useDashboard();
-  const pace = usePace(sessionKey);
-  const results = useResults(sessionKey);
+  const { state } = useDashboard();
+  const { sessionKey, cutoff, locked } = useCut();
+  const pace = usePace(sessionKey, cutoff);
+  const results = useResults(locked ? undefined : sessionKey);  // Live mode: the result isn't known yet
   const row = pace.data?.drivers.find((d) => d.driver_number === car);
   const result = results.data?.find((r) => r.driver_number === car);
   const acronym = acronymOf(car, driver, row);
@@ -57,7 +67,10 @@ export function DriverSummaryCard({ car, driver }: DriverProps) {
           </div>
         </div>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {result || results.data ? (
+          {locked ? (
+            <Fact label="Position" value={cutoff === undefined ? "—"
+              : placeText(state.data?.order.find((o) => o.driver_number === car), cutoff)} />
+          ) : result || results.data ? (
             <Fact label="Result" value={result ? resultText(result) : "Not classified"} />
           ) : (
             <div className="min-w-0 rounded-lg border border-line p-3">

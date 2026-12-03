@@ -152,16 +152,22 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
   - **Earlier turns:** each history turn may carry the `cutoff_lap` it was answered at. In live mode only turns at that lap or earlier reach the model; a full-race turn ("Russell won") or a later lap's turn is dropped. **Part C must send `cutoff_lap` on each history turn** (omitted means full race, so in live mode it would be dropped).
   - **Verified:** backend 662 and producer 91 tests pass (`python scripts/dev.py test`). A test runs every registered tool on a context cut at lap 29 and checks no lap after 29 appears anywhere in its result. A fresh Opus review found 0 Critical, 2 Important and 8 Minor issues; 4 minors were raised to Important because the live assistant would say something false or from the future. All 6 are fixed, each with a test that failed first: earlier answers carrying later laps; live pace reclassifying every lap; an open Safety Car read as "ended at N"; a running stint shown as "32-32"; a crafted question colliding with a live cache key; and a period started after the leader's lap end being kept. The rulings and the deferred minors are in the ledger.
 
-## Next: live demo redesign Part C (Live mode frontend)
-**Before Part C:** commit and push Part B (the owner). Render redeploys the backend on push; wait for it, then check that `https://f1-buddy.onrender.com/api/sessions/11377/pace?up_to_lap=9` answers (first load about 45 s).
+- **Live demo redesign, Part C: Live mode frontend (2026-12-03).** Frontend only; no new dependency.
+  - **`state/view.ts`:** `useView()` gives `view` (`live` default, `full`; URL `view`), `cutoff` (the lap on screen while it is below the last lap) and `pending` (live and the lap isn't known yet: no fetches, final-only cards locked). `settledRace()` ignores a bridged (keepPreviousData) answer. `useViewAutoSwitch()` turns the view to Full race once per run (ids kept in sessionStorage) when a run seen under way completes or the followed lap reaches the last. `useLiveRun()` returns the slider's cap (the furthest lap followed in this run) and pins `?lap=` when a run stops early. `useCut()` is what cards read.
+  - **`state/cut.ts`:** client-side cuts for what the server sends whole (race progress, story, periods, laps, teammate pairs from the running order). `components/ui/LockedCard.tsx` ("Revealed at the chequered flag" + "Show full race").
+  - **Top bar / assistant:** a Live / Full race switch; the assistant header says "Knows: up to lap N" or "Knows: full race". Questions carry `cutoff_lap` (and each history turn its own); saved answers are hidden in Live and the panel hides answers given with more of the race than Live knows.
+  - **Cards:** Result, Key takeaways, Highlights and a later anomaly are locked; position, gap, tyre and story are cut to N; pace, sectors, anomalies, Compare use `up_to_lap`; driver summary reads "P5 at lap N"; Data at a glance, the stream strip's Analysis tile and the slider's Safety Car bands stop at N.
+  - **Verified:** frontend 437 tests, lint, typecheck and build pass; browser check on the local stack at lap 9 (0 console errors). A fresh Opus review found 1 Critical (the view flipped to Full race when a run started at the last lap) and 5 Important (plus 1 re-graded); all 7 are fixed, each with a test that failed first. The deferred minors are in the ledger.
 
-Start a new chat with: `Execute Part C of docs/superpowers/plans/2026-12-03-live-demo-redesign.md (spec: docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md) using superpowers:executing-plans. Don't commit; give me the git commands and the next prompt at the end.` After that: Part D (Compare). If time runs short before the interview, Part D is the one to trim.
+## Next: live demo redesign Part D (Compare redesign)
+**Before Part D:** commit and push Part C (the owner); Vercel redeploys the frontend. Start a new chat with: `Execute Part D of docs/superpowers/plans/2026-12-03-live-demo-redesign.md (spec: docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md) using superpowers:executing-plans. Don't commit; give me the git commands and the next prompt at the end.` If time runs short before the interview, Part D is the one to trim.
 
-**Notes for Part C from Part B's review:**
-- Send `cutoff_lap` on the query **and on each history turn** (`HistoryTurn.cutoff_lap`).
-- The server does not cut `/race-progress`, `/story`, `/state` or anomaly detail; Part C draws those only to lap N and locks the final-only cards (spec §7.4 table).
-- In live mode the stream strip's Analysis tile should show the cut anomaly `total` (from `/api/anomalies?up_to_lap=N`), not `last_completed_run.summary.anomalies` (the whole race).
-- The backend doesn't reject an `at_lap` later than `cutoff_lap`: send `at_lap` equal to the cutoff (Review Focus #3).
+**Notes for Part D from Part C:**
+- Compare's `DriverPicker` is still used until D1; the Driver page's `DriverCardSelect` is the one to reuse for the VS cards.
+- Compare already sends `up_to_lap` in Live mode (`useComparison(..., cutoff)`); "This race in numbers" (D3) must use the running order at lap N in Live (`resultsAtLap` in `state/cut.ts`) and no points; "Rivalries" (D2) uses `cutProgress`.
+- Cards that give the finish away use `LockedCard` and `useCut()`; fetch nothing while `useCut().locked`.
+- Tests of full-race behaviour render with `view=full` (the fixtures' lap 30 is Live mode by default).
+- Local backend: `python scripts/dev.py up` rebuilds the API image (it must be rebuilt for `up_to_lap`); the deployed API doesn't allow the localhost origin, so check locally.
 
 **Still-open minors:**
 - **Tests:** `TakeawaysCard.test.tsx` used to flake about once in 3–5 full runs. Part A raised Testing Library's async timeout to 3 s in `tests/setup.ts`: the first `findBy` of a file was timing out at 1 s under the full parallel run. Watch whether the flake is gone.

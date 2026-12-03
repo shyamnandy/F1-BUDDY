@@ -143,7 +143,7 @@ describe("Compare page", () => {
 
   it("uses the whole race for median clean", async () => {
     const { calls } = stubApi(routes);
-    renderApp("/compare?drivers=3,63&mode=median_clean");
+    renderApp("/compare?drivers=3,63&mode=median_clean&view=full");
     await waitFor(() => expect(calls.some((c) => c.includes("mode=median_clean") && c.includes("laps=2-51"))).toBe(true));
   });
 
@@ -208,7 +208,7 @@ describe("Compare page", () => {
       ...routes,
       "/api/sessions/11377": () => new Promise((r) => setTimeout(() => r(new Response(JSON.stringify(fx.sessionDetail))), 60)),
     });
-    renderApp("/compare?drivers=3,63&mode=median_clean");
+    renderApp("/compare?drivers=3,63&mode=median_clean&view=full");
     const laps = await card("Laps compared");
     await waitFor(() => expect(laps.getByLabelText("To lap")).toHaveValue(51));
     expect(laps.getByLabelText("From lap")).toHaveValue(2);
@@ -243,5 +243,36 @@ describe("Compare page", () => {
     expect(body.question).toBe("Where did VER gain and lose time against RUS over the lap?");
     expect(body.drivers).toEqual([3, 63]);
     expect(body.laps).toEqual([27, 30]);
+  });
+});
+
+describe("Compare page in live mode (lap 9 of 51)", () => {
+  it("compares only the laps run so far", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } });
+    renderApp("/compare?drivers=3,63");
+
+    await card("Laps compared");
+    await waitFor(() => expect(calls.some((c) => c.startsWith("/api/analytics/driver-comparison?"))).toBe(true));
+    const compared = calls.filter((c) => c.startsWith("/api/analytics/driver-comparison?"));
+    expect(compared.every((c) => c.includes("up_to_lap=9"))).toBe(true);
+  });
+
+  it("pools the median laps up to the lap, not the race's end", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } });
+    renderApp("/compare?drivers=3,63&mode=median_clean");
+
+    await card("Laps compared");
+    await waitFor(() => expect(calls.some((c) => c.startsWith("/api/analytics/driver-comparison?"))).toBe(true));
+    const call = calls.find((c) => c.startsWith("/api/analytics/driver-comparison?"))!;
+    expect(new URL(call, "http://x").searchParams.get("laps")).toBe("2-9");
+  });
+
+  it("sends no up_to_lap in the full race view", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } });
+    renderApp("/compare?drivers=3,63&view=full");
+
+    await card("Laps compared");
+    await waitFor(() => expect(calls.some((c) => c.startsWith("/api/analytics/driver-comparison?"))).toBe(true));
+    expect(calls.some((c) => c.includes("up_to_lap"))).toBe(false);
   });
 });

@@ -2,7 +2,8 @@
  * Lap times (phase 8 remaining pages): the car's lap time on every lap. Clean laps are filled dots in the team
  * colour joined by a line; laps left out are hollow dots with the reason in the tooltip. Safety Car, VSC and red-flag
  * laps are tinted, the analysed lap has a line, and a tyre change a small label. Laps far slower than the best
- * (pit stops, Safety Car) would flatten the rest, so they are left off the scale and counted below the chart.
+ * (pit stops, Safety Car) would flatten the rest, so they are left off the scale and counted below the chart. In Live
+ * mode everything stops at the lap on screen.
  */
 import { useMemo } from "react";
 import type { TooltipContentProps } from "recharts";
@@ -10,7 +11,8 @@ import type { NameType, ValueType } from "recharts/types/component/DefaultToolti
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useLaps, usePace, useRaceProgress, useSession } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { cutLaps, cutPeriods, cutProgress } from "../../state/cut";
+import { useCut } from "../../state/view";
 import { useTheme } from "../../state/preferences";
 import { CARD_SURFACE, readableOn } from "../../utils/colour";
 import { formatLapTime, teamColour } from "../../utils/format";
@@ -45,38 +47,41 @@ function axisTime(seconds: number): string {
 interface DotProps { cx?: number; cy?: number; payload?: Row }
 
 export function LapTimesChart({ car, driver, lap, onPick }: DriverProps & { lap?: number; onPick(lap: number): void }) {
-  const { sessionKey } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
   const { theme } = useTheme();
-  const laps = useLaps(sessionKey, car);
-  const pace = usePace(sessionKey);
-  const progress = useRaceProgress(sessionKey);
+  const lapsQuery = useLaps(sessionKey, car);
+  const lapRows = useMemo(() => lapsQuery.data && cutLaps(lapsQuery.data, cutoff), [lapsQuery.data, cutoff]);
+  const laps = { ...lapsQuery, data: lapRows };
+  const pace = usePace(sessionKey, cutoff);
+  const progressQuery = useRaceProgress(sessionKey);
+  const progress = { ...progressQuery, data: progressQuery.data && cutProgress(progressQuery.data, cutoff) };
   const session = useSession(sessionKey);
   const paceRow = pace.data?.drivers.find((d) => d.driver_number === car);
   const acronym = acronymOf(car, driver, paceRow);
   const colour = readableOn(teamColour(driver?.team_colour ?? paceRow?.team_colour), CARD_SURFACE[theme], 3);
 
   const chart = useMemo(() => {
-    if (!laps.data) return undefined;
-    const times = laps.data.flatMap((l) => (l.lap_duration === null ? [] : [l.lap_duration]));
+    if (!lapRows) return undefined;
+    const times = lapRows.flatMap((l) => (l.lap_duration === null ? [] : [l.lap_duration]));
     const best = paceRow?.best_clean_s ?? (times.length ? Math.min(...times) : undefined);
     if (best === undefined) return { empty: true as const };
     const high = best * 1.15;
     const fastest = Math.min(best, ...times.filter((t) => t <= high));
     const low = fastest - 0.5;  // laps quicker than the best clean lap (left out ones) still fit
     const onScale = (t: number | null): t is number => t !== null && t >= low && t <= high;
-    if (laps.data.length === 0) return { empty: true as const };
-    const rows: Row[] = laps.data.map((l) => ({
+    if (lapRows.length === 0) return { empty: true as const };
+    const rows: Row[] = lapRows.map((l) => ({
       lap: l.lap_number, time: l.lap_duration,
       clean: l.clean && onScale(l.lap_duration) ? l.lap_duration : null,
       left: !l.clean && onScale(l.lap_duration) ? l.lap_duration : null,
       status: statusText(l),
     }));
-    const off = laps.data.filter((l) => l.lap_duration !== null && l.lap_duration > high).length;
+    const off = lapRows.filter((l) => l.lap_duration !== null && l.lap_duration > high).length;
     return { empty: false as const, rows, low, high, off, last: Math.max(...rows.map((r) => r.lap)) };
-  }, [laps.data, paceRow]);
+  }, [lapRows, paceRow]);
 
   const stints = progress.data?.drivers.find((d) => d.driver_number === car)?.stints ?? [];
-  const periods = (session.data?.periods ?? []).filter((p) => p.start_lap !== null && p.period_type in PERIOD_NAMES);
+  const periods = cutPeriods(session.data?.periods ?? [], cutoff).filter((p) => p.start_lap !== null && p.period_type in PERIOD_NAMES);
 
   const dots = (filled: boolean) => ({ cx, cy, payload }: DotProps) => {
     if (cx === undefined || cy === undefined || !payload) return <g key={`gap-${payload?.lap}`} />;

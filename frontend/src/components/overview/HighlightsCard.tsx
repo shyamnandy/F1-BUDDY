@@ -4,8 +4,10 @@
  */
 import { useDrivers, useResults, useSectors, useStory, useTakeaways } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Card } from "../ui/Card";
+import { LockedCard } from "../ui/LockedCard";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { SOURCE_LABEL } from "./TakeawaysCard";
@@ -17,7 +19,12 @@ interface Tile {
   source: string;
 }
 
+/** Live mode before the flag: locked (the finish isn't known yet), and nothing is fetched. */
 export function HighlightsCard() {
+  return useCut().locked ? <LockedCard title="Highlights" /> : <HighlightsBody />;
+}
+
+function HighlightsBody() {
   const { sessionKey } = useDashboard();
   const story = useStory(sessionKey);
   const sectors = useSectors(sessionKey);

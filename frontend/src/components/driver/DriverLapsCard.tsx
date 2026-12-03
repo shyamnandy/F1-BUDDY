@@ -1,9 +1,12 @@
 /**
  * Laps (phase 8 remaining pages): every lap of the car with its sector times and whether it counts as clean, and
- * why not. Choosing a lap makes it the one analysed below.
+ * why not. Choosing a lap makes it the one analysed below. In Live mode only the laps run by the lap on screen.
  */
+import { useMemo } from "react";
+
 import { useLaps } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { cutLaps } from "../../state/cut";
+import { useCut } from "../../state/view";
 import { formatLapTime } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
@@ -19,8 +22,10 @@ const TH = "sticky top-0 bg-card pb-2 pr-3 text-left text-[12px] font-medium tex
 const TD = "border-t border-line py-0.5 pr-3 text-[14px]";
 
 export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap?: number; onPick(lap: number): void }) {
-  const { sessionKey } = useDashboard();
-  const laps = useLaps(sessionKey, car);
+  const { sessionKey, cutoff } = useCut();
+  const query = useLaps(sessionKey, car);
+  const data = useMemo(() => query.data && cutLaps(query.data, cutoff), [query.data, cutoff]);
+  const laps = { ...query, data };
 
   let body;
   if (laps.isError) {

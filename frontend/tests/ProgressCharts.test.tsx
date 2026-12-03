@@ -35,7 +35,7 @@ const legendOf = async () => {
 describe("PositionChart", () => {
   it("shows the top five when nobody is selected", async () => {
     stubApi(routes);
-    renderAt("/", <PositionChart />);
+    renderAt("/?view=full", <PositionChart />);
 
     expect(await legendOf()).toEqual(["RUS", "VER", "HAD", "LEC", "ANT"]);
     expect(screen.getByRole("img", { name: "Positions lap by lap" })).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("PositionChart", () => {
 describe("GapChart", () => {
   it("names the chart, shows the emphasised drivers and offers a table", async () => {
     stubApi(routes);
-    renderAt("/?drivers=3,6", <GapChart />);
+    renderAt("/?drivers=3,6&view=full", <GapChart />);
 
     expect(await legendOf()).toEqual(["VER", "HAD"]);
     expect(screen.getByRole("img", { name: "Gap to the leader" })).toBeInTheDocument();
@@ -101,5 +101,39 @@ describe("GapChart", () => {
     await legendOf();
     const lap30 = screen.getByRole("row", { name: /^Lap 30/ });
     expect(within(lap30).getAllByRole("cell")[0]).toHaveTextContent("+11.548");
+  });
+});
+
+describe("the progress charts in live mode", () => {
+  const live = { ...routes, "/api/sessions/11377/state": { ...fx.raceState30, lap: 9 } };
+  const tableLaps = (name: string) => within(screen.getByRole("table", { name })).getAllByRole("row").slice(1)
+    .map((r) => Number(/^Lap (\d+)/.exec(r.textContent ?? "")?.[1]));
+
+  it("draws the positions only up to the lap on screen", async () => {
+    stubApi(live);
+    renderAt("/?drivers=81,12", <PositionChart />);
+
+    await legendOf();
+    const laps = tableLaps("Positions lap by lap");
+    expect(laps.length).toBeGreaterThan(0);
+    expect(Math.max(...laps)).toBeLessThanOrEqual(9);
+  });
+
+  it("draws the gaps only up to the lap on screen", async () => {
+    stubApi(live);
+    renderAt("/?drivers=81,12", <GapChart />);
+
+    await legendOf();
+    const laps = tableLaps("Gap to the leader");
+    expect(laps.length).toBeGreaterThan(0);
+    expect(Math.max(...laps)).toBeLessThanOrEqual(9);
+  });
+
+  it("draws the whole race in the full race view", async () => {
+    stubApi(live);
+    renderAt("/?drivers=81,12&view=full", <PositionChart />);
+
+    await legendOf();
+    expect(Math.max(...tableLaps("Positions lap by lap"))).toBeGreaterThan(9);
   });
 });

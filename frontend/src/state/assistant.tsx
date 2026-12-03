@@ -2,7 +2,8 @@
  * The assistant's conversation about the race on screen, started afresh when the session changes (spec §11.6, §13):
  * the questions asked, each with the persona it was asked as, its answer (or a saved example answer) and any error,
  * plus whether the drawer is open. Every question carries the page, the dashboard's lap and the header's drivers, so
- * the assistant knows what's on screen.
+ * the assistant knows what's on screen. In Live mode it also carries the cutoff (spec §7.4), and so does each earlier
+ * turn sent as history, so an answer from later in the race (or the full race) never reaches a live question.
  * One question at a time: a slow answer (5–30 s, or a backend waking up) must never let a second one through.
  */
 import {
@@ -18,6 +19,7 @@ import { useAskAssistant } from "../hooks/queries";
 import { useDashboard } from "./dashboard";
 import { usePersona } from "./preferences";
 import { useUrlState } from "./urlState";
+import { useView } from "./view";
 
 export interface Turn {
   id: string;
@@ -27,6 +29,7 @@ export interface Turn {
   steps: ProgressEvent[];  // the pipeline's steps so far, while pending; reset when the turn settles
   startedAt: number;  // Date.now() when the question was asked
   card?: CardId;
+  cutoff?: number;  // the live cutoff it was asked at; undefined for the full race (a saved answer is full race)
   answer?: AiAnswer;
   saved?: SavedAnswer;
   error?: string;
@@ -92,6 +95,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const { drivers } = useUrlState();
   const { sessionKey, state } = useDashboard();
   const lap = state.data?.lap;
+  const { cutoff, pending: lapUnknown } = useView();
   const { mutateAsync } = useAskAssistant();
   const fullPage = pathname === "/assistant";
 
@@ -121,7 +125,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     for (const turn of turns) {
       const answer = turn.answer?.answer_markdown ?? turn.saved?.answer_markdown;
       if (Number(turn.id) >= topicStart && turn.status === "done" && answer) {
-        answered.push({ question: turn.question, answer: answer.slice(0, HISTORY_ANSWER_CHARS) });
+        answered.push({
+          question: turn.question, answer: answer.slice(0, HISTORY_ANSWER_CHARS),
+          ...(turn.cutoff !== undefined && { cutoff_lap: turn.cutoff }),
+        });
       }
     }
     return answered.slice(-HISTORY_TURNS);
@@ -129,7 +136,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const ask = useCallback((question: string, options: AskOptions = {}) => {
     const text = question.trim();
-    if (!text || busy.current?.conversation === conversation.number || sessionKey === undefined) return;
+    // Live mode before the lap on screen is known: a question now would be answered with the whole race.
+    if (!text || busy.current?.conversation === conversation.number || sessionKey === undefined || lapUnknown) return;
     const { card, atLap = true, withDrivers = true } = options;
     const standalone = options.standalone || card !== undefined;
     const id = String((nextId.current += 1));
@@ -138,7 +146,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     // A standalone question starts a topic: a typed follow-up after it continues from it.
     if (standalone) setTopicStart(Number(id));
     // The persona at the moment of asking: a switch while the answer is on its way doesn't relabel it.
-    setTurns((all) => [...all, { id, question: text, persona, status: "pending", steps: [], startedAt: Date.now(), card }]);
+    setTurns((all) => [...all, { id, question: text, persona, status: "pending", steps: [], startedAt: Date.now(), card, cutoff }]);
     if (!fullPage) setOpen(true);  // the full page has no drawer to open
     // Ids are never reused, so an answer or step whose turn went with an earlier conversation changes nothing.
     const patchTurn = (change: (turn: Turn) => Partial<Turn>) =>
@@ -156,6 +164,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         laps: options.laps?.length ? options.laps : undefined,
         history: standalone || !history.length ? undefined : history,
         card,
+        cutoff_lap: cutoff,
       },
       onStep: (event) => patchTurn((turn) => (turn.status === "pending" ? { steps: [...turn.steps, event] } : {})),
     })
@@ -166,7 +175,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (busy.current === asked) busy.current = null;  // a newer conversation's question may be waiting now
       });
-  }, [conversation.number, sessionKey, persona, pathname, lap, drivers, history, mutateAsync, fullPage]);
+  }, [conversation.number, sessionKey, persona, pathname, lap, cutoff, lapUnknown, drivers, history, mutateAsync,
+    fullPage]);
 
   const showSaved = useCallback((item: ExampleItem) => {
     if (!item.saved) return;
@@ -188,9 +198,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const followUp = useMemo(() => ({ count: history.length, last: history.at(-1)?.question }), [history]);
 
   const pending = turns.some((turn) => turn.status === "pending");
+  // Live mode shows no answer given with more of the race than it knows (a full-race "Russell won" or a later lap's).
+  const shown = useMemo(() => (cutoff === undefined ? turns
+    : turns.filter((turn) => turn.cutoff !== undefined && turn.cutoff <= cutoff)), [turns, cutoff]);
   const value = useMemo(
-    () => ({ open, setOpen, turns, pending, ask, showSaved, clear, followUp, newTopic, fullPage }),
-    [open, turns, pending, ask, showSaved, clear, followUp, newTopic, fullPage]);
+    () => ({ open, setOpen, turns: shown, pending, ask, showSaved, clear, followUp, newTopic, fullPage }),
+    [open, shown, pending, ask, showSaved, clear, followUp, newTopic, fullPage]);
   const draftValue = useMemo(() => ({ draft, setDraft }), [draft]);
   return (
     <AssistantContext.Provider value={value}>

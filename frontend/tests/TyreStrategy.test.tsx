@@ -9,18 +9,18 @@ import type { RaceProgress } from "../src/api/types";
 import * as fx from "./api-fixtures";
 import { stubApi } from "./helpers";
 
-function renderCard(progress: unknown = fx.raceProgress) {
+function renderCard(progress: unknown = fx.raceProgress, state: unknown = fx.raceState30, path = "/?view=full") {
   stubApi({
     "/api/sessions": fx.sessions,
     "/api/sessions/11377": fx.sessionDetail,
-    "/api/sessions/11377/state": fx.raceState30,
+    "/api/sessions/11377/state": state,
     "/api/sessions/11377/race-progress": progress,
     "/api/replay/status": fx.replayStatus,
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter><PreferencesProvider><TyreStrategyCard /></PreferencesProvider></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><PreferencesProvider><TyreStrategyCard /></PreferencesProvider></MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -46,5 +46,14 @@ describe("TyreStrategyCard", () => {
     };
     renderCard(progress);
     expect(await screen.findByRole("img", { name: "RUS: Medium laps 1–20" })).toBeInTheDocument();
+  });
+});
+
+describe("TyreStrategyCard in live mode", () => {
+  it("ends every bar at the lap on screen and marks only the cars already out", async () => {
+    renderCard(fx.raceProgress, { ...fx.raceState30, lap: 9 }, "/");
+    expect(await screen.findByRole("img", { name: "RUS: Medium laps 1–9" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "ALB: Soft laps 1–9" })).toBeInTheDocument();  // retires on lap 30
+    expect(screen.getByRole("img", { name: /^STR: .* laps 1–7 · OUT$/ })).toBeInTheDocument();
   });
 });

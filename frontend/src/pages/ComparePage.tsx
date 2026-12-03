@@ -1,6 +1,7 @@
 /**
  * Driver comparison (phase 8 remaining pages): the link's first two cars, lap against lap. The settings (which laps)
- * live in the link: `mode` and `laps`. The persona doesn't change anything here.
+ * live in the link: `mode` and `laps`. The persona doesn't change anything here. In Live mode the lap pools stop at
+ * the lap on screen (spec §7.4).
  */
 import { useLocation } from "react-router";
 
@@ -14,6 +15,7 @@ import { DriverPicker } from "../components/race/DriverPicker";
 import { Cell } from "../components/ui/Cell";
 import { useComparison, useDrivers } from "../hooks/queries";
 import { useDashboard } from "../state/dashboard";
+import { useCut } from "../state/view";
 import { useUpdateSearch, useUrlState } from "../state/urlState";
 import { readableOn, CARD_SURFACE } from "../utils/colour";
 import { teamColour } from "../utils/format";
@@ -22,7 +24,8 @@ import { useTheme } from "../state/preferences";
 const MODES: ComparisonMode[] = ["fastest_clean", "same_lap", "median_clean"];
 
 export function ComparePage() {
-  const { sessionKey, state, session } = useDashboard();
+  const { state, session } = useDashboard();
+  const { sessionKey, cutoff } = useCut();
   const { drivers } = useUrlState();
   const { search } = useLocation();
   const update = useUpdateSearch();
@@ -34,7 +37,8 @@ export function ComparePage() {
   const mode = MODES.find((m) => m === rawMode) ?? "fastest_clean";
   const lapsParam = params.get("laps") ?? undefined;
   const dashLap = state.data && state.data.lap > 0 ? state.data.lap : undefined;
-  const totalLaps = session.data?.laps ?? undefined;
+  // The last lap a comparison may use: the lap on screen in Live mode, else the race's last.
+  const totalLaps = cutoff ?? session.data?.laps ?? undefined;
   const laps = mode === "fastest_clean" ? undefined
     : lapsParam ?? (mode === "same_lap" ? (dashLap === undefined ? undefined : String(dashLap))
       : totalLaps === undefined ? undefined : `2-${totalLaps}`);
@@ -43,7 +47,7 @@ export function ComparePage() {
   const known = (n: number) => roster.data?.some((d) => d.driver_number === n) ?? true;  // trust until the roster loads
   const valid = drivers.filter(known);
   const both = roster.data !== undefined && drivers.length >= 2 && valid.length >= 2;  // only real roster cars
-  const query = useComparison(sessionKey, both ? carA : undefined, both ? carB : undefined, mode, laps);
+  const query = useComparison(sessionKey, both ? carA : undefined, both ? carB : undefined, mode, laps, cutoff);
 
   // errorUpdatedAt survives a refetch of an errored query: the picker's own roster query refetches on mount, which
   // flips `isError` back to pending, and gating on that would loop between the picker and the skeletons.

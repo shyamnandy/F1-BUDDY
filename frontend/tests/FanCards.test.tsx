@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -27,7 +27,7 @@ const routes = {
 describe("TeammateBattlesCard", () => {
   it("pairs teammates closest first", async () => {
     stubApi(routes);
-    renderApp("/", <LocationProbe />);
+    renderApp("/?view=full", <LocationProbe />);
 
     const card = await screen.findByRole("region", { name: "Teammate battles" });
     const rows = await within(card).findAllByRole("button", { name: /^(?!Ask the assistant)/ });
@@ -47,7 +47,7 @@ describe("TeammateBattlesCard", () => {
 describe("HighlightsCard", () => {
   it("shows the three highlights", async () => {
     stubApi(routes);
-    renderApp("/");
+    renderApp("/?view=full");
 
     const card = await screen.findByRole("region", { name: "Highlights" });
     expect(await within(card).findByText("1:44.916")).toBeInTheDocument();
@@ -62,10 +62,64 @@ describe("HighlightsCard", () => {
 
   it("hides a tile whose data is missing", async () => {
     stubApi({ ...routes, "/api/sessions/11377/sectors": { ...fx.sectors, drivers: [] } });
-    renderApp("/");
+    renderApp("/?view=full");
 
     const card = await screen.findByRole("region", { name: "Highlights" });
     expect(await within(card).findByText("1:44.916")).toBeInTheDocument();
     expect(within(card).queryByText("Top speed")).not.toBeInTheDocument();
+  });
+});
+
+const LOCKED = "Revealed at the chequered flag";
+// Lap 9 of 51: the Haas pair runs P8 and P11, 4.5 s apart; STR is already out.
+const lap9 = {
+  ...fx.raceState30, lap: 9,
+  order: [
+    { ...fx.raceState30.order[0], position: 8, driver_number: 31, acronym: "OCO", team_name: "Haas F1 Team",
+      team_colour: "B6BABD", behind_leader_s: 20.5, laps_completed: 9 },
+    { ...fx.raceState30.order[0], position: 11, driver_number: 87, acronym: "BEA", team_name: "Haas F1 Team",
+      team_colour: "B6BABD", behind_leader_s: 25.0, laps_completed: 9 },
+  ],
+};
+
+describe("the fan cards in live mode (lap 9 of 51)", () => {
+  it("locks the result, the takeaways and the highlights and never asks for them", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": lap9 });
+    renderApp("/");
+
+    for (const name of ["Result", "Key takeaways", "Highlights"]) {
+      expect(await screen.findByRole("region", { name })).toHaveTextContent(LOCKED);
+    }
+    expect(calls.some((c) => c.includes("/results") || c.includes("/takeaways"))).toBe(false);
+  });
+
+  it("pairs teammates by their places at the lap, not by the result", async () => {
+    stubApi({ ...routes, "/api/sessions/11377/state": lap9 });
+    renderApp("/");
+
+    const card = await screen.findByRole("region", { name: "Teammate battles" });
+    const rows = await within(card).findAllByRole("button", { name: /^(?!Ask the assistant)/ });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("OCO P8");
+    expect(rows[0]).toHaveTextContent("BEA P11");
+    expect(rows[0]).toHaveTextContent("4.500 s apart");
+  });
+
+  it("asks for the sector times up to the lap", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": lap9 });
+    renderApp("/");
+
+    await screen.findByRole("region", { name: "Sector times" });
+    await waitFor(() => expect(calls).toContain("/api/sessions/11377/sectors?up_to_lap=9"));
+  });
+
+  it("shows everything, unlocked and uncut, in the full race view", async () => {
+    const { calls } = stubApi({ ...routes, "/api/sessions/11377/state": lap9 });
+    renderApp("/?view=full");
+
+    const card = await screen.findByRole("region", { name: "Highlights" });
+    expect(await within(card).findByText("1:44.916")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Result" })).not.toHaveTextContent(LOCKED);
+    expect(calls.some((c) => c.includes("up_to_lap"))).toBe(false);
   });
 });

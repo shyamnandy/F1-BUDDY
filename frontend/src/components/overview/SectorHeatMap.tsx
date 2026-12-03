@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import type { SectorDriver, Sectors } from "../../api/types";
 import { useSectors } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
@@ -103,8 +103,8 @@ function Table({ data, medians }: { data: Sectors; medians: boolean }) {
 }
 
 export function SectorHeatMap() {
-  const { sessionKey } = useDashboard();
-  const sectors = useSectors(sessionKey);
+  const { sessionKey, cutoff } = useCut();
+  const sectors = useSectors(sessionKey, cutoff);  // Live mode: over the laps up to the one on screen
   const [medians, setMedians] = useState(false);
 
   let body;

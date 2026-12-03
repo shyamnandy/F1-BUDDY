@@ -1,6 +1,6 @@
 /**
  * The top bar (spec §7.1), at the top of the middle column: the page title, its one-line subtitle and the status
- * chip on the left; the persona switch, the theme button, the assistant button (below xl, where the panel is a
+ * chip on the left; the Live / Full race switch, the persona switch, the theme button, the assistant button (below xl, where the panel is a
  * drawer) and the menu button (below lg, where the sidebar is a drawer) on the right. The session is the one the
  * app picks (the URL's `session` still works); drivers are chosen on the pages themselves.
  */
@@ -17,6 +17,7 @@ import { NavIcon } from "./icons";
 import { pageMeta } from "./nav";
 import { MENU_TOGGLE_ID } from "./Sidebar";
 import { StatusChip } from "./StatusChip";
+import { ViewSwitch } from "./ViewSwitch";
 
 const PERSONAS: { value: Persona; label: string }[] = [
   { value: "fan", label: "Fan" },
@@ -68,6 +69,7 @@ export function Header({ onMenu }: { onMenu(): void }) {
         <p className="mt-0.5 text-[13px] text-muted">{page.subtitle}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1">
+        <ViewSwitch />
         <SegmentedControl label="Persona" options={PERSONAS} value={persona} onChange={setPersona} />
         {assistant && !assistant.fullPage && (
           <button id={ASSISTANT_TOGGLE_ID} type="button" aria-expanded={assistant.open}

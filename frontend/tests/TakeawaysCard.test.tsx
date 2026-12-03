@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import * as fx from "./api-fixtures";
 import { LocationProbe, renderApp, stubApi } from "./helpers";
 
+// The full race view: in Live mode before the flag this card is locked (tests/FanCards.test.tsx).
+const FULL = "/?view=full";
+
 const routes = {
   "/api/sessions": fx.sessions,
   "/api/sessions/11377": fx.sessionDetail,
@@ -19,7 +22,7 @@ const routes = {
 describe("TakeawaysCard", () => {
   it("lists the fan takeaways and moves the race to a takeaway's lap", async () => {
     const { calls } = stubApi(routes);
-    renderApp("/", <LocationProbe />);
+    renderApp(FULL, <LocationProbe />);
 
     await userEvent.click(await screen.findByRole("button", { name: /Two Safety Car/ }));
 
@@ -30,7 +33,7 @@ describe("TakeawaysCard", () => {
 
   it("labels each takeaway's source", async () => {
     stubApi(routes);
-    renderApp();
+    renderApp(FULL);
 
     const winner = await screen.findByRole("button", { name: /George Russell won by 0.196 s/ });
     expect(within(winner).getByText("Official")).toBeInTheDocument();
@@ -40,7 +43,7 @@ describe("TakeawaysCard", () => {
 
   it("says when the takeaways can't be loaded", async () => {
     stubApi({ ...routes, "/api/sessions/11377/takeaways": undefined });
-    renderApp();
+    renderApp(FULL);
     const card = await screen.findByRole("region", { name: "Key takeaways" });
     expect(await within(card).findByRole("alert")).toBeInTheDocument();
   });

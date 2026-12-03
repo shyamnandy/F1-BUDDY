@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import * as fx from "./api-fixtures";
 import { renderApp, stubApi } from "./helpers";
 
+// The full race view: in Live mode before the flag this card is locked (tests/FanCards.test.tsx).
+const FULL = "/?view=full";
+
 const routes = {
   "/api/sessions": fx.sessions,
   "/api/sessions/11377": fx.sessionDetail,
@@ -19,7 +22,7 @@ const routes = {
 describe("ResultCard", () => {
   it("shows the podium with gaps", async () => {
     stubApi(routes);
-    renderApp();
+    renderApp(FULL);
 
     const podium = await screen.findByRole("list", { name: "Podium" });
     const items = within(podium).getAllByRole("listitem");
@@ -34,7 +37,7 @@ describe("ResultCard", () => {
 
   it("expands the full classification with retirements", async () => {
     stubApi(routes);
-    renderApp();
+    renderApp(FULL);
 
     await userEvent.click(await screen.findByRole("button", { name: "Full classification" }));
 
@@ -48,7 +51,7 @@ describe("ResultCard", () => {
 
   it("explains a missing classification", async () => {
     stubApi({ ...routes, "/api/sessions/11377/results": [] });
-    renderApp();
+    renderApp(FULL);
 
     const card = await screen.findByRole("region", { name: "Result" });
     expect(await within(card).findByText("The official classification isn't published yet.")).toBeInTheDocument();

@@ -1,7 +1,8 @@
 /**
  * The conversation (spec §11.6, §13): the persona's example questions until the first question, then each turn with
  * its answer (or live progress, or the error). Shared by the docked panel and the full page. A new question, and its
- * answer when it arrives, scroll to the top of that turn so the answer reads from the start.
+ * answer when it arrives, scroll to the top of that turn so the answer reads from the start. Saved answers know the
+ * whole race, so Live mode (spec §7.4) hides them: an example is then asked afresh, as of the lap on screen.
  */
 import { useEffect, useId, useRef } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { useAiExamples } from "../../hooks/queries";
 import { useAssistant, type Turn } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { usePersona } from "../../state/preferences";
+import { useView } from "../../state/view";
 import { Badge } from "../ui/Badge";
 import { Skeleton } from "../ui/Skeleton";
 import { AnswerView } from "./AnswerView";
@@ -26,7 +28,14 @@ const NoticeIcon = () => (
   </svg>
 );
 
-function Examples({ query, onPick }: { query: UseQueryResult<AiExamples>; onPick(item: ExampleItem): void }) {
+interface ExamplesProps {
+  query: UseQueryResult<AiExamples>;
+  /** False in Live mode: no "Saved answer" badges. */
+  withSaved: boolean;
+  onPick(item: ExampleItem): void;
+}
+
+function Examples({ query, withSaved, onPick }: ExamplesProps) {
   const headingId = useId();
   if (query.isLoading) return <Skeleton className="mb-4 h-40" label="Loading example questions" />;
   if (query.isError) {
@@ -47,7 +56,7 @@ function Examples({ query, onPick }: { query: UseQueryResult<AiExamples>; onPick
             <button type="button" className={EXAMPLE} onClick={() => onPick(item)}>
               <span className="flex min-h-5 items-center justify-between gap-2">
                 <span className="text-[12px] font-medium text-muted">{item.segment}</span>
-                {item.saved && <Badge tone="derived">Saved answer</Badge>}
+                {withSaved && item.saved && <Badge tone="derived">Saved answer</Badge>}
               </span>
               <span className="mt-0.5 block text-[15px] leading-snug text-fg">{item.question}</span>
             </button>
@@ -97,6 +106,8 @@ export function Conversation({
   const { persona } = usePersona();
   const { sessionKey } = useDashboard();
   const examples = useAiExamples(sessionKey, persona);
+  const { cutoff, pending: lapUnknown } = useView();
+  const withSaved = cutoff === undefined && !lapUnknown;
   const scroller = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
 
@@ -113,7 +124,7 @@ export function Conversation({
   const pendingTurn = turns.find((turn) => turn.status === "pending");
 
   const pick = (item: ExampleItem) => {
-    if (item.saved) showSaved(item);
+    if (item.saved && withSaved) showSaved(item);
     else ask(item.question, { standalone: true });
     // The examples give way to the conversation; focus follows it (the box would pop a phone's keyboard).
     log.current?.focus({ preventScroll: true });
@@ -122,7 +133,7 @@ export function Conversation({
   return (
     <div ref={scroller} className={className}>
       <p aria-live="polite" className="sr-only">{pendingTurn ? currentStep(pendingTurn) : ""}</p>
-      {count === 0 && <Examples query={examples} onPick={pick} />}
+      {count === 0 && <Examples query={examples} withSaved={withSaved} onPick={pick} />}
       <div ref={log} role="log" aria-label="Conversation" tabIndex={-1} className="space-y-5 focus:outline-none">
         {turns.map((turn) => (
           <TurnView key={turn.id} turn={turn} selected={turn.id === selectedId}

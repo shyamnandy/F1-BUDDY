@@ -3,7 +3,7 @@
  * lap times changed over it (fuel burn-off is mixed in, so wear is a trend, not a measurement).
  */
 import { usePace } from "../../hooks/queries";
-import { useDashboard } from "../../state/dashboard";
+import { useCut } from "../../state/view";
 import { formatLapTime } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { TyreIcon } from "../race/TyreIcon";
@@ -18,8 +18,8 @@ const TH = "pb-2 pr-3 text-left text-[12px] font-medium text-muted";
 const TD = "border-t border-line py-1.5 pr-3 text-[14px]";
 
 export function DriverStintsCard({ car, driver }: DriverProps) {
-  const { sessionKey } = useDashboard();
-  const pace = usePace(sessionKey);
+  const { sessionKey, cutoff } = useCut();
+  const pace = usePace(sessionKey, cutoff);  // Live mode: the stints up to the lap on screen
   const row = pace.data?.drivers.find((d) => d.driver_number === car);
 
   let body;

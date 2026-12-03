@@ -1,7 +1,7 @@
 /**
  * The lap slider (spec §5.3): a native range input that scrubs the race lap by lap, with the Safety Car, VSC and
  * red-flag laps shaded behind the track. During a replay run it follows the replay clock until the user scrubs,
- * then offers to follow it again.
+ * then offers to follow it again. In Live mode during a run it can't pass the streamed lap (scrubbing back is fine).
  *
  * Each committed lap loads the whole race on a 0.1-CPU free host, so the thumb moves on its own while dragged and the
  * lap is committed once: on release, or after a short pause (keyboard steps, or a drag that rests).
@@ -83,11 +83,13 @@ interface Props {
   lap?: number;
   following: boolean;
   runActive: boolean;
+  /** The furthest lap the thumb may reach (Live mode during a run: the streamed lap); undefined for no limit. */
+  maxLap?: number;
   onChange(lap: number): void;
   onFollow(): void;
 }
 
-export function LapSlider({ totalLaps, periods, lap, following, runActive, onChange, onFollow }: Props) {
+export function LapSlider({ totalLaps, periods, lap, following, runActive, maxLap, onChange, onFollow }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const descriptionId = useId();
   const known = lap !== undefined && lap >= 1;
@@ -119,7 +121,14 @@ export function LapSlider({ totalLaps, periods, lap, following, runActive, onCha
     setDraft({ lap: n, sent: true });
     latestOnChange.current(n);
   };
-  const scrub = (n: number) => {
+  const scrub = (wanted: number) => {
+    const n = maxLap === undefined ? wanted : Math.min(wanted, Math.max(maxLap, 1));
+    if (n !== wanted && n === committed) {  // pushed past the limit from the lap on screen: nothing changes
+      clearTimeout(timer.current);
+      timer.current = undefined;
+      setDraft(null);
+      return;
+    }
     setDraft({ lap: n, sent: false });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => commit(n), SETTLE_MS);

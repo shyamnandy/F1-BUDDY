@@ -89,7 +89,7 @@ describe("FanOverview", () => {
 
   it("puts an Ask about this button on every card", async () => {
     stubApi(routes);
-    renderApp("/?persona=fan");
+    renderApp("/?view=full&persona=fan");
     await screen.findByRole("region", { name: "Key takeaways" });
 
     for (const title of TITLES) {
@@ -101,7 +101,7 @@ describe("FanOverview", () => {
 
   it("asks about the result without the lap or drivers, as a standalone question", async () => {
     const { posted } = stubApi(routes);
-    renderApp("/?persona=fan&drivers=3");
+    renderApp("/?view=full&persona=fan&drivers=3");
     const card = await screen.findByRole("region", { name: "Result" });
     await screen.findByRole("region", { name: "Race at this moment" });
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Race at this moment" }))
