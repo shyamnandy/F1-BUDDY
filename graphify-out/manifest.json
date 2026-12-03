@@ -1842,9 +1842,9 @@
     "semantic_hash": ""
   },
   "docs/superpowers/handoff.md": {
-    "mtime": 1796314535.971042,
-    "seen": 1796314556.186039,
-    "ast_hash": "5d2f81be0d674a69e336bf94c0e7ed7b",
+    "mtime": 1796317020.0807848,
+    "seen": 1796317035.4962893,
+    "ast_hash": "30a6f98671e6032a89894761cf9f9cdc",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-01-phase8-slice2a-fan-overview.md": {
@@ -2243,12 +2243,6 @@
     "ast_hash": "5ec647f1627f05efb935246d0ce141ec",
     "semantic_hash": ""
   },
-  "frontend/src/components/race/DriverPicker.tsx": {
-    "mtime": 1796298557.2752333,
-    "seen": 1796300333.4552162,
-    "ast_hash": "76ddf3010f2e85656e19df52df1647a6",
-    "semantic_hash": ""
-  },
   "frontend/src/components/race/missedLap.ts": {
     "mtime": 1796208181.0664845,
     "seen": 1796221405.599778,
@@ -2304,9 +2298,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ComparePage.tsx": {
-    "mtime": 1796306202.360384,
-    "seen": 1796314556.1552324,
-    "ast_hash": "e82104b994f5a5724a873bdbb9dde889",
+    "mtime": 1796316938.4159956,
+    "seen": 1796317035.4536984,
+    "ast_hash": "af70f41488e528d2b2e4d496ac33b025",
     "semantic_hash": ""
   },
   "frontend/src/pages/DriverPage.tsx": {
@@ -2364,21 +2358,15 @@
     "semantic_hash": ""
   },
   "frontend/tests/ComparePage.test.tsx": {
-    "mtime": 1796306254.66226,
-    "seen": 1796314556.159346,
-    "ast_hash": "3f06024dbfe9c4a5ecfd2d041533e5a7",
+    "mtime": 1796316902.3841841,
+    "seen": 1796317035.4637854,
+    "ast_hash": "66f8d76e8b118813fcdef89fd33410bb",
     "semantic_hash": ""
   },
   "frontend/tests/DriverPage.test.tsx": {
     "mtime": 1796306254.6642818,
     "seen": 1796314556.159346,
     "ast_hash": "04e41499a447a975815ccbfeae509a24",
-    "semantic_hash": ""
-  },
-  "frontend/tests/DriverPicker.test.tsx": {
-    "mtime": 1796298480.8031514,
-    "seen": 1796300333.4681618,
-    "ast_hash": "72fdb7d2a617b87d26bab02a9f1d9036",
     "semantic_hash": ""
   },
   "frontend/tests/EngineerOverview.test.tsx": {
@@ -2685,6 +2673,60 @@
     "mtime": 1796314319.2185771,
     "seen": 1796314556.1712842,
     "ast_hash": "d8cbb4062a2fe7087ab2f7170292885a",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/compare/HeadToHeadCard.tsx": {
+    "mtime": 1796316231.732787,
+    "seen": 1796316625.6052194,
+    "ast_hash": "1bc0a9109aa5efcdc9f69f67636fc864",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/compare/RaceNumbersCard.tsx": {
+    "mtime": 1796316231.7884808,
+    "seen": 1796316625.6057682,
+    "ast_hash": "d32a60fa2159cc3c9ea5e6d49a9b5104",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/compare/RivalriesList.tsx": {
+    "mtime": 1796316938.4159956,
+    "seen": 1796317035.430641,
+    "ast_hash": "fbe3ff1fcc412ee403b5a2c47f127392",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/compare/VsCards.tsx": {
+    "mtime": 1796315896.8395095,
+    "seen": 1796316625.6060772,
+    "ast_hash": "20382c5f2280ad0bb83c6d883d952799",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/compare/useCompareData.ts": {
+    "mtime": 1796316213.9723961,
+    "seen": 1796316625.6066577,
+    "ast_hash": "addc121460136b88cbbc2e502eb9ade1",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/raceNumbers.ts": {
+    "mtime": 1796316938.4205027,
+    "seen": 1796317035.4617894,
+    "ast_hash": "84bf3c6629d656854fd1c739a7185c17",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/rivalries.ts": {
+    "mtime": 1796316398.6005669,
+    "seen": 1796316625.635088,
+    "ast_hash": "86d39493dd3ee5fdadb5ca24303a65ce",
+    "semantic_hash": ""
+  },
+  "frontend/tests/raceNumbers.test.ts": {
+    "mtime": 1796316938.421527,
+    "seen": 1796317035.476428,
+    "ast_hash": "4a58286752a75a17292554fec5c7945a",
+    "semantic_hash": ""
+  },
+  "frontend/tests/rivalries.test.ts": {
+    "mtime": 1796316045.8878672,
+    "seen": 1796316625.6534991,
+    "ast_hash": "1fb76f48bf9a6c2aecaa1e8fb8d9ff6a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

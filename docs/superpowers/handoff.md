@@ -1,4 +1,4 @@
-# Handoff: live demo redesign, Parts A (frame) and B (Live mode backend) done
+# Handoff: live demo redesign, Parts A–D done (the redesign is complete)
 
 Updated: 2026-12-03 (Thu), after Part B of the live demo redesign. Written so a fresh Claude Code chat can continue without the earlier conversation.
 Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the work stands.
@@ -159,17 +159,18 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
   - **Cards:** Result, Key takeaways, Highlights and a later anomaly are locked; position, gap, tyre and story are cut to N; pace, sectors, anomalies, Compare use `up_to_lap`; driver summary reads "P5 at lap N"; Data at a glance, the stream strip's Analysis tile and the slider's Safety Car bands stop at N.
   - **Verified:** frontend 437 tests, lint, typecheck and build pass; browser check on the local stack at lap 9 (0 console errors). A fresh Opus review found 1 Critical (the view flipped to Full race when a run started at the last lap) and 5 Important (plus 1 re-graded); all 7 are fixed, each with a test that failed first. The deferred minors are in the ledger.
 
-## Next: live demo redesign Part D (Compare redesign)
-**Before Part D:** commit and push Part C (the owner); Vercel redeploys the frontend. Start a new chat with: `Execute Part D of docs/superpowers/plans/2026-12-03-live-demo-redesign.md (spec: docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md) using superpowers:executing-plans. Don't commit; give me the git commands and the next prompt at the end.` If time runs short before the interview, Part D is the one to trim.
+- **Live demo redesign, Part D: Compare redesign (2026-12-03).** Frontend only; no new dependency.
+  - **Page order (spec §7.6):** `VsCards` (two `DriverCardSelect`s, round VS badge, neither side offers the other's car; picking writes `drivers`), a full-width `CompareButton` (disabled with its reason; scrolls to `#compare-results`), `RivalriesList`, then inside `#compare-results`: `HeadToHeadCard`, `RaceNumbersCard`, and the five existing cards. A shared link with two cars opens the results directly; `drivers=63,63` reads "Pick two different drivers".
+  - **`utils/rivalries.ts`:** fight for the win, the three closest neighbour gaps, team-mate pairs, then the remaining gaps; each pair once, six rows; team-mate wording wins when a neighbour pair are team-mates. Live reasons say "at lap N" (from the running order).
+  - **`utils/raceNumbers.ts`:** `raceNumbers()` (Finish / "Position at lap N", Places gained, Points (full race only), Best and Median clean lap, Consistency, Pit stops, Laps led; a row is omitted when neither car has it; a DNF shows "DNF", Live "Out") and `headToHead()` (headline, "P1 – P2", gap sentence, "retired on lap N"). Both read through `components/compare/useCompareData.ts` (result in Full race only; pace with `up_to_lap`; progress cut with `cutProgress`).
+  - **Removed:** `DriverPicker` and its tests (only the roster-failure fallback used it; now a Card with the error).
+  - **Verified:** frontend 463 tests, lint, typecheck and build pass; Edge headless screenshots of Compare at 1440 px, light and dark, look right; a fresh Opus review found 0 Critical and 3 Important (rivalries showing the finishing order while the clock is unknown, two retired cars showing no head-to-head, an enabled button while the roster loads), all fixed test-first; 11 minors deferred (see below). **Not judged:** 390 px (headless Edge's minimum window width crops it): look at it by hand.
 
-**Notes for Part D from Part C:**
-- Compare's `DriverPicker` is still used until D1; the Driver page's `DriverCardSelect` is the one to reuse for the VS cards.
-- Compare already sends `up_to_lap` in Live mode (`useComparison(..., cutoff)`); "This race in numbers" (D3) must use the running order at lap N in Live (`resultsAtLap` in `state/cut.ts`) and no points; "Rivalries" (D2) uses `cutProgress`.
-- Cards that give the finish away use `LockedCard` and `useCut()`; fetch nothing while `useCut().locked`.
-- Tests of full-race behaviour render with `view=full` (the fixtures' lap 30 is Live mode by default).
-- Local backend: `python scripts/dev.py up` rebuilds the API image (it must be rebuilt for `up_to_lap`); the deployed API doesn't allow the localhost origin, so check locally.
+## Next: Thursday feedback, then interview prep
+**Before anything else:** commit and push Part D (the owner). The redesign plan (`docs/superpowers/plans/2026-12-03-live-demo-redesign.md`) is finished; run `/code-review` on the whole change if time allows.
 
 **Still-open minors:**
+- **Compare (Part D review):** the Pit stops bar is drawn inverted and a zero value gives a sliver; a missing value still draws a 4% bar; a Live head-to-head gap could read negative if the progress and the running order disagree; DSQ/DNS read "retired"; "after starting N places behind" is the place after lap 1, not the grid; the disabled button's reason isn't linked with `aria-describedby`; the numbers rows don't name the driver for screen readers; the head-to-head score is all in car A's colour; `useCompareData` should take `sessionKey` from `useCut()`; a stale comment in `ComparePage.tsx`; an empty roster loses the "No drivers stored" empty state.
 - **Tests:** `TakeawaysCard.test.tsx` used to flake about once in 3–5 full runs. Part A raised Testing Library's async timeout to 3 s in `tests/setup.ts`: the first `findBy` of a file was timing out at 1 s under the full parallel run. Watch whether the flake is gone.
 - **Smaller behaviour:** the session-cache fingerprint ignores stint and telemetry rows (the 10-minute TTL covers them).
 - **Carried from earlier slices:**

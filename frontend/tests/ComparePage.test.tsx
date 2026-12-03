@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { cloneElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { ReplayStatus } from "../src/api/types";
 import * as fx from "./api-fixtures";
 import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
@@ -23,6 +24,9 @@ const routes: Routes = {
   "/api/sessions/11377": fx.sessionDetail,
   "/api/sessions/11377/state": fx.raceState30,
   "/api/sessions/11377/drivers": fx.drivers,
+  "/api/sessions/11377/results": fx.results,
+  "/api/sessions/11377/pace": fx.pace,
+  "/api/sessions/11377/race-progress": fx.raceProgress,
   "/api/analytics/driver-comparison": fx.comparison,
   "/api/ai/examples": fx.examplesFan,
   "/health": fx.health,
@@ -33,11 +37,145 @@ const PATH = "/compare?drivers=3,63&lap=30";
 const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
 
 describe("Compare page", () => {
-  it("asks for two drivers when only one is chosen", async () => {
+  it("asks for a second driver when only one is chosen, with the button disabled and the reason shown", async () => {
     stubApi(routes);
     renderApp("/compare?drivers=3");
-    expect(await screen.findByRole("heading", { name: "Choose two drivers to compare" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("First driver")).toHaveValue("3"));
+    const button = await screen.findByRole("button", { name: /^Compare/ });
+    expect(button).toBeDisabled();
+    expect(screen.getByText("Pick a second driver to compare.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Laps compared" })).toBeNull();
+  });
+
+  it("writes both picks to the link and names the button after the two drivers", async () => {
+    stubApi(routes);
+    renderApp("/compare", <LocationProbe />);
+    await screen.findAllByRole("option", { name: /^63 / });
+    await userEvent.selectOptions(screen.getByLabelText("First driver"), "63");
+    await userEvent.selectOptions(screen.getByLabelText("Second driver"), "3");
+    expect(screen.getByTestId("location").textContent).toContain("drivers=63,3");
+    expect(screen.getByTestId("location").dataset.nav).toBe("PUSH");
+    const button = await screen.findByRole("button", { name: "Compare Russell and Verstappen" });
+    expect(button).toBeEnabled();
+    expect(screen.getByText("VS")).toBeInTheDocument();
+  });
+
+  it("offers neither side the car the other side has", async () => {
+    stubApi(routes);
+    renderApp("/compare?drivers=63,3");
+    const first = await screen.findByLabelText("First driver");
+    const second = screen.getByLabelText("Second driver");
+    expect(within(first).queryByRole("option", { name: /^3 / })).toBeNull();
+    expect(within(second).queryByRole("option", { name: /^63 / })).toBeNull();
+  });
+
+  it("says to pick two different drivers for a hand-edited link with one car twice", async () => {
+    stubApi(routes);
+    renderApp("/compare?drivers=63,63");
+    expect(await screen.findByText("Pick two different drivers")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Compare/ })).toBeDisabled();
+    expect(screen.queryByRole("heading", { name: "Laps compared" })).toBeNull();
+  });
+
+  it("lists the rivalries of the race and fills both cards from a row", async () => {
+    stubApi(routes);
+    renderApp("/compare?view=full", <LocationProbe />);
+    const heading = await screen.findByRole("heading", { name: "Rivalries in this race" });
+    const list = within(heading.closest("section")!);
+    const row = await list.findByRole("button", { name: /Russell vs Verstappen/ });
+    expect(row).toHaveTextContent("Fight for the win · 0.196 s at the flag");
+    await userEvent.click(row);
+    expect(screen.getByTestId("location").textContent).toContain("drivers=63,3");
+  });
+
+  it("words the rivalries at the lap on screen in Live mode", async () => {
+    stubApi(routes);
+    renderApp("/compare?lap=30");
+    const heading = await screen.findByRole("heading", { name: "Rivalries in this race" });
+    expect(await within(heading.closest("section")!).findByText(/Fight for the lead · 11\.548 s at lap 30/))
+      .toBeInTheDocument();
+  });
+
+  it("shows who finished ahead, the places and the gap", async () => {
+    stubApi(routes);
+    renderApp("/compare?drivers=3,63&view=full");
+    const h2h = await card("Head-to-head");
+    expect(await h2h.findByText("Russell finished ahead")).toBeInTheDocument();
+    expect(h2h.getByText("P2 – P1")).toBeInTheDocument();
+    expect(h2h.getByText("Russell finished 0.196 s ahead of Verstappen.")).toBeInTheDocument();
+  });
+
+  it("sets the two cars against each other in the race numbers, values written out", async () => {
+    stubApi(routes);
+    renderApp("/compare?drivers=63,3&view=full");
+    const numbers = await card("This race in numbers");
+    expect(await numbers.findByText("Finish")).toBeInTheDocument();
+    expect(numbers.getByText("P1")).toBeInTheDocument();
+    expect(numbers.getByText("P2")).toBeInTheDocument();
+    expect(numbers.getByText("1:47.610")).toBeInTheDocument();  // RUS's best clean lap
+    expect(numbers.getByText("Points")).toBeInTheDocument();
+  });
+
+  it("reads the places at the lap on screen in Live mode, with no points", async () => {
+    stubApi(routes);
+    renderApp("/compare?drivers=63,3&lap=30");
+    const numbers = await card("This race in numbers");
+    expect(await numbers.findByText("Position at lap 30")).toBeInTheDocument();
+    expect(numbers.queryByText("Points")).toBeNull();
+    const h2h = await card("Head-to-head");
+    expect(await h2h.findByText("Russell is ahead")).toBeInTheDocument();
+    expect(h2h.getByText(/Russell is 12\.625 s ahead of Verstappen at lap 30\./)).toBeInTheDocument();
+  });
+
+  it("drops a car the session doesn't have when a car is picked", async () => {
+    stubApi(routes);
+    renderApp("/compare?drivers=99", <LocationProbe />);
+    await screen.findAllByRole("option", { name: /^3 / });
+    await userEvent.selectOptions(screen.getByLabelText("First driver"), "3");
+    expect(screen.getByTestId("location")).toHaveTextContent("drivers=3");
+    expect(screen.getByTestId("location")).not.toHaveTextContent("99");
+  });
+
+  it("shows no finishing order in the rivalries while a run's replay clock isn't known yet", async () => {
+    const running = { ...fx.replayStatusRunning, run: { ...fx.replayStatusRunning.run!, session_key: 11377 },
+      replay_clock: null } as ReplayStatus;
+    stubApi({ ...routes, "/api/replay/status": running, "/api/sessions/11377/state": { ...fx.raceState30, lap: 51 } });
+    renderApp("/compare?drivers=3,63");
+    const heading = await screen.findByRole("heading", { name: "Rivalries in this race" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(within(heading.closest("section")!).queryByText(/Fight for the lead/)).toBeNull();
+  });
+
+  it("compares two retired cars instead of saying there is no result", async () => {
+    stubApi({ ...routes, "/api/sessions/11377/drivers": [
+      ...fx.drivers,
+      { driver_number: 23, name_acronym: "ALB", full_name: "Alexander ALBON", broadcast_name: "A ALBON",
+        team_name: "Williams", team_colour: "1868DB", headshot_url: null },
+      { driver_number: 18, name_acronym: "STR", full_name: "Lance STROLL", broadcast_name: "L STROLL",
+        team_name: "Aston Martin", team_colour: "229971", headshot_url: null },
+    ] });
+    renderApp("/compare?drivers=23,18&view=full");
+    const h2h = await card("Head-to-head");
+    expect(await h2h.findByText("Neither finished")).toBeInTheDocument();
+    expect(h2h.getByText(/Albon retired on lap 29\. Stroll retired on lap 7\./)).toBeInTheDocument();
+  });
+
+  it("disables the button with a reason while the driver list loads", async () => {
+    stubApi({ ...routes, "/api/sessions/11377/drivers": () => new Promise(() => {}) });
+    renderApp("/compare?drivers=3,63&view=full");
+    const button = await screen.findByRole("button", { name: /^Compare/ });
+    expect(button).toBeDisabled();
+    expect(screen.getByText("Loading the drivers…")).toBeInTheDocument();
+  });
+
+  it("scrolls the results into view when the button is pressed", async () => {
+    stubApi(routes);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderApp(PATH);
+    await userEvent.click(await screen.findByRole("button", { name: "Compare Verstappen and Russell" }));
+    expect(scroll).toHaveBeenCalled();
+    expect(document.getElementById("compare-results")).not.toBeNull();
   });
 
   it("shows the roster error instead of endless skeletons", async () => {
@@ -59,6 +197,7 @@ describe("Compare page", () => {
     stubApi(routes);
     renderApp("/compare?drivers=99,3");
     expect(await screen.findByText(/Car 99 isn't in this session/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Compare/ })).toBeDisabled();
   });
 
   it("shows the five cards, each with an Ask button", async () => {
