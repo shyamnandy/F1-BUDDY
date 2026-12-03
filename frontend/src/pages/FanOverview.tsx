@@ -1,7 +1,7 @@
 /**
  * Fan overview (phase 8 slice 2A): the story of the race first (takeaways, result), then its moments and the running
  * order at the dashboard's moment, the charts, the highlights, the tyre strategy, the teammates and the sector times.
- * The shell's grid has two columns from lg; each card is a grid item, and the wide charts span both.
+ * The shell's grid has 12 columns from lg; each card takes a third, a half, two thirds or the row (spec §7.1).
  */
 import { GapChart } from "../components/overview/GapChart";
 import { HighlightsCard } from "../components/overview/HighlightsCard";
@@ -12,6 +12,7 @@ import { SectorHeatMap } from "../components/overview/SectorHeatMap";
 import { TakeawaysCard } from "../components/overview/TakeawaysCard";
 import { TeammateBattlesCard } from "../components/overview/TeammateBattlesCard";
 import { TyreStrategyCard } from "../components/overview/TyreStrategyCard";
+import { HighlightedDrivers } from "../components/race/HighlightedDrivers";
 import { RunningOrderCard } from "../components/race/RunningOrderCard";
 import { Cell } from "../components/ui/Cell";
 import { useSessions } from "../hooks/queries";
@@ -26,19 +27,20 @@ export function FanOverview() {
 
   return (
     <>
-      <Cell><TakeawaysCard persona="fan" /></Cell>
-      <Cell><ResultCard /></Cell>
-      <Cell><RaceStoryCard /></Cell>
-      <Cell>
+      <HighlightedDrivers />
+      <Cell span="l" narrow="m"><TakeawaysCard persona="fan" /></Cell>
+      <Cell span="s" narrow="m"><ResultCard /></Cell>
+      <Cell span="s" narrow="s"><RaceStoryCard /></Cell>
+      <Cell span="s" narrow="l">
         <RunningOrderCard state={state.data} loading={loading} error={state.error} selected={drivers}
           onToggleDriver={toggleDriver} />
       </Cell>
-      <Cell wide><PositionChart /></Cell>
-      <Cell><GapChart /></Cell>
-      <Cell><HighlightsCard /></Cell>
-      <Cell wide><TyreStrategyCard /></Cell>
-      <Cell><TeammateBattlesCard /></Cell>
-      <Cell><SectorHeatMap /></Cell>
+      <Cell span="s" narrow="full"><GapChart /></Cell>
+      <Cell span="full"><PositionChart /></Cell>
+      <Cell span="l"><TyreStrategyCard /></Cell>
+      <Cell span="s"><HighlightsCard /></Cell>
+      <Cell span="m"><TeammateBattlesCard /></Cell>
+      <Cell span="m" narrow="full"><SectorHeatMap /></Cell>
     </>
   );
 }

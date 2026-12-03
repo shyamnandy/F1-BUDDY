@@ -24,7 +24,7 @@ interface AskAboutThisProps {
   driver?: string;
   other?: string;  // the second driver of a comparison
   subject?: string;  // what an anomaly question is about
-  drivers?: number[];  // sent instead of the header's drivers
+  drivers?: number[];  // sent instead of the link's drivers
   laps?: number[];  // the laps the question is about, sent with it
 }
 

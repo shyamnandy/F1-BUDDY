@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+
+// The whole app (sidebar, stream strip, race strip, cards) renders in one go; on a loaded machine the first findBy
+// of a file can take longer than the 1 s default while every test file runs at once.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom has no layout engine: give Recharts' ResponsiveContainer something to observe.
 // (Plain assignment, so vi.unstubAllGlobals() never removes it.)

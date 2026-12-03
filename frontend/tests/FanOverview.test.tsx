@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { CARD_ASKS } from "../src/components/assistant/cardAsks";
 import * as fx from "./api-fixtures";
-import { renderApp, sse, stubApi, type Routes } from "./helpers";
+import { LocationProbe, renderApp, sse, stubApi, type Routes } from "./helpers";
 
 const routes: Routes = {
   "/api/sessions": fx.sessions,
@@ -44,11 +44,47 @@ describe("FanOverview", () => {
 
     await screen.findByRole("region", { name: "Key takeaways" });
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
-    const wanted = ["Key takeaways", "Result", "Race story", "Running order", "Positions", "Gap",
-      "Highlights", "Tyre strategy", "Teammate battles", "Sector times"];
+    const wanted = ["Key takeaways", "Result", "Race story", "Running order", "Gap", "Positions",
+      "Tyre strategy", "Highlights", "Teammate battles", "Sector times"];
     const order = wanted.map((w) => headings.findIndex((h) => h.startsWith(w)));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("lays the cards out as a bento grid: rows that mix sizes", async () => {
+    stubApi(routes);
+    renderApp("/?persona=fan");
+    await screen.findByRole("region", { name: "Key takeaways" });
+
+    const span = (title: string) => screen.getByRole("region", { name: title }).closest("main > div");
+    // [card, wide tier (from 64rem of room), narrow tier (42–64rem, e.g. a 1440 px laptop with the assistant)].
+    // Every row sums to 12 in both tiers: no holes.
+    const spans: [string, string, string][] = [
+      ["Key takeaways", "@5xl:col-span-8", "@2xl:col-span-6"], ["Result", "@5xl:col-span-4", "@2xl:col-span-6"],
+      ["Race story", "@5xl:col-span-4", "@2xl:col-span-5"], ["Running order", "@5xl:col-span-4", "@2xl:col-span-7"],
+      ["Gap to the leader", "@5xl:col-span-4", "@2xl:col-span-12"],
+      ["Positions", "col-span-full", "col-span-full"],
+      ["Tyre strategy", "@5xl:col-span-8", "@2xl:col-span-12"], ["Highlights", "@5xl:col-span-4", "@2xl:col-span-6"],
+      ["Teammate battles", "@5xl:col-span-6", "@2xl:col-span-6"], ["Sector times", "@5xl:col-span-6", "@2xl:col-span-12"],
+    ];
+    for (const [title, wide, narrow] of spans) expect(span(title), title).toHaveClass(wide, narrow);
+  });
+
+  it("names the highlighted drivers above the charts and clears them", async () => {
+    stubApi(routes);
+    renderApp("/?persona=fan&drivers=3,63", <LocationProbe />);
+
+    expect(await screen.findByText("Highlighted: VER, RUS")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear the highlighted drivers" }));
+    expect(screen.getByTestId("location")).not.toHaveTextContent("drivers=");
+    expect(screen.queryByText(/^Highlighted:/)).toBeNull();
+  });
+
+  it("never points to a driver menu in the header", async () => {
+    stubApi(routes);
+    renderApp("/?persona=fan");
+    await screen.findByRole("region", { name: "Key takeaways" });
+    expect(document.body).not.toHaveTextContent(/header's driver menu|in the header/);
   });
 
   it("puts an Ask about this button on every card", async () => {

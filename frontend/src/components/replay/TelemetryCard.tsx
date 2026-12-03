@@ -1,9 +1,10 @@
 /**
- * Telemetry (phase 8 remaining pages): speed, RPM, throttle, brake and gear for the header's first driver on the
+ * Telemetry (phase 8 remaining pages): speed, RPM, throttle, brake and gear for the link's first driver on the
  * dashboard's lap, against seconds into the lap. While the dashboard follows a replay run the chart grows with the
  * replay clock.
  */
 import { useMemo } from "react";
+import { Link, useLocation } from "react-router";
 
 import type { Telemetry } from "../../api/types";
 import { useDrivers, useLapTelemetry } from "../../hooks/queries";
@@ -56,6 +57,7 @@ function Traces({ trace, acronym, colour }: { trace: Telemetry; acronym: string;
 export function TelemetryCard() {
   const { sessionKey, state, moment } = useDashboard();
   const { drivers } = useUrlState();
+  const { search } = useLocation();  // the link keeps the race, persona and lap
   const car = drivers[0];
   const roster = useDrivers(sessionKey);
   const driver = roster.data?.find((d) => d.driver_number === car);
@@ -72,7 +74,16 @@ export function TelemetryCard() {
 
   let body;
   if (car === undefined) {
-    body = <EmptyState title="Choose a driver in the header to see their telemetry." />;
+    body = (
+      <EmptyState title={<>
+        Choose a driver on the{" "}
+        <Link to={{ pathname: "/driver", search }}
+          className="font-semibold text-accent-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          Driver page
+        </Link>
+        {" "}to see their telemetry.
+      </>} />
+    );
   } else if (state.isPending) {
     body = <Skeleton className="h-80" label="Loading the telemetry" />;
   } else if (lap === undefined) {

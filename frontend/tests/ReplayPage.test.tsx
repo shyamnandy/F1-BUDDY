@@ -80,7 +80,10 @@ describe("Replay page", () => {
 
   it("asks for a driver when none is chosen", async () => {
     stubApi(routes);
-    renderApp("/replay");
-    expect(await screen.findByText("Choose a driver in the header to see their telemetry.")).toBeInTheDocument();
+    renderApp("/replay?session=11377&lap=30");
+    expect(await screen.findByText(/to see their telemetry\./)).toHaveTextContent(
+      "Choose a driver on the Driver page to see their telemetry.");
+    const link = screen.getByRole("link", { name: "Driver page" });
+    expect(link.getAttribute("href")).toBe("/driver?session=11377&lap=30");
   });
 });

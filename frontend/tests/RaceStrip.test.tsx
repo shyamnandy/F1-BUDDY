@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import type { RaceState, TrackStatus } from "../src/api/types";
 import { RaceStrip } from "../src/components/race/RaceStrip";
@@ -15,16 +15,27 @@ describe("RaceStrip", () => {
     render(<RaceStrip session={fx.sessionDetail} state={fx.raceState30} loading={false} />);
 
     const expected = [
-      "Baku, Azerbaijan", "2026 Race · 26 Sep 2026", "Lap 30 / 51", "Race time 53:55", "Green flag",
-      "YELLOW IN TRACK SECTOR 6", "Air 26.4 °C · Track 42.8 °C · Dry · Wind 1.5 m/s SW", "HISTORICAL REPLAY",
+      "Baku, Azerbaijan", "2026 Race · 26 Sep 2026", "Race clock53:55", "Lap 30 / 51", "Green flag",
+      "YELLOW IN TRACK SECTOR 6", "Air 26.4 °C · Track 42.8 °C · Dry · Wind 1.5 m/s SW",
     ];
     for (const text of expected) expect(strip()).toHaveTextContent(text);
     // In the brief's order, left to right.
     const content = (strip().textContent ?? "").replace(/\s+/g, " ");
     const positions = expected.map((text) => content.indexOf(text));
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(screen.getByTitle("Recorded race data replayed from OpenF1. Not live."))
-      .toHaveTextContent("HISTORICAL REPLAY");
+    // The badge moved to the top bar's status chip.
+    expect(strip()).not.toHaveTextContent("HISTORICAL REPLAY");
+  });
+
+  it("ticks the large clock by the replay speed while it follows a run", () => {
+    vi.useFakeTimers();
+    render(<RaceStrip session={fx.sessionDetail} state={fx.raceState30} loading={false}
+      clock={{ ticking: true, speed: 4 }} />);
+    expect(strip()).toHaveTextContent("Race clock53:55");
+    act(() => { vi.advanceTimersByTime(2000); });
+    const clock = screen.getByText("54:03");
+    expect(clock).toHaveClass("tabular");
+    expect(strip()).not.toHaveTextContent("Race time");
   });
 
   it("names the Safety Car", () => {
@@ -60,15 +71,13 @@ describe("RaceStrip", () => {
     render(<RaceStrip session={fx.sessionDetail} state={justStarted} loading={false} />);
 
     expect(strip()).toHaveTextContent("Lap — / 51");
-    expect(strip()).toHaveTextContent("Race time —");
+    expect(strip()).toHaveTextContent("Race clock00:00");  // Review Focus 4: never NaN:NaN
     expect(strip()).toHaveTextContent("Weather —");
-    expect(strip()).toHaveTextContent("HISTORICAL REPLAY");
   });
 
-  it("shows a skeleton while loading and keeps the replay badge", () => {
+  it("shows a skeleton while loading", () => {
     render(<RaceStrip loading />);
 
     expect(screen.getByRole("status", { name: "Loading the race" })).toBeInTheDocument();
-    expect(strip()).toHaveTextContent("HISTORICAL REPLAY");
   });
 });

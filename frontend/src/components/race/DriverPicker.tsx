@@ -30,7 +30,7 @@ export function DriverPicker({ title, reason, count, selected }: Props) {
   const update = useUpdateSearch();
 
   const toggle = (n: number) => update((p) => {
-    // Same as the header's menu (toggleDriver), but first dropping cars this session doesn't have.
+    // Like toggleDriver, but first dropping cars this session doesn't have.
     const known = drivers.filter((d) => roster.data?.some((r) => r.driver_number === d));
     const next = known.includes(n) ? known.filter((d) => d !== n) : [...known, n].slice(-count);
     if (next.length) p.set("drivers", next.join(","));

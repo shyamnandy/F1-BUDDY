@@ -21,7 +21,7 @@ function SignedInStrip({ expiresAt }: { expiresAt: number }) {
   }, []);
   const minutes = Math.max(1, Math.ceil((expiresAt - now) / 60_000));
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-card-line bg-card px-4 py-2 shadow-card lg:col-span-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-card-line bg-card px-4 py-2 shadow-card col-span-full">
       <p className="tabular text-[14px] text-fg">Signed in · expires in {minutes} min</p>
       <button type="button" onClick={() => signOut()} className={SECONDARY}>Sign out</button>
     </div>
@@ -35,8 +35,8 @@ export function AdminPage() {
     <>
       <SignedInStrip expiresAt={expiresAt} />
       <Cell wide><ReplayControlCard /></Cell>
-      <Cell><DetectionCard /></Cell>
-      <Cell wide><ReplayStatusCard /></Cell>
+      <Cell span="s" narrow="s"><DetectionCard /></Cell>
+      <Cell span="l" narrow="l"><ReplayStatusCard /></Cell>
     </>
   );
 }

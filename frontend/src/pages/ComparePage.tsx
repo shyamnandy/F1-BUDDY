@@ -1,5 +1,5 @@
 /**
- * Driver comparison (phase 8 remaining pages): the header's first two cars, lap against lap. The settings (which laps)
+ * Driver comparison (phase 8 remaining pages): the link's first two cars, lap against lap. The settings (which laps)
  * live in the link: `mode` and `laps`. The persona doesn't change anything here.
  */
 import { useLocation } from "react-router";
@@ -57,11 +57,11 @@ export function ComparePage() {
   }
 
   if (drivers.length < 2 || valid.length < 2) {
-    const reason = drivers.length === 0 ? "Pick two cars here or in the header's driver menu."
+    const reason = drivers.length === 0 ? "Pick two cars to compare."
       : drivers.length === 1 && valid.length === 1 ? "Pick one more car to compare with."
       : valid.length < drivers.length
         ? `Car ${drivers.find((n) => !known(n))} isn't in this session. Pick two cars.`
-        : "Pick two cars here or in the header's driver menu.";
+        : "Pick two cars to compare.";
     return (
       <Cell wide>
         <DriverPicker title="Choose two drivers to compare" reason={reason} count={2} selected={valid} />

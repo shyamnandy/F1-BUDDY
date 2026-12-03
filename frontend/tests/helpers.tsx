@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { vi } from "vitest";
 
 import App from "../src/App";
+import { useUrlState } from "../src/state/urlState";
 
 /** A fixture (answered as JSON with 200), or a function that builds the Response from the posted body and URL. */
 export type Answer = unknown | ((body: unknown, url: URL) => Promise<Response>);
@@ -60,6 +61,18 @@ export function LocationProbe() {
   const location = useLocation();
   const navigation = useNavigationType();
   return <output data-testid="location" data-nav={navigation}>{location.search}</output>;
+}
+
+/** Changes the session the way a link would (the top bar has no session picker; the URL parameter stays). */
+export function SessionSwitch({ to }: { to: number }) {
+  const { setSession } = useUrlState();
+  return <button type="button" onClick={() => setSession(to)}>{`Session ${to}`}</button>;
+}
+
+/** Adds or removes a driver from the link's selection, as the pages' own pickers do. */
+export function DriverToggle({ driver }: { driver: number }) {
+  const { toggleDriver } = useUrlState();
+  return <button type="button" onClick={() => toggleDriver(driver)}>{`Toggle driver ${driver}`}</button>;
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";

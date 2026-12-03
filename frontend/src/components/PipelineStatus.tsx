@@ -5,7 +5,7 @@ import { formatCount } from "../utils/format";
 export type Tone = "good" | "bad" | "neutral";
 
 // Status colours mark the dot only: the words carry the meaning and stay in text-fg for contrast.
-const DOT: Record<Tone, string> = { good: "bg-green", bad: "bg-red", neutral: "bg-muted" };
+export const DOT: Record<Tone, string> = { good: "bg-green", bad: "bg-red", neutral: "bg-muted" };
 
 export function Row({ label, value, tone }: { label: string; value: string; tone: Tone }) {
   return (

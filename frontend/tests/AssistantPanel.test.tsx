@@ -6,7 +6,7 @@ import type { AiAnswer, AiExamples } from "../src/api/types";
 import { AnswerView } from "../src/components/assistant/AnswerView";
 import { pageOf, type Turn } from "../src/state/assistant";
 import * as fx from "./api-fixtures";
-import { renderApp, sse, stubApi, type Routes } from "./helpers";
+import { renderApp, SessionSwitch, sse, stubApi, type Routes } from "./helpers";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -57,7 +57,7 @@ function stubWidth(docked: boolean) {
 async function dockedPanel(extra: Routes = {}) {
   stubWidth(true);
   const api = stubApi({ ...routes, ...extra });
-  renderApp("/?drivers=3");
+  renderApp("/?drivers=3", <SessionSwitch to={9158} />);
   const panel = await screen.findByRole("complementary", { name: "Assistant" });
   await within(panel).findByText("Asking about: 2026 Baku Race · lap 30 · VER");
   const box = within(panel).getByRole("textbox", { name: "Ask about this race" });
@@ -79,7 +79,7 @@ const twoRaces: Routes = {
 };
 
 async function switchToOlderRace(panel: HTMLElement) {
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Session" }), "9158");
+  await userEvent.click(screen.getByRole("button", { name: "Session 9158" }));
   await within(panel).findByText(/^Asking about: 2025 Baku Race/);
 }
 
@@ -402,12 +402,25 @@ data: ${JSON.stringify(data)}
     expect(badge).toHaveAttribute("title", "Recorded race data replayed from OpenF1. Not live.");
   });
 
-  it("leaves the badge to the strip beside it when docked", async () => {
+  it("runs the full height of the window when docked, with its own scroll and the question box pinned", async () => {
+    const { panel, box } = await dockedPanel();
+
+    expect(panel).toHaveClass("xl:sticky", "xl:top-0", "xl:h-screen");
+    const scroller = panel.querySelector(".overflow-y-auto");
+    expect(scroller).not.toBeNull();
+    expect(scroller?.contains(box)).toBe(false);  // the composer stays outside the scrolling conversation
+  });
+
+  it("carries no Gemini free-tier notice", async () => {
+    await dockedPanel();
+    expect(screen.queryByText(/Google's Gemini API free tier/)).toBeNull();
+  });
+
+  it("leaves the honesty line to the top bar's status chip beside it when docked", async () => {
     const { panel } = await dockedPanel();
 
     expect(within(panel).queryByText("HISTORICAL REPLAY")).toBeNull();
-    expect(within(screen.getByRole("region", { name: "Race at this moment" })).getByText("HISTORICAL REPLAY"))
-      .toBeVisible();
+    expect(screen.getByTestId("status-chip")).toBeVisible();
   });
 });
 

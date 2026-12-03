@@ -1,7 +1,7 @@
 /**
- * Race Engineer overview (spec §5.3, §13 Overview): the numbers behind the race first (takeaways, data summary, race
- * pace), then the race at the dashboard's moment (running order, the header's first driver's speed trace), and what
- * detection found and how far the data can be trusted.
+ * Race Engineer overview (spec §5.3, §13 Overview; bento spans per the live demo redesign §7.1): the data summary,
+ * race pace beside how far the data can be trusted, what detection found beside the takeaways, then the race at the
+ * dashboard's moment (running order, the link's first driver's speed trace).
  */
 import type { Driver, RaceState } from "../api/types";
 import { AskAboutThis } from "../components/assistant/AskAboutThis";
@@ -11,6 +11,7 @@ import { PaceTable } from "../components/engineer/PaceTable";
 import { StrongestAnomalies } from "../components/engineer/StrongestAnomalies";
 import { TakeawaysCard } from "../components/overview/TakeawaysCard";
 import { missedLap } from "../components/race/missedLap";
+import { HighlightedDrivers } from "../components/race/HighlightedDrivers";
 import { RunningOrderCard } from "../components/race/RunningOrderCard";
 import { SpeedChart } from "../components/SpeedChart";
 import { Card } from "../components/ui/Card";
@@ -55,7 +56,7 @@ function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTrace
 
   let body;
   if (!driver) {
-    body = <EmptyState title="Choose a driver in the header to see their speed trace at this lap." />;
+    body = <EmptyState title="Pick a car in the running order to see their speed trace at this lap." />;
   } else if (loading) {
     body = <Skeleton className="h-80" label="Loading the speed trace" />;
   } else if (lap === undefined) {
@@ -90,20 +91,21 @@ export function EngineerOverview() {
 
   return (
     <>
-      <Cell><TakeawaysCard persona="engineer" /></Cell>
-      <Cell><KpiCard /></Cell>
-      <Cell wide><PaceTable /></Cell>
-      <Cell>
+      <HighlightedDrivers />
+      <Cell span="full"><KpiCard /></Cell>
+      <Cell span="l"><PaceTable /></Cell>
+      <Cell span="s" narrow="s"><DataTrustCard /></Cell>
+      <Cell span="m" narrow="l"><StrongestAnomalies /></Cell>
+      <Cell span="m"><TakeawaysCard persona="engineer" /></Cell>
+      <Cell span="m">
         <RunningOrderCard state={state.data} loading={loading} error={state.error} selected={drivers}
           onToggleDriver={toggleDriver} />
       </Cell>
-      {/* With two drivers chosen, the trace follows the first. The right column stacks from the top, so a card
-          with little to say (no driver chosen yet) isn't stretched to the running order's height. */}
-      <div className="grid min-w-0 content-start gap-4">
+      {/* With two drivers chosen, the trace follows the first. Its own height: with no driver chosen yet it has
+          little to say and shouldn't stretch to the running order's height. */}
+      <Cell span="m" narrow="full" fit>
         <SpeedTraceCard sessionKey={sessionKey} driverNumber={drivers[0]} state={state.data} loading={loading} />
-        <StrongestAnomalies />
-        <DataTrustCard />
-      </div>
+      </Cell>
     </>
   );
 }

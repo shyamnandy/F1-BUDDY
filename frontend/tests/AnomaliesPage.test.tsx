@@ -20,7 +20,7 @@ const baseRoutes: Routes = {
 const routes: Routes = { ...baseRoutes, "/api/anomalies": fx.anomalyList };
 
 const run = fx.anomalyList.latest_run!;
-const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
+const card = async (name: string) => within((await screen.findByRole("heading", { level: 2, name })).closest("section")!);
 
 describe("Anomalies page", () => {
   afterEach(() => { vi.useRealTimers(); });
@@ -154,7 +154,11 @@ describe("Anomalies page", () => {
     let calls = 0;
     stubApi({
       ...routes,
-      "/api/anomalies": () => {
+      "/api/anomalies": (_body: unknown, url: URL) => {
+        // The stream strip's own request (the latest run only) doesn't count: the page's list is under test.
+        if (url.searchParams.get("limit") === "1") {
+          return Promise.resolve(new Response(JSON.stringify(fx.anomalyList), { status: 200 }));
+        }
         calls += 1;
         return calls === 1
           ? Promise.resolve(new Response(JSON.stringify(

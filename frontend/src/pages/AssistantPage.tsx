@@ -27,7 +27,7 @@ export function AssistantPage() {
   const view = selected ? traceView(selected) : null;
 
   return (
-    <div className="grid min-w-0 content-start gap-4 lg:col-span-2 xl:grid-cols-[minmax(0,1fr)_420px]">
+    <div className="grid min-w-0 content-start gap-4 col-span-full xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0 space-y-4">
         <Card title="Race assistant" className="mx-auto w-full max-w-3xl">
           <div className="-mt-2 mb-3 border-b border-line pb-3">

@@ -11,9 +11,6 @@ import { RING, TEXT_BUTTON } from "./styles";
 
 const MAX_CHARS = 500;
 const COUNT_ABOVE = 400;
-const FREE_TIER_NOTICE = "Questions are sent to Google's Gemini API free tier, and Google may use them to improve "
-  + "its products. Don't enter personal information.";
-
 const BOX = "block max-h-40 min-h-11 w-full resize-none bg-transparent px-3.5 pt-2.5 text-[15px] leading-snug "
   + "text-fg field-sizing-content placeholder:text-muted focus:outline-none";
 const SEND = "min-h-9 rounded-full bg-accent-fill px-4 text-[13px] font-semibold text-white transition "
@@ -73,8 +70,7 @@ export function Composer({ boxRef, className = "shrink-0 border-t border-line px
           <button type="submit" disabled={!canSend} className={SEND}>Send</button>
         </div>
       </div>
-      <div className="mt-2 flex items-start justify-between gap-3">
-        <p className="text-[12px] leading-snug text-muted">{FREE_TIER_NOTICE}</p>
+      <div className="mt-2 flex items-start justify-end gap-3 empty:hidden">
         {turns.length > 0 && (
           <button type="button" className={`${TEXT_BUTTON} -mt-2 whitespace-nowrap`}
             onClick={() => { clear(); own.current?.focus(); }}>

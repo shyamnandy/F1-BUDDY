@@ -2,10 +2,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { NAV } from "../src/components/layout/nav";
 import { SETTLE_MS } from "../src/components/race/LapSlider";
+import { ASSISTANT_PANEL_ID } from "../src/state/assistant";
 import * as fx from "./api-fixtures";
-import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
+import { LocationProbe, renderApp, SessionSwitch, stubApi, type Routes } from "./helpers";
 
 const routes: Routes = {
   "/api/sessions": fx.sessions,
@@ -27,16 +27,28 @@ const location = () => screen.getByTestId("location");
 const strip = () => screen.getByRole("region", { name: "Race at this moment" });
 
 describe("the shell", () => {
-  it("lists the sessions and picks the newest", async () => {
+  it("picks the newest session without a session picker or a driver menu", async () => {
     stubApi({ ...routes, "/api/sessions": twoSessions });
     renderApp();
 
-    const picker = await screen.findByRole("combobox", { name: "Session" });
-    expect(await within(picker).findByRole("option", { name: "2026 Baku · Race" })).toBeInTheDocument();
-    expect(within(picker).getByRole("option", { name: "2025 Baku · Race" })).toBeInTheDocument();
-    expect(picker).toHaveValue("11377");
     await waitFor(() => expect(strip()).toHaveTextContent("Lap 30 / 51"));
     expect(strip()).toHaveTextContent("Baku, Azerbaijan");
+    expect(screen.queryByRole("combobox", { name: "Session" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Add driver" })).toBeNull();
+  });
+
+  it("heads the page with its title and keeps the assistant in its own column beside it", async () => {
+    stubApi(routes);
+    const { container } = renderApp("/?session=11377");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Race overview" })).toBeInTheDocument();
+    expect(screen.getByText("The race at the current lap")).toBeInTheDocument();
+    const panel = document.getElementById(ASSISTANT_PANEL_ID);
+    const main = container.querySelector("main");
+    expect(panel).not.toBeNull();
+    // The assistant is a column of the shell's grid, not an item inside the main column.
+    expect(main?.contains(panel)).toBe(false);
+    expect(panel?.parentElement).toBe(main?.closest("[data-shell]"));
   });
 
   it("never shows the last session's race as the newly chosen one", async () => {
@@ -47,10 +59,10 @@ describe("the shell", () => {
       "/api/sessions/9158": { ...fx.sessionDetail, ...older, periods: [] },
       "/api/sessions/9158/state": () => new Promise<Response>(() => {}),
     });
-    renderApp("/", <LocationProbe />);
+    renderApp("/", <><LocationProbe /><SessionSwitch to={9158} /></>);
     await waitFor(() => expect(strip()).toHaveTextContent("Lap 30 / 51"));
 
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Session" }), "9158");
+    await userEvent.click(screen.getByRole("button", { name: "Session 9158" }));
 
     expect(location()).toHaveTextContent("session=9158");
     expect(await within(strip()).findByRole("status", { name: "Loading the race" })).toBeInTheDocument();
@@ -69,31 +81,6 @@ describe("the shell", () => {
     await userEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeInTheDocument();
-  });
-
-  it("adds up to two drivers as chips and removes them", async () => {
-    const piastri = {
-      driver_number: 81, name_acronym: "PIA", full_name: "Oscar PIASTRI", broadcast_name: "O PIASTRI",
-      team_name: "McLaren", team_colour: "F47600", headshot_url: null,
-    };
-    stubApi({ ...routes, "/api/sessions/11377/drivers": [...fx.drivers, piastri] });
-    renderApp("/", <LocationProbe />);
-
-    const add = await screen.findByRole("combobox", { name: "Add driver" });
-    await within(add).findByRole("option", { name: /VER/ });
-    await userEvent.selectOptions(add, "3");
-    expect(await screen.findByRole("button", { name: "Remove VER" })).toBeInTheDocument();
-    await userEvent.selectOptions(add, "63");
-    await userEvent.selectOptions(add, "81");
-
-    // A third driver replaces the oldest: two at most.
-    expect(location()).toHaveTextContent("drivers=63,81");
-    expect(screen.queryByRole("button", { name: "Remove VER" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Remove RUS" })).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Remove PIA" }));
-    expect(location()).toHaveTextContent("drivers=63");
-    expect(screen.queryByRole("button", { name: "Remove PIA" })).toBeNull();
   });
 
   it("asks for the state at the lap the slider moves to", async () => {
@@ -155,24 +142,31 @@ describe("the shell", () => {
     expect(await screen.findByText("Following the replay clock")).toBeInTheDocument();
   });
 
+  it("stops the race clock at the chequered flag while the replay plays on", async () => {
+    // Review: after the flag the followed state's race time keeps growing (telemetry runs on for minutes).
+    const running = {
+      ...fx.replayStatus, run: { ...fx.replayStatus.run, status: "RUNNING", effective_speed: 4 },
+      replay_clock: "2026-09-26T12:48:00Z",
+    };
+    const finalLap = { ...fx.raceState30, lap: 51, race_time_s: 5882.4 };  // 98:02 at the flag
+    stubApi({
+      ...routes,
+      "/api/replay/status": running,
+      "/api/sessions/11377/state": (_body: unknown, url: URL) => Promise.resolve(new Response(JSON.stringify(
+        url.searchParams.get("lap") === "51" ? finalLap : { ...finalLap, race_time_s: 6287.9 }), { status: 200 })),
+    });
+    renderApp("/");
+
+    await waitFor(() => expect(strip()).toHaveTextContent("Race clock98:02"));
+    expect(strip()).not.toHaveTextContent("104:47");
+  });
+
   it("shows the API's error message when a request fails", async () => {
     stubApi({ ...routes, "/api/sessions": undefined });
     renderApp();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not found.");
-    expect(screen.getByText("HISTORICAL REPLAY")).toBeInTheDocument();  // the honesty badge never goes away
-  });
-
-  it("lists the pages in a row of their own and keeps the race in every link", async () => {
-    stubApi(routes);
-    renderApp("/?session=11377&drivers=3,63");
-
-    const nav = await screen.findByRole("navigation", { name: "Pages" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(NAV.map((item) => item.label));
-    for (const link of links) {
-      expect(link.getAttribute("href")).toContain("session=11377&drivers=3,63");
-    }
-    expect(nav.className).toContain("overflow-x-auto");
+    // The status chip (the honesty line) never goes away: without a race it says the replay isn't live.
+    expect(screen.getByTestId("status-chip")).toHaveTextContent("Historical replay");
   });
 });

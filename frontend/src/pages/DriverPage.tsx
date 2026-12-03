@@ -1,6 +1,7 @@
 /**
- * Driver page (phase 8 remaining pages): one car's race. Its summary, lap times, laps, stints and, for the lap the
- * dashboard is on, the lap in detail. The car is the header's first driver; the persona doesn't change anything here.
+ * Driver page (phase 8 remaining pages; live demo redesign §7.5): one car's race. A driver card at the top picks the
+ * car (the link's first driver); then its summary, lap times, laps, stints and, for the lap the dashboard is on, the
+ * lap in detail. The persona doesn't change anything here.
  */
 import { Link, useLocation } from "react-router";
 
@@ -9,32 +10,40 @@ import { DriverStintsCard } from "../components/driver/DriverStintsCard";
 import { DriverSummaryCard } from "../components/driver/DriverSummaryCard";
 import { LapAnalysisCard } from "../components/driver/LapAnalysisCard";
 import { LapTimesChart } from "../components/driver/LapTimesChart";
-import { DriverPicker } from "../components/race/DriverPicker";
+import { DriverCardSelect } from "../components/race/DriverCardSelect";
 import { Cell } from "../components/ui/Cell";
+import { ErrorState, retryFor } from "../components/ui/ErrorState";
 import { useDrivers } from "../hooks/queries";
 import { useDashboard } from "../state/dashboard";
-import { useUrlState } from "../state/urlState";
+import { useUpdateSearch, useUrlState } from "../state/urlState";
 
 export function DriverPage() {
   const { sessionKey, state, moment } = useDashboard();
   const { drivers } = useUrlState();
+  const update = useUpdateSearch();
   const { search } = useLocation();
   const roster = useDrivers(sessionKey);
   const car = drivers[0];
   const driver = roster.data?.find((d) => d.driver_number === car);
 
-  if (car === undefined) {
+  // The chosen car becomes the link's first driver; a second one (for Compare) stays.
+  const choose = (n: number) => update((p) => {
+    p.set("drivers", [n, ...drivers.slice(1).filter((d) => d !== n)].slice(0, 2).join(","));
+  }, { replace: false });
+
+  const picker = roster.isError && !roster.data
+    ? <ErrorState error={roster.error} onRetry={retryFor(roster)} />
+    : <DriverCardSelect roster={roster.data ?? []} value={driver ? car : undefined} onChange={choose} label="Driver" />;
+
+  if (car === undefined || (roster.data && !driver)) {
     return (
-      <Cell wide>
-        <DriverPicker title="Choose a driver" reason="Pick a car here or in the header's driver menu." count={1} selected={[]} />
-      </Cell>
-    );
-  }
-  if (roster.data && !driver) {
-    return (
-      <Cell wide>
-        <DriverPicker title="Choose a driver" reason={`Car ${car} isn't in this session. Pick another.`} count={1}
-          selected={[]} />
+      <Cell span="m" fit>
+        <div className="grid gap-2">
+          {picker}
+          <p className="text-[13px] text-muted">
+            {car === undefined ? "Pick a car to see its race." : `Car ${car} isn't in this session. Pick another.`}
+          </p>
+        </div>
       </Cell>
     );
   }
@@ -47,7 +56,7 @@ export function DriverPage() {
   return (
     <>
       {drivers[1] !== undefined && (
-        <p className="text-[13px] text-muted lg:col-span-2">
+        <p className="text-[13px] text-muted col-span-full">
           <Link to={{ pathname: "/compare", search }}
             className="font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Compare with {other?.name_acronym ?? drivers[1]}
@@ -55,10 +64,11 @@ export function DriverPage() {
           {" "}to see where the two cars gained and lost time.
         </p>
       )}
-      <Cell wide><DriverSummaryCard {...props} /></Cell>
+      <Cell span="s" narrow="s">{picker}</Cell>
+      <Cell span="l" narrow="l"><DriverSummaryCard {...props} /></Cell>
       <Cell wide><LapTimesChart {...props} lap={lap} onPick={moment.setLap} /></Cell>
-      <Cell><DriverLapsCard {...props} lap={lap} onPick={moment.setLap} /></Cell>
-      <Cell fit><DriverStintsCard {...props} /></Cell>
+      <Cell span="m"><DriverLapsCard {...props} lap={lap} onPick={moment.setLap} /></Cell>
+      <Cell span="m" fit><DriverStintsCard {...props} /></Cell>
       <Cell wide><LapAnalysisCard {...props} lap={lap} stateError={state.error} /></Cell>
     </>
   );

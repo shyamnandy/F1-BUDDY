@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { RaceState } from "../src/api/types";
 import * as fx from "./api-fixtures";
-import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
+import { DriverToggle, LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
 const json = (body: unknown) =>
   Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }));
@@ -30,7 +30,7 @@ const allRoutes: Routes = {
   "/api/anomalies": fx.anomalyList,
 };
 
-const NO_DRIVER = "Choose a driver in the header to see their speed trace at this lap.";
+const NO_DRIVER = "Pick a car in the running order to see their speed trace at this lap.";
 
 describe("Overview page", () => {
   it("shows the fan overview by default and the engineer overview when switched", async () => {
@@ -137,11 +137,11 @@ describe("Overview page", () => {
       "/api/telemetry": (_body: unknown, url: URL) =>
         url.searchParams.get("driver_number") === "3" ? json(fx.telemetry) : never(),
     });
-    renderApp("/?persona=engineer&drivers=3,63");
+    renderApp("/?persona=engineer&drivers=3,63", <DriverToggle driver={3} />);
     expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
 
     // Removing VER makes RUS the first driver; VER's trace must not stand in for his.
-    await userEvent.click(screen.getByRole("button", { name: "Remove VER" }));
+    await userEvent.click(screen.getByRole("button", { name: "Toggle driver 3" }));
 
     await waitFor(() => expect(calls).toContain("/api/telemetry?session_key=11377&driver_number=63&lap_number=30"));
     expect(screen.getByRole("status", { name: "Loading the speed trace" })).toBeInTheDocument();

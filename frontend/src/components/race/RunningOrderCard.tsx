@@ -1,7 +1,7 @@
 /**
  * The running order at the dashboard's moment (spec §5.3, §13 Overview): position, team colour, tyre and its age,
  * stops and the gap to the leader, ranked from summed lap times (hence the derived badge). A driver's button adds
- * them to the header's selection, which the other cards follow; "Ask about this" asks the assistant to explain it.
+ * them to the link's selection, which the other cards follow; "Ask about this" asks the assistant to explain it.
  */
 import type { OrderEntry, RaceState } from "../../api/types";
 import { formatGap, formatLapTime, teamColour } from "../../utils/format";

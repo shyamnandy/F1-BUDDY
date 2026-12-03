@@ -1,21 +1,24 @@
 /**
- * The frame every page sits in (spec §5.3, §5.4, §8): the header, the waking banner, the race strip and the lap
- * slider, then the page's cards in two columns, with the docked assistant on the right from xl (a drawer or a
- * full-screen sheet below it, which makes the rest of the frame inert while open).
+ * The frame every page sits in (spec §7.1): three full-height columns from xl — the sidebar, the middle column and
+ * the docked assistant — with the sidebar and the assistant staying put while the middle scrolls. At lg the sidebar
+ * is a 72 px rail and the assistant a drawer; below lg the sidebar is a drawer too. The middle column holds the top
+ * bar, the waking banner, the stream strip, the race strip and the lap slider, then the page's cards on a 12-column
+ * grid sized by the column's own width (see Cell). While the assistant is open as a drawer or sheet (or the menu drawer is open), the rest of the frame is inert.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
 
-import { useSessions } from "../../hooks/queries";
+import { useRaceState, useReplayStatus, useSessions } from "../../hooks/queries";
 import { useSlow } from "../../hooks/useSlow";
 import { useAssistantModal } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { LapSlider } from "../race/LapSlider";
 import { RaceStrip } from "../race/RaceStrip";
+import { StreamStrip } from "../stream/StreamStrip";
 import { ErrorState, retryFor } from "../ui/ErrorState";
 import { WakingBanner } from "../ui/WakingBanner";
 import { Header } from "./Header";
-
-const FRAME = "mx-auto max-w-[1600px] px-4 sm:px-6";
+import { Sidebar } from "./Sidebar";
 
 export function AppShell({ children, assistant }: { children: ReactNode; assistant?: ReactNode }) {
   const sessions = useSessions();
@@ -29,43 +32,61 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
   const totalLaps = state.data?.total_laps || session.data?.laps || 0;
   // While the assistant is open as a drawer or sheet, the page behind it can't be focused, clicked or read.
   const modal = useAssistantModal();
+  // The clock ticks while the replay plays and the dashboard follows it. It stops at the race's final time: the
+  // state at the last lap (asked for once, only during a run; after the flag the followed race time keeps growing).
+  const run = useReplayStatus().data?.run;
+  const race = state.data;
+  const finalLap = useRaceState(moment.runActive && totalLaps > 0 ? sessionKey : undefined, { lap: totalLaps });
+  const end = finalLap.data?.session_key === sessionKey ? finalLap.data?.race_time_s ?? undefined : undefined;
+  const finished = race !== undefined && race.total_laps > 0 && race.lap >= race.total_laps;
+  const clock = {
+    ticking: run?.status === "RUNNING" && moment.following && !finished,
+    speed: run?.effective_speed ?? 1,
+    endSeconds: end,
+  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  // The stream strip is the dashboard's: Admin has its own pipeline card, and the assistant's page is a conversation.
+  const { pathname } = useLocation();
+  const stream = pathname !== "/admin" && pathname !== "/assistant";
+
+  const columns = assistant
+    ? "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)_400px]"
+    : "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]";
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
-      <div inert={modal}>
-        <Header sessionKey={sessionKey} />
-        <div className="border-b border-line bg-strip">
-          <div className={FRAME}>
-            <div className="pt-3 empty:hidden">
-              <WakingBanner show={waking} />
-            </div>
-            <RaceStrip session={session.data} state={state.data} loading={loading} />
-            {totalLaps > 0 && (
-              <LapSlider
-                totalLaps={totalLaps}
-                periods={session.data?.periods ?? []}
-                lap={moment.lap ?? state.data?.lap}
-                following={moment.following}
-                runActive={moment.runActive}
-                onChange={moment.setLap}
-                onFollow={moment.follow}
-              />
-            )}
-          </div>
+    <div data-shell className={`min-h-screen bg-bg text-fg lg:grid ${columns}`}>
+      <div inert={modal} className="min-w-0">
+        <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      </div>
+      <div inert={modal || menuOpen} className="@container min-w-0 px-4 pb-6 sm:px-6">
+        <Header onMenu={() => setMenuOpen(true)} />
+        <div className="pt-2 empty:hidden">
+          <WakingBanner show={waking} />
+        </div>
+        {stream && <StreamStrip />}
+        <div className="mt-3 rounded-xl border border-line bg-strip px-4">
+          <RaceStrip session={session.data} state={state.data} loading={loading} clock={clock} />
+          {totalLaps > 0 && (
+            <LapSlider
+              totalLaps={totalLaps}
+              periods={session.data?.periods ?? []}
+              lap={moment.lap ?? state.data?.lap}
+              following={moment.following}
+              runActive={moment.runActive}
+              onChange={moment.setLap}
+              onFollow={moment.follow}
+            />
+          )}
         </div>
         {failed && (
-          <div className={`${FRAME} pt-4`}>
+          <div className="pt-4">
             <ErrorState error={failed.error} onRetry={retryFor(failed)} />
           </div>
         )}
+        <main className="grid min-w-0 content-start gap-4 pt-4 @2xl:grid-cols-12">{children}</main>
       </div>
-      <main
-        className={`${FRAME} grid gap-4 py-4 ${assistant ? "xl:grid-cols-[minmax(0,1fr)_380px]" : ""}`}
-      >
-        <div inert={modal} className="grid min-w-0 content-start gap-4 lg:grid-cols-2">{children}</div>
-        {/* The panel places itself: a grid item from xl, fixed (out of the grid) as a drawer or sheet below it. */}
-        {assistant}
-      </main>
+      {/* The panel places itself: the third column from xl, fixed (out of the grid) as a drawer or sheet below. */}
+      {assistant}
     </div>
   );
 }

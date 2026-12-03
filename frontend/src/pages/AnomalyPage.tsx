@@ -14,7 +14,7 @@ export function AnomalyPage() {
   const gone = anomaly.error instanceof ApiError && anomaly.error.status === 404;
   return (
     <>
-      <p className="lg:col-span-2">
+      <p className="col-span-full">
         <Link to={{ pathname: "/anomalies", search }}
           className="inline-flex min-h-10 items-center text-[14px] font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           All anomalies

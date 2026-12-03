@@ -1,6 +1,6 @@
-# Handoff: Phase 8 after the explainer split
+# Handoff: live demo redesign, Part A (frame) done
 
-Updated: 2026-12-03 (Thu), after the explainer split slice. Written so a fresh Claude Code chat can continue without the earlier conversation.
+Updated: 2026-12-03 (Thu), after Part A of the live demo redesign. Written so a fresh Claude Code chat can continue without the earlier conversation.
 Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the work stands.
 
 ## Hard rules (owner)
@@ -120,11 +120,38 @@ Memory (`MEMORY.md`) holds the owner's standing rules; this file holds where the
   - To make the explainer read as an architecture page, two interview-flavoured eyebrows became neutral: "Good interview material" → "Lessons", and "Say these before they do" → "Known limits". The now-unused pitch and Q&A CSS was removed from the explainer.
   - To update either page from a new chat: read the artifact URL first, edit the file, then publish with that `url`.
 
-## Next: the owner's feedback (Thursday)
-The whole UI exists. Collect the owner's change list and fix it. Keep the assistant first if time runs short.
+- **Live demo redesign, Part A: the frame (2026-12-03).** Spec: `docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md`. Plan: `docs/superpowers/plans/2026-12-03-live-demo-redesign.md` (Parts A–D, one chat each). Ledger with every ruling: `.superpowers/sdd/2026-12-03-live-demo-redesign/progress.md`. Frontend only; no backend change, no new dependency.
+  - **Sidebar** (`components/layout/Sidebar.tsx`, `Logo.tsx`, `icons.tsx`, `nav.ts`):
+    - our own logo (an accent tile with a speed trace and a live dot, also the favicon) and "F1 Buddy";
+    - page links with icons, Admin at the bottom; 232 px from xl, a 72 px icon rail at lg, and a drawer below lg (menu button, Escape, backdrop, focus back to the button);
+    - the page title and subtitle come from `pageMeta()` in `nav.ts`. The tab title is "F1 Buddy".
+  - **Top bar** (`Header.tsx`): page title, subtitle and the **status chip** (`StatusChip.tsx`: "Live replay · Baku 2026 · Lap N/T", "Replay paused", "Historical replay", "Race finished" at the last lap). The chip replaces the HISTORICAL REPLAY badge in the race strip. The session select and the driver menu with chips are gone (the `session` and `drivers` URL parameters still work).
+  - **Stream strip** (`components/stream/StreamStrip.tsx`, `utils/streamRates.ts`): Producer, Kafka, Processed and Analysis tiles from `/api/replay/status`, the dashboard lap and the latest detection run. Rates come from two polls; a counter reset restarts the history, so idle and reset show "—". Hidden on Admin and the full-page assistant.
+  - **Race clock** (`utils/raceClock.ts`, `hooks/useRaceClock.ts`): a large `MM:SS` in the race strip. It ticks by the replay speed while following a run, resyncs at each poll (holds for up to 2 s of drift, otherwise snaps), freezes when paused or scrubbing, and stops at the last lap.
+  - **Assistant column:** from xl it is the full-height right column with its own scroll and the composer pinned. The Gemini free-tier notice is gone.
+  - **Bento grid:** `Cell span="s|m|l|full"`. The spans follow the middle column's own width (container queries): thirds and two-thirds need about 1024 px of card room. At 1440 px with the sidebar and the assistant they become halves and full rows, because thirds broke the Result podium and Highlights at about 245 px.
+  - **Driver choice:** the Driver page has a driver card at the top (`DriverCardSelect`, reused by Compare in Part D). The overviews show "Highlighted: VER, RUS" with a Clear button. No copy says "header" any more.
+  - **Bento tiers:** `Cell` takes `narrow` for the 42–64rem tier (s 5, m 6, l 7, full 12), and each page sets it so every row adds up to 12 at a 1440 px laptop. The race clock has its own component inside RaceStrip, so its once-a-second tick doesn't re-render the frame.
+  - **Verified:**
+    - frontend 49 files and 383 tests pass; lint, typecheck and build are clean;
+    - a browser check on the local stack (Edge via Playwright: 1440 light, dark, engineer and driver; 900; 390 with the drawer open) had 0 console errors. Ask buttons were never pressed;
+    - a fresh Opus final review found 1 Critical and 4 Important issues, and 4 of its minors were raised to Important. All are fixed, each with a test that failed first:
+      - the race clock counted up before lights-out, ran past the flag, and stepped backwards at 4×. It now runs on wall time from each server value: it holds within 2 real seconds, stops 4 s past a stalled feed, freezes on pause, and caps at the `/state?lap=T` time, which is fetched only during a run;
+      - holes in the 1440 bento rows;
+      - drawer focus (a Safari fallback to the menu button);
+      - stale Kafka lag shown while the consumer is down;
+      - "Lap 0/51" in the chip before lights-out;
+      - the team colour below 3:1 on the tinted driver card;
+      - a Replay page with no way to pick a driver.
+    - The deferred minors are in the ledger ("Final: minor (deferred)").
+
+## Next: live demo redesign Part B (Live mode backend)
+Start a new chat with: `Execute Part B of docs/superpowers/plans/2026-12-03-live-demo-redesign.md (spec: docs/superpowers/specs/2026-12-03-live-demo-redesign-design.md) using superpowers:executing-plans. Don't commit; give me the git commands and the next prompt at the end.` Docker Desktop must be running for the backend tests. After that: Part C (Live mode frontend; Part B must be pushed and deployed on Render first), then Part D (Compare). If time runs short before the interview, Part D is the one to trim.
+
+**Before Part B:** commit and push Part A (the owner), then check https://f1-buddy.vercel.app at a laptop width: the sidebar, the stream strip (it shows "Idle" until a replay runs from Admin), the clock, and the full-height assistant.
 
 **Still-open minors:**
-- **Tests:** `TakeawaysCard.test.tsx` still flakes about once in 3–5 full runs (a different test each time) and passes alone. The cause wasn't found in the test.
+- **Tests:** `TakeawaysCard.test.tsx` used to flake about once in 3–5 full runs. Part A raised Testing Library's async timeout to 3 s in `tests/setup.ts`: the first `findBy` of a file was timing out at 1 s under the full parallel run. Watch whether the flake is gone.
 - **Smaller behaviour:** the session-cache fingerprint ignores stint and telemetry rows (the 10-minute TTL covers them).
 - **Carried from earlier slices:**
   - cache finished-session Overview responses (warm responses are already under 1 s, so this is low value);
@@ -144,7 +171,7 @@ The whole UI exists. Collect the owner's change list and fix it. Keep the assist
 
 **Phase 9 items:** the keep-alive (above); Render peak memory (the owner checks the Metrics tab now that /pace and the AI context are cached in-process); the cold `/pace` time on Render.
 
-**Interview:** the Architecture explainer (shareable) and the private Interview prep page are both published (above). The date still isn't known ("not scheduled" on 2026-12-03). Ask for it, and ask whether the owner wants more changes to either page (for example more questions, or more depth on a part they expect questions about).
+**Interview:** the Architecture explainer (shareable) and the private Interview prep page are both published (above). **The interview is on 11 or 12 Dec 2026** (the owner, 2026-12-02). That leaves about 8 days after the Thursday deadline for polish and prep. Ask whether the owner wants more changes to either page (for example more questions, or more depth on a part they expect questions about).
 
 **Keep-alive:** still not checked by the owner (as of the explainer split).
 

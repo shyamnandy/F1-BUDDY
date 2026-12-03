@@ -1,6 +1,6 @@
 /**
  * Race pace (phase 8 remaining pages): each driver's best and median clean lap, rank, consistency and what was left
- * out of the stats and why. Rows follow the official order unless sorted; a driver's button joins the header's
+ * out of the stats and why. Rows follow the official order unless sorted; a driver's button joins the link's
  * selection, and the name opens their page.
  */
 import { useMemo, useState } from "react";

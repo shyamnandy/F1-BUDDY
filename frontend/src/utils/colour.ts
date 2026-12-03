@@ -42,6 +42,14 @@ export function contrast(a: string, b: string): number {
   return x && y ? ratio(x, y) : Number.NaN;
 }
 
+/** `a` laid at `weight` (0–1) over `b`, as CSS `color-mix(in srgb, a weight, b)`; `b` if either isn't "#RRGGBB". */
+export function mix(a: string, b: string, weight: number): string {
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return b;
+  return toHex(x.map((c, i) => Math.round(c * weight + y[i] * (1 - weight))) as Rgb);
+}
+
 /**
  * `hex` unchanged when it already has `min` contrast on `background`; otherwise the first 5% step towards black
  * (light background) or white (dark background) that does. Anything that isn't "#RRGGBB" comes back unchanged.

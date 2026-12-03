@@ -34,15 +34,18 @@ const PATH = "/driver?drivers=3&lap=28";
 const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
 
 describe("Driver page", () => {
-  it("asks for a driver, and puts the chosen one in the link", async () => {
+  it("asks for a driver on a driver card, and puts the chosen one in the link", async () => {
     stubApi(routes);
     renderApp("/driver", <LocationProbe />);
-    expect(await screen.findByRole("heading", { name: "Choose a driver" })).toBeInTheDocument();
+    const select = await screen.findByRole("combobox", { name: "Driver" });
+    await within(select).findByRole("option", { name: "63 RUS" });
 
-    await userEvent.click(await screen.findByRole("button", { name: /VER/ }));
+    await userEvent.selectOptions(select, "63 RUS");
 
-    expect(screen.getByTestId("location")).toHaveTextContent("drivers=3");
+    expect(screen.getByTestId("location")).toHaveTextContent("drivers=63");
     expect(await screen.findByRole("heading", { name: "Driver summary" })).toBeInTheDocument();
+    // The card stays at the top to switch cars.
+    expect(screen.getByRole("combobox", { name: "Driver" })).toHaveValue("63");
   });
 
   it("says when the car isn't in this session", async () => {

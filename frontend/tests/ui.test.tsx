@@ -7,6 +7,7 @@ import { DriverChip } from "../src/components/race/DriverChip";
 import { TyreIcon } from "../src/components/race/TyreIcon";
 import { Badge } from "../src/components/ui/Badge";
 import { Card } from "../src/components/ui/Card";
+import { Cell } from "../src/components/ui/Cell";
 import { EmptyState } from "../src/components/ui/EmptyState";
 import { ErrorState, retryFor } from "../src/components/ui/ErrorState";
 import { SegmentedControl } from "../src/components/ui/SegmentedControl";
@@ -126,5 +127,39 @@ describe("small pieces", () => {
   it("hides the waking banner when not shown", () => {
     render(<WakingBanner show={false} />);
     expect(screen.queryByText(/Waking up/)).toBeNull();
+  });
+});
+
+describe("Cell", () => {
+  it("spans by the room the cards have: thirds only when the middle column is wide, halves otherwise", () => {
+    const { container } = render(
+      <>
+        <Cell span="s">small</Cell>
+        <Cell>medium</Cell>
+        <Cell span="l">large</Cell>
+        <Cell span="full">full</Cell>
+        <Cell wide>wide</Cell>
+      </>,
+    );
+    const [s, m, l, full, wide] = Array.from(container.children);
+    expect(s).toHaveClass("@2xl:col-span-6", "@5xl:col-span-4");
+    expect(m).toHaveClass("@2xl:col-span-6", "@5xl:col-span-6");
+    expect(l).toHaveClass("@2xl:col-span-12", "@5xl:col-span-8");
+    expect(full).toHaveClass("col-span-full");
+    expect(wide).toHaveClass("col-span-full");
+  });
+
+  it("takes its own span for the narrower tier, so a small card and a large one still fill a row", () => {
+    const { container } = render(
+      <>
+        <Cell span="s" narrow="s">small</Cell>
+        <Cell span="l" narrow="l">large</Cell>
+        <Cell span="s" narrow="full">full when narrow</Cell>
+      </>,
+    );
+    const [s, l, full] = Array.from(container.children);
+    expect(s).toHaveClass("@2xl:col-span-5", "@5xl:col-span-4");
+    expect(l).toHaveClass("@2xl:col-span-7", "@5xl:col-span-8");
+    expect(full).toHaveClass("@2xl:col-span-12", "@5xl:col-span-4");
   });
 });

@@ -1,5 +1,6 @@
 /**
- * The assistant panel (spec §11, §13 "AI Race Engineer"): docked beside the cards from xl; below that, a drawer
+ * The assistant panel (spec §11, §13 "AI Race Engineer"; §7.1 of the live demo redesign): docked from xl as the
+ * shell's right-hand column, the full height of the window with its own scroll; below that, a drawer
  * from the right (md) or a full-screen sheet (phones), opened from the header and modal while open. Top to bottom:
  * the persona it answers as, what it's asked about, then the conversation (with the persona's example questions
  * until the first question) and the question box. The full page (/assistant) holds the same two pieces.
@@ -17,18 +18,15 @@ import { Conversation } from "./Conversation";
 import { Framing } from "./Framing";
 import { ROUND_BUTTON } from "./styles";
 
-const DOCKED_GAP = 16;  // px between the docked panel and the window's edges (xl:top-4)
-const DOCKED_MIN_HEIGHT = 360;  // px: on a very short window the panel may run past the fold rather than shrink
-
 // One element in every layout, so the scroll position and focus survive a resize across xl.
 const PANEL = [
   // Phones: a full-screen sheet.
   "fixed inset-0 z-50 flex flex-col bg-card text-fg",
   // md: a 420 px drawer on the right, over the dimmed page.
   "md:left-auto md:w-[420px] md:border-l md:border-card-line md:shadow-2xl",
-  // xl: docked in the shell's right column, sticky while the cards scroll.
-  "xl:sticky xl:inset-auto xl:top-4 xl:z-auto xl:max-h-[calc(100dvh-2rem)] xl:w-auto xl:self-start",
-  "xl:rounded-xl xl:border xl:shadow-card",
+  // xl: the shell's right-hand column, the window's full height and sticky while the cards scroll; the conversation
+  // scrolls inside it and the question box stays at the bottom.
+  "xl:sticky xl:inset-auto xl:top-0 xl:z-auto xl:h-screen xl:w-auto xl:self-start xl:border-l xl:border-card-line",
   // Opening slides it in: up from the bottom as a sheet, in from the right as a drawer.
   "max-xl:transition-[translate] max-xl:duration-300 max-xl:ease-out max-xl:starting:translate-y-full",
   "md:max-xl:starting:translate-x-full md:max-xl:starting:translate-y-0",
@@ -54,7 +52,6 @@ export function AssistantPanel() {
   const modal = useAssistantModal();
   const { search } = useLocation();
 
-  const panel = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   // As a drawer or sheet it's modal: focus moves to the question box, Escape closes it, and closing hands focus
@@ -74,43 +71,13 @@ export function AssistantPanel() {
     };
   }, [modal, setOpen]);
 
-  // Docked, the panel sticks 16 px below the top of the window, but until the page scrolls that far it starts
-  // lower, under the header and the race strip. Its height is capped at the window space below its top, so a long
-  // conversation never pushes the question box out of view.
-  useEffect(() => {
-    const element = panel.current;
-    if (!docked || !element) return;
-    let frame = 0;
-    const fit = () => {
-      frame = 0;
-      const top = Math.max(element.getBoundingClientRect().top, DOCKED_GAP);
-      element.style.maxHeight = `${Math.max(window.innerHeight - top - DOCKED_GAP, DOCKED_MIN_HEIGHT)}px`;
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(fit);
-    };
-    fit();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    // The race strip grows once its data arrives (the lap slider appears), moving the panel down with no scroll.
-    const layout = new ResizeObserver(schedule);
-    layout.observe(document.body);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      layout.disconnect();
-      element.style.maxHeight = "";
-    };
-  }, [docked]);
-
   return (
     <>
       {modal && (
         <div aria-hidden="true" onClick={() => setOpen(false)}
           className="fixed inset-0 z-40 hidden bg-black/40 md:block" />
       )}
-      <div ref={panel} id={ASSISTANT_PANEL_ID} className={PANEL} hidden={!docked && !open}
+      <div id={ASSISTANT_PANEL_ID} className={PANEL} hidden={!docked && !open}
         // role="complementary" is what <aside> means; an <aside> can't take role="dialog", and swapping the tag
         // would remount the panel and lose its scroll position and focus.
         role={modal ? "dialog" : "complementary"} aria-modal={modal || undefined} aria-label="Assistant">
