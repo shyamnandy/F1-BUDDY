@@ -21,8 +21,8 @@ export const NAV: NavItem[] = [
   { to: "/compare", label: "Compare", title: "Compare", subtitle: "Two drivers, head to head", icon: "compare" },
   { to: "/anomalies", label: "Anomalies", title: "Anomalies", subtitle: "What the detector flagged",
     icon: "anomalies" },
-  { to: "/replay", label: "Replay", title: "Replay", subtitle: "The pipeline and the telemetry as it streamed", icon: "replay" },
   { to: "/assistant", label: "Assistant", title: "Assistant", subtitle: "Ask about the race", icon: "assistant" },
+  { to: "/replay", label: "Replay", title: "Replay", subtitle: "The pipeline and the telemetry as it streamed", icon: "replay", bottom: true },
   { to: "/admin", label: "Admin", title: "Admin", subtitle: "Replay control", icon: "admin", bottom: true },
 ];
 

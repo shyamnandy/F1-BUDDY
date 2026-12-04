@@ -107,7 +107,7 @@ function Drawer({ onClose }: { onClose(): void }) {
 export function Sidebar({ open, onClose }: { open: boolean; onClose(): void }) {
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-strip lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col glass-panel border-r border-line lg:flex">
         <div className="flex justify-center px-2 pb-6 pt-6">
           <F1Logo tight className="w-[52px]" />
         </div>

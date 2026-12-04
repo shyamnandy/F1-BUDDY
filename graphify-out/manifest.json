@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "frontend/src/index.css": {
-    "mtime": 1796392586.890548,
-    "seen": 1796392891.414298,
-    "ast_hash": "9b52c93f3126c18be9ff1542cb21389d",
+    "mtime": 1796393707.3192883,
+    "seen": 1796393847.326859,
+    "ast_hash": "00197877d349b168cb97f9e448afb409",
     "semantic_hash": ""
   },
   "frontend/src/main.tsx": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "frontend/index.html": {
-    "mtime": 1796392586.890548,
-    "seen": 1796392891.4780018,
-    "ast_hash": "e950cfd4aeaa690ad78e93ead99c07f5",
+    "mtime": 1796393730.0510342,
+    "seen": 1796393847.4073944,
+    "ast_hash": "a5122224ff40a9dbd0d3a91ec2913f65",
     "semantic_hash": ""
   },
   "docs/screenshots/phase4-overview.png": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/AssistantPanel.tsx": {
-    "mtime": 1796298354.5367367,
-    "seen": 1796300333.443649,
-    "ast_hash": "3a6a46f6954b912010296cfbc758be3f",
+    "mtime": 1796393707.322244,
+    "seen": 1796393847.3048818,
+    "ast_hash": "ef701f78c730164bbf80d6c996651983",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Markdown.tsx": {
@@ -1344,9 +1344,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/AppShell.tsx": {
-    "mtime": 1796392599.4673774,
-    "seen": 1796392891.398645,
-    "ast_hash": "51a2449268ff499621e5ac9ca98a2cd1",
+    "mtime": 1796393707.3192883,
+    "seen": 1796393847.308795,
+    "ast_hash": "0ce2c48f81db83bbc9d77e0a0bf77e00",
     "semantic_hash": ""
   },
   "frontend/src/components/layout/Header.tsx": {
@@ -1884,9 +1884,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Conversation.tsx": {
-    "mtime": 1796392134.8856163,
-    "seen": 1796392474.1393425,
-    "ast_hash": "ee712b3ea937378f5b8e554580cde194",
+    "mtime": 1796393707.322244,
+    "seen": 1796393847.3058882,
+    "ast_hash": "20f196d61bce350f777af379ff98ba5f",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Framing.tsx": {
@@ -2082,9 +2082,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/anomalies/AnomalyFilters.tsx": {
-    "mtime": 1796392048.70775,
-    "seen": 1796392474.1368344,
-    "ast_hash": "6bd5c8b61c7a9de8eecbe670da363c09",
+    "mtime": 1796393721.1106515,
+    "seen": 1796393847.3038847,
+    "ast_hash": "06a3bce57becadbe755df4f7c19ae8d1",
     "semantic_hash": ""
   },
   "frontend/src/components/anomalies/AnomalyListCard.tsx": {
@@ -2214,9 +2214,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/nav.ts": {
-    "mtime": 1796392113.0335584,
-    "seen": 1796392474.1404047,
-    "ast_hash": "79ab2748780b4aea7e60f5384759d637",
+    "mtime": 1796393707.322244,
+    "seen": 1796393847.308795,
+    "ast_hash": "16b7fa4e8ac9ca600592c74fb83266f0",
     "semantic_hash": ""
   },
   "frontend/src/components/race/missedLap.ts": {
@@ -2472,9 +2472,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/Sidebar.tsx": {
-    "mtime": 1796392098.7437844,
-    "seen": 1796392474.1404047,
-    "ast_hash": "ada9c31744cbef03c803a8dbf5da9153",
+    "mtime": 1796393707.322244,
+    "seen": 1796393847.308795,
+    "ast_hash": "e849aa19ed4b68b2ea35c42b459ce2a6",
     "semantic_hash": ""
   },
   "frontend/src/components/layout/StatusChip.tsx": {
@@ -2532,9 +2532,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/Sidebar.test.tsx": {
-    "mtime": 1796392335.5503201,
-    "seen": 1796392474.1521726,
-    "ast_hash": "edc07fc260ffd963acae51d754d0330e",
+    "mtime": 1796393707.3269532,
+    "seen": 1796393847.3404143,
+    "ast_hash": "79b21dbfbd2c89528bad8b57450b8c94",
     "semantic_hash": ""
   },
   "frontend/tests/StatusChip.test.tsx": {
@@ -3108,9 +3108,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/ui/Select.tsx": {
-    "mtime": 1796392040.7482116,
-    "seen": 1796392474.14721,
-    "ast_hash": "76027c486a47a00ea86fadbee943b14c",
+    "mtime": 1796393721.1106515,
+    "seen": 1796393847.3248634,
+    "ast_hash": "597f981e6789d73e6cc592ee0f1b3556",
     "semantic_hash": ""
   },
   ".claude/agents/impeccable-asset-producer.md": {
@@ -3849,6 +3849,12 @@
     "mtime": 1796031523.0671282,
     "seen": 1796392474.1788316,
     "ast_hash": "6af53fbdc67d949b15f2c15e381937c4",
+    "semantic_hash": ""
+  },
+  "frontend/public/favicon.svg": {
+    "mtime": 1796393729.964009,
+    "seen": 1796393847.41678,
+    "ast_hash": "a77c9c37a53c73c4346ec8aba6fc62c5",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

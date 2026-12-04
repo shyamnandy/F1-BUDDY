@@ -20,7 +20,13 @@ interface Props {
   id?: string;
   placeholder?: string;
   className?: string;
+  /** "quiet": a soft filled pill with no outline, for filter bars. */
+  variant?: "outlined" | "quiet";
 }
+
+const QUIET = "inline-flex min-h-10 items-center justify-between gap-2 rounded-full bg-seg px-3.5 text-left "
+  + "text-[14px] font-semibold text-fg transition-colors hover:bg-seg-on focus-visible:outline-none "
+  + "focus-visible:ring-2 focus-visible:ring-accent";
 
 const BUTTON = "inline-flex min-h-10 items-center justify-between gap-2 rounded-lg border border-field-line bg-card "
   + "px-2.5 text-left text-[13px] font-semibold text-fg transition-colors hover:bg-seg "
@@ -39,7 +45,7 @@ function place(button: HTMLElement): Place {
     : { left, width, bottom: window.innerHeight - r.top + 6, maxHeight: Math.min(320, above) };
 }
 
-export function Select({ value, options, onChange, label, id, placeholder = "Select", className = "" }: Props) {
+export function Select({ value, options, onChange, label, id, placeholder = "Select", className = "", variant = "outlined" }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [at, setAt] = useState<Place | null>(null);
@@ -127,7 +133,7 @@ export function Select({ value, options, onChange, label, id, placeholder = "Sel
         aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
         onClick={() => (open ? close() : openList())} onKeyDown={onKeyDown}
-        className={`${BUTTON} ${className}`}>
+        className={`${variant === "quiet" ? QUIET : BUTTON} ${className}`}>
         <span className={`tabular truncate ${current ? "" : "text-muted"}`}>{current?.label ?? placeholder}</span>
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.8}
           strokeLinecap="round" strokeLinejoin="round"

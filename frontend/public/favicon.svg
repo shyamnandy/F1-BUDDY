@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#94a3b8"/><stop offset=".5" stop-color="#f8fafc"/>
+      <stop offset=".75" stop-color="#475569"/><stop offset="1" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="e" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#e0f2fe"/><stop offset="1" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0c0e12"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#38bdf8" stroke-opacity=".35" stroke-width="1.5"/>
+  <!-- The car, cropped from the logo (x 18-330, y 28-90) and scaled to fill the tile's width. -->
+  <g transform="translate(3.5 17.5) scale(.1795) translate(-18 -28)">
+    <path d="M292 38 L322 36 L326 44 L318 68 L294 68 L298 52 Z" fill="url(#b)" stroke="url(#e)" stroke-width="3"/>
+    <path d="M115 62 C132 52 152 48 175 46 L186 30 L204 30 L206 38 C232 42 262 52 294 56 L290 74 L110 76 Z" fill="url(#b)" stroke="url(#e)" stroke-width="3"/>
+    <path d="M126 55 C136 42 158 41 172 48 L166 52 C154 47 140 48 132 57 Z" fill="#e2e8f0" stroke="#38bdf8" stroke-width="2"/>
+    <path d="M158 66 C188 58 224 60 266 67 C225 71 186 72 152 72 Z" fill="#0f172a" opacity=".8"/>
+    <path d="M28 73 L64 62 L116 58 L112 76 L26 77 Z" fill="url(#b)" stroke="url(#e)" stroke-width="3"/>
+    <path d="M108 77 L288 77" stroke="url(#e)" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="84" cy="68" r="19" fill="#090d16" stroke="url(#b)" stroke-width="7"/>
+    <circle cx="272" cy="66" r="21" fill="#090d16" stroke="url(#b)" stroke-width="8"/>
+  </g>
+</svg>

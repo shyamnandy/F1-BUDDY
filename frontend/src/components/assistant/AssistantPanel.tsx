@@ -26,7 +26,7 @@ const PANEL = [
   "md:left-auto md:w-[420px] md:border-l md:border-card-line md:shadow-2xl",
   // xl: the shell's right-hand column, the window's full height and sticky while the cards scroll; the conversation
   // scrolls inside it and the question box stays at the bottom.
-  "xl:sticky xl:inset-auto xl:top-0 xl:z-auto xl:h-screen xl:w-auto xl:self-start xl:border-l xl:border-card-line",
+  "xl:glass-panel xl:sticky xl:inset-auto xl:top-0 xl:z-auto xl:h-screen xl:w-auto xl:self-start xl:border-l xl:border-card-line",
   // Opening slides it in: up from the bottom as a sheet, in from the right as a drawer.
   "max-xl:transition-[translate] max-xl:duration-300 max-xl:ease-out max-xl:starting:translate-y-full",
   "md:max-xl:starting:translate-x-full md:max-xl:starting:translate-y-0",

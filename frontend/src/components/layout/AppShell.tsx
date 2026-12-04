@@ -55,7 +55,7 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
     : "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[72px_minmax(0,1fr)]";
 
   return (
-    <div data-shell className={`min-h-screen bg-bg text-fg lg:grid ${columns}`}>
+    <div data-shell className={`min-h-screen text-fg lg:grid ${columns}`}>
       <div inert={modal} className="min-w-0">
         <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       </div>

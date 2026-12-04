@@ -71,7 +71,7 @@ export function Conversation({
       <p aria-live="polite" className="sr-only">{pendingTurn ? currentStep(pendingTurn) : ""}</p>
       {count === 0 && (
         <p className="py-6 text-center text-[14px] leading-snug text-muted">
-          Ask anything about this race, or tap the sparkle beside the box for ideas.
+          Ask anything about this race, or tap the sparkle for ideas.
         </p>
       )}
       <div ref={log} role="log" aria-label="Conversation" tabIndex={-1} className="space-y-5 focus:outline-none">

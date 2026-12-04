@@ -15,7 +15,7 @@ const routes: Routes = {
   "/api/replay/status": fx.replayStatus,
 };
 
-const PAGES = ["Overview", "Driver", "Compare", "Anomalies", "Replay", "Assistant", "Admin"];
+const PAGES = ["Overview", "Driver", "Compare", "Anomalies", "Assistant", "Replay", "Admin"];
 
 describe("the sidebar", () => {
   it("lists every page, keeps the query string and marks the current page", async () => {

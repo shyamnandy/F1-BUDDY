@@ -11,12 +11,15 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { Select } from "../ui/Select";
 import { FILTER_KEYS, SEVERITIES, useAnomalyFilters } from "./filters";
 
-const TOGGLE = "min-h-10 rounded-lg border border-field-line px-3 text-[14px] hover:bg-seg focus-visible:outline-none "
-  + "focus-visible:ring-2 focus-visible:ring-accent aria-pressed:bg-bubble aria-pressed:font-semibold "
-  + "aria-pressed:shadow-[inset_3px_0_0_var(--fg)]";
-const FIELD = "min-h-10 rounded-lg border border-field-line bg-card px-2 text-[15px] focus-visible:outline-none "
-  + "focus-visible:ring-2 focus-visible:ring-accent";
-const LABEL = "grid gap-0.5 text-[12px] font-medium text-muted";
+// Chips: a soft pill when off, the accent when on. Colour never carries the state alone (aria-pressed, and the
+// filled look); the severity dots only repeat the word.
+const CHIP = "inline-flex min-h-9 items-center gap-2 rounded-full bg-seg px-3.5 text-[13px] font-medium text-fg "
+  + "transition-colors hover:bg-seg-on focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent "
+  + "aria-pressed:bg-accent-fill aria-pressed:text-white aria-pressed:hover:bg-accent-fill";
+const PILL = "flex min-h-10 items-center gap-2 rounded-full bg-seg px-3.5 text-[14px] transition-colors "
+  + "focus-within:ring-2 focus-within:ring-accent";
+const FIELD_LABEL = "text-[13px] font-medium text-muted";
+const SEVERITY_DOT = { high: "bg-red", medium: "bg-amber", low: "bg-muted" } as const;
 
 /** How long the Lap field waits after the last keystroke before the list is asked again. */
 export const LAP_FILTER_DELAY_MS = 400;
@@ -67,10 +70,10 @@ export function AnomalyFilters() {
   return (
     <Card title="Filter anomalies" className="min-w-0">
       <div className="grid gap-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className={LABEL}>
-            Driver
-            <Select label="Driver" value={filters.driver === undefined ? "" : String(filters.driver)}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex items-center gap-2">
+            <span className={FIELD_LABEL}>Driver</span>
+            <Select label="Driver" variant="quiet" value={filters.driver === undefined ? "" : String(filters.driver)}
               className="min-w-36"
               options={[
                 { value: "", label: "All drivers" },
@@ -82,37 +85,43 @@ export function AnomalyFilters() {
               ]}
               onChange={(v) => change((p) => (v ? p.set("adriver", v) : p.delete("adriver")))} />
           </label>
-          <label className={LABEL}>
-            Lap
-            <input type="number" inputMode="numeric" min={1} value={lapText} className={`${FIELD} no-spin tabular w-24`}
+          <label className={PILL}>
+            <span className={FIELD_LABEL}>Lap</span>
+            <input type="number" inputMode="numeric" min={1} value={lapText} placeholder="Any"
+              className="no-spin tabular w-14 bg-transparent font-semibold text-fg placeholder:font-normal placeholder:text-muted focus:outline-none"
               onChange={(e) => typeLap(e.target.value)} />
           </label>
-          <SegmentedControl label="Order" value={filters.order}
-            options={[{ value: "time", label: "Newest first" }, { value: "severity", label: "Strongest first" }]}
-            onChange={(order) => change((p) => (order === "time" ? p.delete("order") : p.set("order", order)))} />
+          <div className="ml-auto">
+            <SegmentedControl label="Order" value={filters.order}
+              options={[{ value: "time", label: "Newest first" }, { value: "severity", label: "Strongest first" }]}
+              onChange={(order) => change((p) => (order === "time" ? p.delete("order") : p.set("order", order)))} />
+          </div>
         </div>
         <div role="group" aria-label="Type" className="flex flex-wrap gap-2">
           {ANOMALY_TYPES.map((t) => (
-            <button key={t.id} type="button" aria-pressed={filters.types.includes(t.id)} className={TOGGLE}
+            <button key={t.id} type="button" aria-pressed={filters.types.includes(t.id)} className={CHIP}
               onClick={() => setList("types", filters.types, t.id)}>
               {t.label}
             </button>
           ))}
         </div>
-        <div role="group" aria-label="Severity" className="flex flex-wrap gap-2">
-          {SEVERITIES.map((s) => (
-            <button key={s} type="button" aria-pressed={filters.severities.includes(s)} className={TOGGLE}
-              onClick={() => setList("sev", filters.severities, s)}>
-              {SEVERITY_LABEL[s]}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Severity" className="flex flex-wrap gap-2">
+            {SEVERITIES.map((s) => (
+              <button key={s} type="button" aria-pressed={filters.severities.includes(s)} className={CHIP}
+                onClick={() => setList("sev", filters.severities, s)}>
+                <span aria-hidden="true" className={`size-2 rounded-full ${SEVERITY_DOT[s]}`} />
+                {SEVERITY_LABEL[s]}
+              </button>
+            ))}
+          </div>
+          {(active || filters.order === "severity") && (
+            <button type="button" onClick={() => change((p) => FILTER_KEYS.forEach((k) => p.delete(k)))}
+              className="ml-auto min-h-9 rounded-full px-3 text-[13px] font-semibold text-accent-ink hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              Clear filters
             </button>
-          ))}
+          )}
         </div>
-        {(active || filters.order === "severity") && (
-          <button type="button" onClick={() => change((p) => FILTER_KEYS.forEach((k) => p.delete(k)))}
-            className="min-h-10 justify-self-start text-[14px] font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            Clear filters
-          </button>
-        )}
       </div>
     </Card>
   );
