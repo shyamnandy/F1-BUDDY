@@ -14,9 +14,9 @@ const MAX_CHARS = 500;
 const COUNT_ABOVE = 400;
 const BOX = "block max-h-40 min-h-11 w-full resize-none bg-transparent px-3.5 pt-2.5 text-[15px] leading-snug "
   + "text-fg field-sizing-content placeholder:text-muted focus:outline-none";
-const SEND = "min-h-9 rounded-full bg-accent-fill px-4 text-[13px] font-semibold text-white transition "
-  + "active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 "
-  + `${RING} focus-visible:ring-offset-2 focus-visible:ring-offset-card`;
+const SEND = "grid size-9 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-fill text-white "
+  + "shadow-[0_6px_16px_-6px_var(--accent)] transition active:scale-[0.95] disabled:cursor-not-allowed "
+  + `disabled:opacity-35 disabled:shadow-none disabled:active:scale-100 ${RING}`;
 
 interface ComposerProps {
   /** The text area, for a caller that moves focus into it (the panel does when it opens as a drawer). */
@@ -24,7 +24,7 @@ interface ComposerProps {
   className?: string;
 }
 
-export function Composer({ boxRef, className = "shrink-0 border-t border-line px-4 pb-4 pt-3" }: ComposerProps) {
+export function Composer({ boxRef, className = "shrink-0 px-4 pb-4 pt-2" }: ComposerProps) {
   const { turns, pending, ask, clear, followUp, newTopic } = useAssistant();
   const { draft, setDraft } = useAssistantDraft();
   const { sessionKey } = useDashboard();
@@ -60,7 +60,7 @@ export function Composer({ boxRef, className = "shrink-0 border-t border-line px
         </p>
       )}
       <label htmlFor={boxId} className="sr-only">Ask about this race</label>
-      <div className="rounded-2xl border border-line bg-bg focus-within:ring-2 focus-within:ring-accent">
+      <div className="glass-bubble rounded-3xl transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]">
         <textarea ref={setBox} id={boxId} rows={2} maxLength={MAX_CHARS} value={draft}
           placeholder="Ask about this race…" aria-describedby={near ? countId : undefined}
           onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} className={BOX} />
@@ -70,7 +70,10 @@ export function Composer({ boxRef, className = "shrink-0 border-t border-line px
           {near && (
             <span id={countId} className="tabular text-[12px] text-muted">{`${draft.length}/${MAX_CHARS}`}</span>
           )}
-          <button type="submit" disabled={!canSend} className={SEND}>Send</button>
+          <button type="submit" disabled={!canSend} aria-label="Send" title="Send" className={SEND}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2}
+                strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
+            </button>
           </div>
         </div>
       </div>

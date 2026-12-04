@@ -1,17 +1,17 @@
 # Graph Report - F1-BUDDY  (2026-12-04)
 
 ## Corpus Check
-- 615 files · ~817,452 words
+- 615 files · ~817,604 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 72 file(s) not represented in the graph (top: .csv 53, (none) 11, .example 4)
 
 ## Summary
-- 7817 nodes · 17926 edges · 355 communities (309 shown, 46 thin omitted)
+- 7817 nodes · 17929 edges · 355 communities (314 shown, 41 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 837 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `804ff319`
+- Built from commit: `1bacf74e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -33,7 +33,7 @@
 - .claude/CLAUDE.md
 - openf1/README.md
 - environment
-- apply_migrations
+- pytest
 - schemas/events.py
 - package.json
 - test_consumer_worker.py
@@ -69,7 +69,7 @@
 - test_anomaly_methods.py
 - test_ai_loop.py
 - Apple HIG UI Pattern Examples
-- PreferencesProvider
+- preferences.test.tsx
 - kafka-init
 - takeaways.py
 - vitest
@@ -86,7 +86,7 @@
 - design_system.py
 - healthcheck
 - types.ts
-- lttb_indices
+- ComparePage.tsx
 - dev.py
 - test_api_anomalies.py
 - typing
@@ -112,14 +112,14 @@
 - useDashboard
 - Loading States
 - initPageChat
-- uuid
+- circuit_profile
 - test_ai_llm_client.py
 - test_design_system_mode.py
 - typing
 - check
 - ConsumerWorker
 - Component Patterns
-- view.test.tsx
+- doctor.md
 - Design System Specifications
 - test_api_state.py
 - SF Symbols Integration
@@ -133,17 +133,17 @@
 - client_ip
 - typing
 - controllers/ai.py
-- test_race_progress.py
+- Android platform
 - test_api_ai_examples.py
-- test_api_reads.py
+- Diagnostic Scan
 - repositories/anomalies.py
 - agent_loop.py
 - prompts.py
 - controllers/admin.py
 - test_api_overview.py
-- view.ts
+- KpiCard.tsx
 - Phase 8 design: the dashboard, two personas and the race engineer panel
-- race_story.py
+- /impeccable hooks
 - synthetic_race.py
 - test_api_producer.py
 - argparse
@@ -159,7 +159,7 @@
 - AssistantPanel.test.tsx
 - slide_search_core.py
 - gemini.ts
-- new-work.md
+- Impeccable Finish Reviewer
 - Tailwind CSS Utility Reference
 - 6. Kafka
 - showToast
@@ -185,13 +185,13 @@
 - Live Demo Redesign Implementation Plan
 - radius
 - controllers/anomalies.py
-- new-work.md
+- impeccable/SKILL.md
 - updatePendingCounter
 - Asset Approval Checklist
 - producer/app/main.py
 - Logo AI Prompt Engineering
-- impeccable/SKILL.md
-- TestDomainDetection
+- bolder.md
+- test_core.py
 - Color Palette Management
 - CIP Deliverable Guide
 - States and Variants
@@ -259,13 +259,13 @@
 - design-tokens-starter.json
 - critique.md
 - Scan mode (approach C: auto-extract, then confirm descriptive language)
-- test_anomaly_cli.py
+- Impeccable Documenter
 - Primitive Tokens
 - embed-tokens.cjs
 - validate-tokens.cjs
 - card
 - Simplify the Design
-- TestStyleTaxonomy
+- /impeccable foundations
 - Core Visual Elements
 - inject-brand-context.cjs
 - CIP Design Style Guide
@@ -289,12 +289,12 @@
 - Slide Strategies
 - 11. AI Race Engineer assistant
 - Common Cognitive Load Violations
-- TestSearchDomains
+- Visualize: Direction Comps & Asset Production
 - Operate mode depth (and Read notes)
 - Shape
 - Challenges 2: interview guide
 - 9. Analytics engine (deterministic Python, numpy)
-- test_text_layout_resilience.py
+- Operate
 - input
 - Persona-Based Design Testing
 - Extract Flow
@@ -319,7 +319,7 @@
 - $type
 - $type
 - radius
-- tests/conftest.py
+- Persuade and Experience
 - Common Rules for Professional UI
 - Example Workflow
 - 800
@@ -338,8 +338,8 @@
 - create.md
 - iOS platform
 - Review Focus
-- colorize.md
-- FakeKafkaMessage
+- Read
+- Command guidance
 - Adaptation Strategies
 - lap_numbers
 - Generate Report
@@ -373,7 +373,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (355 total, 46 thin omitted)
+## Communities (355 total, 41 thin omitted)
 
 ### Community 0 - "Apple HIG Designer"
 Cohesion: 0.11
@@ -425,27 +425,27 @@ Nodes (43): Task 10: Overview, slice-1 form (running order, speed trace at the l
 
 ### Community 12 - "ComparePage.tsx"
 Cohesion: 0.05
-Nodes (78): Task 7: Driver Comparison page, Task A6: Page spans and the Driver page picker, Comparison, ComparisonMode, Driver, Persona, Telemetry, AXIS_LINE (+70 more)
+Nodes (56): Task A6: Page spans and the Driver page picker, Driver, Persona, Telemetry, AXIS_LINE, ChartMarker, ChartPanel, ChartSeries (+48 more)
 
 ### Community 17 - "environment"
 Cohesion: 0.13
 Nodes (15): KAFKA_ADVERTISED_LISTENERS, KAFKA_AUTO_CREATE_TOPICS_ENABLE, KAFKA_CONTROLLER_LISTENER_NAMES, KAFKA_CONTROLLER_QUORUM_VOTERS, KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS, KAFKA_HEAP_OPTS, KAFKA_INTER_BROKER_LISTENER_NAME, KAFKA_LISTENER_SECURITY_PROTOCOL_MAP (+7 more)
 
-### Community 18 - "apply_migrations"
-Cohesion: 0.15
-Nodes (14): apply_migrations(), main(), migration_files(), recorded_versions(), test_already_applied_migrations_are_skipped(), test_applies_pending_migrations_in_numeric_order_and_records_them(), test_failed_migration_is_rolled_back_and_not_recorded(), test_files_that_are_not_numbered_sql_are_ignored() (+6 more)
+### Community 18 - "pytest"
+Cohesion: 0.09
+Nodes (27): apply_migrations(), main(), migration_files(), empty_database(), kafka_bootstrap(), kafka_topics(), migrated_database(), pool() (+19 more)
 
 ### Community 19 - "schemas/events.py"
 Cohesion: 0.13
 Nodes (18): CarDataPayload, DriverPayload, LapPayload, Payload, PitPayload, RaceControlPayload, SessionPayload, SessionResultPayload (+10 more)
 
 ### Community 20 - "package.json"
-Cohesion: 0.07
-Nodes (36): devDependencies, eslint@10.16.0, @eslint/js@10.0.1, eslint-plugin-react-hooks@7.1.1, globals@17.14.0, jsdom@29.1.1, tailwindcss@4.3.5, @tailwindcss/vite@4.3.5 (+28 more)
+Cohesion: 0.05
+Nodes (45): dependencies, react@19.3.1, react-dom@19.3.1, react-is@19.3.1, react-router@8.5.3, recharts@3.11.3, @tanstack/react-query@5.108.4, devDependencies (+37 more)
 
 ### Community 21 - "test_consumer_worker.py"
-Cohesion: 0.07
-Nodes (18): DeadLetterPublisher, DeliveryFailed, BatchResult, DeadLetter, FakeConsumer, FakeDeadLetters, FakeProcessor, FakeStatus (+10 more)
+Cohesion: 0.06
+Nodes (19): DeadLetterPublisher, DeliveryFailed, BatchResult, DeadLetter, FakeConsumer, FakeDeadLetters, FakeKafkaMessage, FakeProcessor (+11 more)
 
 ### Community 22 - "kafka-init"
 Cohesion: 0.18
@@ -456,12 +456,12 @@ Cohesion: 0.05
 Nodes (63): Task 5: Frontend data, persona split and linked selection, Task 9: Full-page Assistant, shared conversation components, navigation, ExampleItem, HistoryTurn, Page, ProgressEvent, SavedAnswer, Frame() (+55 more)
 
 ### Community 24 - "view.test.tsx"
-Cohesion: 0.09
-Nodes (27): Content Adaptation, Implement Adaptations, Layout Adaptation Techniques, Navigation Adaptation, Responsive Breakpoints, Touch Adaptation, clamp(), Draft (+19 more)
+Cohesion: 0.06
+Nodes (30): clamp(), Draft, LapSlider(), at(), commit(), release(), scrub(), share() (+22 more)
 
 ### Community 25 - "validate_data.py"
-Cohesion: 0.07
-Nodes (41): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons, TestCurrentReactGuidance, TestSemanticColors, _catalog_date(), _check_app_interface_contract(), _check_catalog_contract() (+33 more)
+Cohesion: 0.06
+Nodes (44): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons, TestCurrentReactGuidance, TestSemanticColors, TestGeneratedCatalogContract, _catalog_date(), _check_app_interface_contract() (+36 more)
 
 ### Community 26 - "Broker and client configuration"
 Cohesion: 0.50
@@ -476,8 +476,8 @@ Cohesion: 0.11
 Nodes (6): Control, Pacer, ReplayEngine, ReplayPlan, TokenBucket, test_token_bucket_holds_publishing_to_the_rate_cap()
 
 ### Community 34 - "RunRepository"
-Cohesion: 0.14
-Nodes (14): ActiveRunExists, Checkpoint, _one_active_run_guard, Run, RunRepository, new_run(), test_a_new_run_starts_and_a_second_active_run_is_refused(), test_a_restarting_worker_leaves_another_producers_active_run_alone() (+6 more)
+Cohesion: 0.16
+Nodes (13): Checkpoint, _one_active_run_guard, Run, RunRepository, new_run(), test_a_new_run_starts_and_a_second_active_run_is_refused(), test_a_restarting_worker_leaves_another_producers_active_run_alone(), test_an_interrupted_run_restarts_under_the_same_id_unless_another_is_active() (+5 more)
 
 ### Community 35 - "test_normalizer.py"
 Cohesion: 0.13
@@ -492,16 +492,16 @@ Cohesion: 0.09
 Nodes (19): _detail(), FetchFailed, OpenF1Client, RateLimiter, _seconds(), SourceUnavailable, FakeTime, make_client() (+11 more)
 
 ### Community 38 - "test_kafka_producer.py"
-Cohesion: 0.12
-Nodes (17): client_config(), connection_config(), DeliveryFailed, KafkaPublisher, _log_error(), _log_throttle(), missing_topics(), FakeProducer (+9 more)
+Cohesion: 0.13
+Nodes (15): client_config(), DeliveryFailed, KafkaPublisher, _log_error(), _log_throttle(), FakeProducer, test_a_failure_is_not_carried_into_the_next_flush(), test_a_full_local_queue_is_drained_and_the_message_still_sent() (+7 more)
 
 ### Community 39 - "backend-dev"
 Cohesion: 0.24
 Nodes (10): environment, profiles, volumes, working_dir, DATABASE_URL, PYTHONDONTWRITEBYTECODE, TEST_DATABASE_URL, TEST_KAFKA_BOOTSTRAP (+2 more)
 
 ### Community 40 - "psycopg"
-Cohesion: 0.15
-Nodes (27): BatchProcessor, Message, empty_database(), kafka_bootstrap(), kafka_topics(), migrated_database(), pool(), recorded_race_db() (+19 more)
+Cohesion: 0.10
+Nodes (30): BatchProcessor, Message, car_events(), event(), load(), messages(), reference_events(), seeded() (+22 more)
 
 ### Community 41 - "api"
 Cohesion: 0.29
@@ -548,48 +548,48 @@ Cohesion: 0.12
 Nodes (8): _age(), health(), envelope(), install(), _api_error(), _http(), _unexpected(), _validation()
 
 ### Community 52 - "test_laps.py"
-Cohesion: 0.06
-Nodes (48): select_laps(), classify_laps(), Completeness, completeness(), lap_windows(), LapRow, _overlaps(), _median() (+40 more)
+Cohesion: 0.07
+Nodes (47): select_laps(), classify_laps(), Completeness, completeness(), lap_windows(), LapRow, _overlaps(), _median() (+39 more)
 
 ### Community 53 - "test_ai_quota.py"
 Cohesion: 0.08
 Nodes (18): EvalQuota, Caps, choose_model(), mark_exhausted(), pacific_day(), record_call(), _state(), DbQuota (+10 more)
 
 ### Community 54 - "DesignSystemGenerator"
-Cohesion: 0.06
-Nodes (14): DesignSystemGenerator, apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action(), TestReasoningMatch, read_rows(), split_values() (+6 more)
+Cohesion: 0.09
+Nodes (5): DesignSystemGenerator, TestReasoningMatch, read_rows(), TestLandingAndStackContract, TestReasoningContract
 
 ### Community 55 - "test_anomaly_methods.py"
 Cohesion: 0.07
-Nodes (38): _row(), braking_onset_shifts(), braking_samples(), _describe(), explain(), Finding, lap_time_outliers(), lift_events() (+30 more)
+Nodes (37): braking_onset_shifts(), braking_samples(), _describe(), explain(), Finding, lap_time_outliers(), lift_events(), robust_scale() (+29 more)
 
 ### Community 56 - "test_ai_loop.py"
-Cohesion: 0.12
-Nodes (39): QuotaExceeded, answer(), calls(), fake_clock(), loop(), Model, Quota, test_a_blocked_response_is_a_problem_outcome_and_a_failed_tool_is_counted() (+31 more)
+Cohesion: 0.11
+Nodes (40): ModelUnavailable, QuotaExceeded, answer(), calls(), fake_clock(), loop(), Model, Quota (+32 more)
 
 ### Community 57 - "Apple HIG UI Pattern Examples"
 Cohesion: 0.22
 Nodes (6): Apple HIG UI Pattern Examples, Complete Login Page, Dashboard Layout, Pricing Table, Product Card Grid, Table of Contents
 
-### Community 58 - "PreferencesProvider"
-Cohesion: 0.09
-Nodes (15): asPersona(), asTheme(), deviceTheme(), PreferencesProvider(), readStored(), subscribeDevice(), writeStored(), UrlState (+7 more)
+### Community 58 - "preferences.test.tsx"
+Cohesion: 0.33
+Nodes (3): stubDevice(), Harness(), renderAt()
 
 ### Community 59 - "kafka-init"
 Cohesion: 0.33
 Nodes (6): TOPICS, entrypoint, environment, image, restart, kafka-init
 
 ### Community 60 - "takeaways.py"
-Cohesion: 0.13
-Nodes (22): lap_time_text(), _classified(), _closest_teammates(), _count(), display_name(), _engineer(), _fan(), _finish_lap() (+14 more)
+Cohesion: 0.14
+Nodes (21): _classified(), _closest_teammates(), _count(), display_name(), _engineer(), _fan(), _finish_lap(), _item() (+13 more)
 
 ### Community 61 - "vitest"
-Cohesion: 0.07
-Nodes (40): Task 7: Tokens, preferences (theme and persona), URL state, API client and types, LAP_FILTER_DELAY_MS, login, baseRoutes, routes, routes, routes, driverLaps (+32 more)
+Cohesion: 0.08
+Nodes (39): Task 7: Tokens, preferences (theme and persona), URL state, API client and types, LAP_FILTER_DELAY_MS, login, baseRoutes, routes, routes, routes, driverLaps (+31 more)
 
 ### Community 64 - "SessionContext"
-Cohesion: 0.11
-Nodes (24): cut_session(), before_end(), lap_end_time(), _parse(), _context(), driver_comparison(), lap_analysis(), race_events_endpoint() (+16 more)
+Cohesion: 0.10
+Nodes (25): cut_session(), before_end(), lap_end_time(), _parse(), _context(), driver_comparison(), lap_analysis(), race_events_endpoint() (+17 more)
 
 ### Community 65 - "backend-integration"
 Cohesion: 0.50
@@ -612,16 +612,16 @@ Cohesion: 0.08
 Nodes (95): Next: Thursday feedback, then interview prep, Task 8: Tyre strategy and Sector heat map, Task 9: Race story, Teammate battles, Highlights, Task 4: One retry rule for every ErrorState; KpiCard shows what it has, AnomalyListCard(), AnomalySegmentCard(), AskAboutThis(), HeadToHeadCard() (+87 more)
 
 ### Community 71 - "test_race_state.py"
-Cohesion: 0.10
-Nodes (36): fastest_lap(), is_continuation(), laps_completed_at(), latest_message(), OrderRow, _parse(), race_start(), real_stops() (+28 more)
+Cohesion: 0.07
+Nodes (51): fastest_lap(), is_continuation(), lap_times(), _laps_by_driver(), laps_completed_at(), latest_message(), OrderRow, _parse() (+43 more)
 
 ### Community 72 - "test_ai_streaming.py"
 Cohesion: 0.13
 Nodes (18): _error_frame(), sse(), start_stream(), frames(), ApiError, parse(), test_a_failure_after_steps_becomes_an_error_frame(), run() (+10 more)
 
 ### Community 73 - "design_system.py"
-Cohesion: 0.06
-Nodes (16): ansi_ljust(), _detect_page_type(), format_ascii_box(), format_markdown(), format_master_md(), format_page_override_md(), generate_design_system(), _generate_intelligent_overrides() (+8 more)
+Cohesion: 0.05
+Nodes (23): ansi_ljust(), _detect_page_type(), format_ascii_box(), format_markdown(), format_master_md(), format_page_override_md(), generate_design_system(), _generate_intelligent_overrides() (+15 more)
 
 ### Community 74 - "healthcheck"
 Cohesion: 0.27
@@ -629,11 +629,11 @@ Nodes (10): interval, retries, start_period, test, timeout, healthcheck, image, 
 
 ### Community 75 - "types.ts"
 Cohesion: 0.03
-Nodes (94): Task A2: AppShell three columns, top bar, status chip, bento `Cell`, AccessToken, AiExamples, AiQuery, Anomaly, AnomalyContext, AnomalyList, ClassifiedLap (+86 more)
+Nodes (78): Task A2: AppShell three columns, top bar, status chip, bento `Cell`, AccessToken, AiExamples, AiQuery, Anomaly, AnomalyContext, AnomalyList, ClassifiedLap (+70 more)
 
-### Community 76 - "lttb_indices"
-Cohesion: 0.18
-Nodes (8): lttb_indices(), get_telemetry(), _without_placeholders(), test_a_braking_dip_survives_heavy_downsampling(), test_missing_values_do_not_break_selection(), test_output_has_exactly_the_threshold_number_of_increasing_indices(), test_short_series_are_returned_whole(), test_three_points_keep_the_ends_and_the_spike_between_them()
+### Community 76 - "ComparePage.tsx"
+Cohesion: 0.13
+Nodes (31): Task 7: Driver Comparison page, Comparison, ComparisonMode, CornersCard(), metres(), speed(), DeltaCard(), Controls() (+23 more)
 
 ### Community 77 - "dev.py"
 Cohesion: 0.16
@@ -644,20 +644,20 @@ Cohesion: 0.11
 Nodes (20): admin(), anomalies(), client(), db(), fresh_login_limit(), run(), test_a_cutoff_leaves_out_anomalies_on_later_laps(), test_a_run_for_an_unknown_session_is_not_found() (+12 more)
 
 ### Community 79 - "typing"
-Cohesion: 0.13
-Nodes (15): circuit_profile(), full_throttle_stretches(), speed_class(), race_sector_summary(), racing_laps(), sector_summary(), test_a_full_throttle_run_needs_300_m(), test_speed_classes_follow_the_bands() (+7 more)
+Cohesion: 0.24
+Nodes (8): race_sector_summary(), racing_laps(), sector_summary(), lap(), test_racing_laps_leave_out_lap_one_pit_laps_and_neutralised_laps(), test_sector_summary_gives_best_median_top_speed_and_field_best(), test_top_speed_uses_every_lap_not_just_racing_laps(), Task 5: Tools `get_circuit_profile` and `get_sector_benchmark`
 
 ### Community 80 - "numpy"
-Cohesion: 0.15
-Nodes (17): standing_limitations(), lap_report(), _max(), stint_summary(), brake_onsets(), full_throttle_share(), gear_usage(), rpm_by_gear() (+9 more)
+Cohesion: 0.12
+Nodes (20): _clean_floats(), standing_limitations(), lap_report(), _max(), stint_summary(), brake_onsets(), consistency(), full_throttle_share() (+12 more)
 
 ### Community 81 - "test_distance.py"
-Cohesion: 0.12
-Nodes (25): align(), AlignedPair, braking_zones(), build_trace(), cumulative_distance(), _fill(), _interp_valid(), LapTrace (+17 more)
+Cohesion: 0.14
+Nodes (24): align(), braking_zones(), build_trace(), cumulative_distance(), _fill(), _interp_valid(), LapTrace, _on_grid() (+16 more)
 
 ### Community 82 - "test_api_ai.py"
-Cohesion: 0.07
-Nodes (45): RateLimiter, answer(), api(), app_and_model(), ask(), calls(), Model, frames() (+37 more)
+Cohesion: 0.08
+Nodes (43): answer(), api(), app_and_model(), ask(), calls(), Model, frames(), stream() (+35 more)
 
 ### Community 83 - "browser_check.py"
 Cohesion: 0.13
@@ -676,8 +676,8 @@ Cohesion: 0.13
 Nodes (12): get_context(), is_allowed_exception(), is_allowed_rgba(), is_inside_block(), load_css_variables(), main(), print_result(), print_summary() (+4 more)
 
 ### Community 87 - "test_ai_golden.py"
-Cohesion: 0.11
-Nodes (26): main(), any_of(), asserts_fault(), Golden, Score, score(), select(), summary() (+18 more)
+Cohesion: 0.13
+Nodes (22): any_of(), asserts_fault(), Golden, Score, score(), select(), summary(), golden() (+14 more)
 
 ### Community 88 - "test_anomaly_detector.py"
 Cohesion: 0.16
@@ -688,8 +688,8 @@ Cohesion: 0.08
 Nodes (45): Task 7: Position chart and Gap chart, PeriodSpan, ProgressDriver, ProgressPoint, RaceStory, StintBar, AXIS_LINE, DotProps (+37 more)
 
 ### Community 90 - "load_context"
-Cohesion: 0.09
-Nodes (30): lap_times(), _laps_by_driver(), unfinished_laps(), load_context(), compute_state(), _cut_classes(), key_takeaways(), _load() (+22 more)
+Cohesion: 0.07
+Nodes (34): progress_points(), stint_bars(), unfinished_laps(), session_results(), load_context(), _cut_classes(), key_takeaways(), _load() (+26 more)
 
 ### Community 91 - "postgres"
 Cohesion: 0.22
@@ -720,12 +720,12 @@ Cohesion: 0.67
 Nodes (3): Content Section with Cards, Hero Section (Landing Page), Page Layout Patterns
 
 ### Community 98 - "AnomalyFilters.tsx"
-Cohesion: 0.08
-Nodes (41): AnomalyFilters(), cancelLap(), change(), resetLap(), setList(), typeLap(), write(), SEVERITY_DOT (+33 more)
+Cohesion: 0.07
+Nodes (60): Done, AnomalyFilters(), cancelLap(), change(), resetLap(), setList(), typeLap(), write() (+52 more)
 
 ### Community 99 - "useDashboard"
-Cohesion: 0.05
-Nodes (75): Task 7: Frontend API layer: types, SSE client and assistant state, Task 10: Admin page, Task 9: Replay / Telemetry page, Task A3: Stream strip, Task C3: Cards cut or locked, ApiError, apiGet(), apiPost() (+67 more)
+Cohesion: 0.08
+Nodes (46): Task 7: Frontend API layer: types, SSE client and assistant state, Task 10: Admin page, ApiError, apiGet(), apiPost(), apiStream(), handle(), parseFrame() (+38 more)
 
 ### Community 100 - "Loading States"
 Cohesion: 0.67
@@ -735,37 +735,37 @@ Nodes (3): Loading States, Skeleton Loading, Spinner
 Cohesion: 0.08
 Nodes (52): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), buildSteerProcessingDots(), buildSteerQueueHint(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat() (+44 more)
 
-### Community 103 - "uuid"
-Cohesion: 0.14
-Nodes (12): consumer_config(), ConsumerStatusStore, committed(), count(), CrashBeforeOffsetCommit, drain(), make_worker(), publish() (+4 more)
+### Community 103 - "circuit_profile"
+Cohesion: 0.28
+Nodes (7): circuit_profile(), full_throttle_stretches(), speed_class(), test_a_full_throttle_run_needs_300_m(), test_speed_classes_follow_the_bands(), test_straights_say_which_corner_they_follow_and_zones_without_a_minimum_are_skipped(), test_zones_without_turn_labels_keep_their_zone_names()
 
 ### Community 104 - "test_ai_llm_client.py"
-Cohesion: 0.10
-Nodes (23): classify_error(), http_options(), ModelTurn, ModelUnavailable, parse_turn(), APITimeoutError, body_429(), FakeHttpError (+15 more)
+Cohesion: 0.12
+Nodes (22): classify_error(), http_options(), ModelTurn, parse_turn(), APITimeoutError, body_429(), FakeHttpError, test_a_429_without_details_is_treated_as_per_minute_with_its_message_delay() (+14 more)
 
 ### Community 105 - "test_design_system_mode.py"
 Cohesion: 0.07
 Nodes (14): _contrast_ratio(), _derive_dark_palette(), _filter_anti_patterns_for_mode(), _palette_is_dark(), _query_wants_dark(), _relative_luminance(), _resolve_color_mode(), _select_palette_for_mode() (+6 more)
 
 ### Community 106 - "typing"
-Cohesion: 0.27
-Nodes (10): LapClass, consistency(), _driver_row(), _is_clean(), pace_table(), _stint_pace(), test_consistency_reports_standard_deviation_and_mad(), clean() (+2 more)
+Cohesion: 0.35
+Nodes (8): LapClass, _driver_row(), _is_clean(), pace_table(), _stint_pace(), clean(), test_equal_medians_rank_by_best_lap_then_number(), test_pace_table_hand_known_values()
 
 ### Community 107 - "check"
 Cohesion: 0.14
 Nodes (15): _brief(), saved_examples(), check(), extract_numbers(), Grounding, _matches(), Number, _values() (+7 more)
 
 ### Community 108 - "ConsumerWorker"
-Cohesion: 0.10
-Nodes (6): ConsumerSettings, ConsumerWorker, DatabaseUnavailable, main(), configure_logging(), JsonFormatter
+Cohesion: 0.06
+Nodes (17): ConsumerSettings, consumer_config(), ConsumerWorker, DatabaseUnavailable, main(), ConsumerStatusStore, configure_logging(), JsonFormatter (+9 more)
 
 ### Community 109 - "Component Patterns"
 Cohesion: 0.20
 Nodes (10): Alerts, Buttons, Cards, Component Patterns, Glass Effect (Optional - Only When Requested), Input Fields, Lists and Tables, Sheets (+2 more)
 
-### Community 110 - "view.test.tsx"
-Cohesion: 0.12
-Nodes (9): ASSISTANT_PANEL_ID, older, routes, twoSessions, completed, routes, running, stateAt() (+1 more)
+### Community 110 - "doctor.md"
+Cohesion: 0.22
+Nodes (8): Monorepo notes, Opting out of the boot check, Step 1: Run the pass, Step 2: Act by severity, Step 3: Deprecated fields are binding, Step 4: Do not overclaim on truth drift, Step 5: Compact DESIGN.md only with consent, What this owns, and what it does not
 
 ### Community 111 - "Design System Specifications"
 Cohesion: 0.40
@@ -792,16 +792,16 @@ Cohesion: 0.12
 Nodes (8): fetch(), lap_window(), main(), parse_date(), query_time(), RateLimiter, SourceUnavailable, write_json()
 
 ### Community 117 - "analysis.py"
-Cohesion: 0.07
-Nodes (42): _brief(), _channel_lap(), _channel_tool(), run(), ChannelArgs, CompareArgs, _faster(), LapArgs (+34 more)
+Cohesion: 0.06
+Nodes (46): _brief(), _channel_lap(), _channel_tool(), run(), ChannelArgs, CompareArgs, _faster(), LapArgs (+38 more)
 
 ### Community 118 - "csv"
 Cohesion: 0.06
 Nodes (13): BM25, detect_domain(), get_cip_brief(), _load_csv(), search(), search_all(), _search_csv(), BM25 (+5 more)
 
 ### Community 119 - "not_found"
-Cohesion: 0.09
-Nodes (28): get_drivers(), get_laps(), get_pace(), get_race_progress(), get_results(), get_sectors(), get_session(), get_state() (+20 more)
+Cohesion: 0.07
+Nodes (34): lttb_indices(), get_drivers(), get_laps(), get_pace(), get_race_progress(), get_results(), get_sectors(), get_session() (+26 more)
 
 ### Community 120 - "cut.ts"
 Cohesion: 0.07
@@ -812,24 +812,24 @@ Cohesion: 0.24
 Nodes (7): client_ip(), make_request(), test_a_configured_header_that_is_missing_falls_back_to_the_socket_address(), test_a_list_valued_header_uses_its_first_address(), test_no_socket_address_and_no_header_gives_unknown(), test_the_configured_header_wins_over_the_socket_address(), test_without_a_configured_header_it_uses_the_socket_address_and_ignores_forwarded_headers()
 
 ### Community 122 - "typing"
-Cohesion: 0.09
-Nodes (15): Example, generate(), main(), GeminiClient, AiSettings, answer_question(), _cached(), _evidence_and_limitations() (+7 more)
+Cohesion: 0.08
+Nodes (22): LoopResult, main(), Example, generate(), main(), GeminiClient, AiSettings, answer_question() (+14 more)
 
 ### Community 131 - "controllers/ai.py"
 Cohesion: 0.12
 Nodes (15): _answer(), examples(), query(), query_stream(), AiAnswer, AiExamples, AiQuery, ExampleItem (+7 more)
 
-### Community 132 - "test_race_progress.py"
-Cohesion: 0.23
-Nodes (7): progress_points(), stint_bars(), st(), test_a_pit_lane_pass_merges_into_one_bar(), test_a_used_set_fitted_at_a_real_stop_keeps_its_age(), test_points_stop_when_a_car_retires(), test_progress_follows_only_the_laps_stored()
+### Community 132 - "Android platform"
+Cohesion: 0.25
+Nodes (8): Android platform, Color & theming, Components & motion, Layout & structure, The Android slop test, Touch targets, Typography, Verifying the build
 
 ### Community 133 - "test_api_ai_examples.py"
 Cohesion: 0.17
 Nodes (9): normalise(), clean_log(), client(), db(), log_row(), test_a_saved_example_brings_its_tools_checks_and_trace(), test_bad_requests(), test_examples_come_with_saved_answers_only_when_verified_current_and_for_this_persona() (+1 more)
 
-### Community 134 - "test_api_reads.py"
-Cohesion: 0.12
-Nodes (10): client(), error_code(), fixture_samples(), test_a_lap_returns_exactly_its_samples_in_time_order(), test_a_time_window_is_returned_and_capped_at_the_replay_clock(), test_replay_status_brings_producer_consumer_and_progress_together(), test_unbounded_or_invalid_telemetry_queries_are_rejected(), test_unknown_lap_is_a_404() (+2 more)
+### Community 134 - "Diagnostic Scan"
+Cohesion: 0.33
+Nodes (6): 1. Accessibility (VoiceOver / TalkBack), 2. Performance, 3. Appearance & Theming, 4. Platform Conformance (CRITICAL), 5. Adaptivity, Diagnostic Scan
 
 ### Community 135 - "repositories/anomalies.py"
 Cohesion: 0.20
@@ -837,11 +837,11 @@ Nodes (6): complete_run(), fail_run(), insert_run(), list_anomalies(), RunNotRun
 
 ### Community 136 - "agent_loop.py"
 Cohesion: 0.09
-Nodes (17): AgentLoop, intent_of(), LoopResult, _problem_message(), QuotaStore, ModelClient, regrounding_message(), ToolOutcome (+9 more)
+Nodes (15): AgentLoop, intent_of(), _problem_message(), QuotaStore, ModelClient, ToolOutcome, run(), Global Constraints (+7 more)
 
 ### Community 137 - "prompts.py"
-Cohesion: 0.14
-Nodes (16): _earlier_text(), first_message(), system_prompt(), _cache_key(), test_a_live_cutoff_gets_its_own_cache_key(), test_a_long_earlier_answer_is_cut_to_1200_characters(), test_a_question_cannot_spell_out_another_requests_cache_key(), test_an_unknown_persona_is_refused() (+8 more)
+Cohesion: 0.13
+Nodes (17): _earlier_text(), first_message(), regrounding_message(), system_prompt(), _cache_key(), test_a_live_cutoff_gets_its_own_cache_key(), test_a_long_earlier_answer_is_cut_to_1200_characters(), test_a_question_cannot_spell_out_another_requests_cache_key() (+9 more)
 
 ### Community 138 - "controllers/admin.py"
 Cohesion: 0.11
@@ -851,52 +851,52 @@ Nodes (12): _command_args(), get_producer_command(), queue_producer_command(), r
 Cohesion: 0.06
 Nodes (18): cached_context(), cached(), clear(), fingerprint(), test_the_cached_context_is_rebuilt_when_the_data_changes(), client(), _order_at(), test_a_cutoff_out_of_range_is_refused() (+10 more)
 
-### Community 140 - "view.ts"
-Cohesion: 0.09
-Nodes (35): Done, Task 9: The shell (header, race strip, lap slider, race moment), File structure, Task 11: Browser check, screenshots and docs, Task 4: Frontend foundation: API layer, admin token, nav row, shared UI, stacked chart, Task 5: Engineer Overview, Task 6: Driver page, Params (+27 more)
+### Community 140 - "KpiCard.tsx"
+Cohesion: 0.07
+Nodes (52): Task 9: The shell (header, race strip, lap slider, race moment), File structure, Task 11: Browser check, screenshots and docs, Task 4: Frontend foundation: API layer, admin token, nav row, shared UI, stacked chart, Task 5: Engineer Overview, Task 6: Driver page, Task 9: Replay / Telemetry page, Task A3: Stream strip (+44 more)
 
 ### Community 141 - "Phase 8 design: the dashboard, two personas and the race engineer panel"
 Cohesion: 0.11
 Nodes (19): 10. Slices, 11. Calls I made, and what's left to the builder, 1. Intent, 2. Goals, non-goals, anti-goals, 3. Constraints, 4. Approaches considered, 5.1 Personas, 5.2 Themes (+11 more)
 
-### Community 142 - "race_story.py"
-Cohesion: 0.13
-Nodes (14): cars_in(), message_kind(), _acronym(), laps_word(), _moment(), race_story(), acr(), test_cars_named_in_a_message() (+6 more)
+### Community 142 - "/impeccable hooks"
+Cohesion: 0.33
+Nodes (6): Constraints, Failure modes, Flow, /impeccable hooks, Routing, Triage findings
 
 ### Community 143 - "synthetic_race.py"
-Cohesion: 0.21
-Nodes (10): driver(), _gear_and_rpm(), _lap(), _lap_shape(), brake(), speed(), throttle(), race() (+2 more)
+Cohesion: 0.24
+Nodes (9): driver(), _gear_and_rpm(), _lap(), _lap_shape(), brake(), speed(), throttle(), race() (+1 more)
 
 ### Community 144 - "test_api_producer.py"
 Cohesion: 0.22
 Nodes (16): admin(), clean_tables(), client(), db(), post(), producer_alive(), test_command_result_is_reported(), test_commands_need_an_admin_token() (+8 more)
 
 ### Community 145 - "argparse"
-Cohesion: 0.11
-Nodes (9): generate_html(), get_deliverable_info(), get_image_base64(), main(), enhance_prompt(), generate_batch(), generate_logo(), load_env() (+1 more)
+Cohesion: 0.06
+Nodes (18): main(), database(), test_a_failed_run_exits_non_zero_with_its_error(), test_an_unknown_session_is_reported(), test_the_command_runs_detection_and_reports_what_it_found(), test_the_database_url_is_required(), generate_html(), get_deliverable_info() (+10 more)
 
 ### Community 146 - "Sidebar.tsx"
 Cohesion: 0.08
-Nodes (28): 10. Calls made by Claude (correct any), 1. Intent, 2. Goals, 3. Non-goals, 4. Anti-goals (failure even if it works), 5. Constraints, 6. Approaches considered, 7.1 Frame (`AppShell`, `Header`, new `Sidebar`) (+20 more)
+Nodes (29): 10. Calls made by Claude (correct any), 1. Intent, 2. Goals, 3. Non-goals, 4. Anti-goals (failure even if it works), 5. Constraints, 6. Approaches considered, 7.1 Frame (`AppShell`, `Header`, new `Sidebar`) (+21 more)
 
 ### Community 147 - "pathlib"
-Cohesion: 0.05
-Nodes (11): format_brief(), format_results(), main(), main(), _run(), test_flags_hardcoded_hex_sharing_line_with_token(), test_token_only_line_reports_no_violation(), TestBm25CoreBehavior (+3 more)
+Cohesion: 0.06
+Nodes (7): main(), _run(), test_flags_hardcoded_hex_sharing_line_with_token(), test_token_only_line_reports_no_violation(), read_rows(), TestStyleTaxonomy, TestTextLayoutRetrieval
 
 ### Community 149 - "test_ai_context.py"
 Cohesion: 0.07
-Nodes (38): AiContext, cached_cut_context(), context_block(), cut_ai_context(), DriverRefError, _norm(), _period(), resolve_driver() (+30 more)
+Nodes (39): AiContext, cached_cut_context(), context_block(), cut_ai_context(), DriverRefError, _norm(), _period(), resolve_driver() (+31 more)
 
 ### Community 151 - "detector.py"
-Cohesion: 0.15
-Nodes (10): detect_driver(), detect_session(), DriverResult, race_situation(), _round(), _scaled_distance(), _segment(), _traces() (+2 more)
+Cohesion: 0.14
+Nodes (13): AlignedPair, segments(), detect_driver(), detect_session(), DriverResult, race_situation(), _round(), _row() (+5 more)
 
 ### Community 152 - "RunningOrderCard.test.tsx"
 Cohesion: 0.47
 Nodes (5): bodyRows(), pitted, renderCard(), rowOf(), table()
 
 ### Community 153 - "ingest.py"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (10): _has_placeholder(), add_progress(), ensure_drivers(), ensure_sessions(), identity(), _number(), row_for(), TableSpec (+2 more)
 
 ### Community 154 - "raceClock.test.ts"
@@ -912,8 +912,8 @@ Cohesion: 0.10
 Nodes (16): Checks, Frontend, Personas and themes, Run it, The frame, URL parameters, How a replay works, Modes (+8 more)
 
 ### Community 157 - "AssistantPanel.test.tsx"
-Cohesion: 0.18
-Nodes (9): apiError(), dockedPanel(), examplesEngineer, json(), older, routes, stubWidth(), twoRaces (+1 more)
+Cohesion: 0.09
+Nodes (13): UrlState, apiError(), dockedPanel(), examplesEngineer, json(), older, routes, stubWidth() (+5 more)
 
 ### Community 158 - "slide_search_core.py"
 Cohesion: 0.08
@@ -923,9 +923,9 @@ Nodes (17): format_context(), format_result(), main(), BM25, calculate_pattern_b
 Cohesion: 0.31
 Nodes (7): env(), failure(), FORWARDED_HEADERS, GET(), POST(), relay(), sameSecret()
 
-### Community 160 - "new-work.md"
-Cohesion: 0.05
-Nodes (32): Impeccable Documenter, Input Contract, Output Contract, Workflow, Checks, in order, Disposition, Impeccable Finish Reviewer, Input Contract (+24 more)
+### Community 160 - "Impeccable Finish Reviewer"
+Cohesion: 0.29
+Nodes (6): Checks, in order, Disposition, Impeccable Finish Reviewer, Input Contract, Output Contract, Verdict Pass
 
 ### Community 161 - "Tailwind CSS Utility Reference"
 Cohesion: 0.05
@@ -980,16 +980,16 @@ Cohesion: 0.06
 Nodes (32): 1. Mobile-First Design, 2. Consistent Breakpoint Usage, 3. Test at Breakpoint Boundaries, 4. Use Container for Content Width, 5. Progressive Enhancement, 6. Avoid Too Many Breakpoints, Best Practices, Breakpoint System (+24 more)
 
 ### Community 174 - "comparison.py"
-Cohesion: 0.19
-Nodes (11): _clean_floats(), compare(), lap_conditions(), LapInput, _limitations(), _sub(), _summary(), _when() (+3 more)
+Cohesion: 0.28
+Nodes (9): compare(), lap_conditions(), LapInput, _limitations(), _sub(), _summary(), _when(), lap_input() (+1 more)
 
 ### Community 175 - "Typography Specifications"
 Cohesion: 0.06
 Nodes (30): Accessibility, Base System, Best Practices, Clean & Modern, Common Font Pairings, Contrast Requirements, CSS Implementation, Editorial (+22 more)
 
 ### Community 176 - "live.md"
-Cohesion: 0.07
-Nodes (26): Step 1: Parse the request, Step 2: Reuse the page, then start, Step 3: Generate, Step 4: Accept and close, Cleanup, Exit, First-time setup, Handle `accept` (+18 more)
+Cohesion: 0.06
+Nodes (33): Apply at system scale, Audit before choosing, Choose a strategy, Contrast and perception, Live-mode signature params, Verify, Visitor mode, Step 1: Parse the request (+25 more)
 
 ### Community 177 - "Logo Usage Rules"
 Cohesion: 0.07
@@ -1004,8 +1004,8 @@ Cohesion: 0.07
 Nodes (28): Accordion, Alert, ARIA Labels, Checkbox and Radio, Color Contrast, Command Palette Navigation, Component-Specific Patterns, Dialog/Modal Navigation (+20 more)
 
 ### Community 180 - "test_control_plane.py"
-Cohesion: 0.28
-Nodes (8): CommandQueue, command_row(), insert_command(), test_a_command_locked_by_another_worker_is_skipped(), test_a_crashing_handler_marks_the_command_failed_and_the_queue_moves_on(), test_a_rejection_keeps_its_reason(), test_oldest_pending_command_is_handled_first_and_its_result_recorded(), test_stale_commands_expire_and_are_never_executed()
+Cohesion: 0.22
+Nodes (9): CommandQueue, command_row(), insert_command(), test_a_command_locked_by_another_worker_is_skipped(), test_a_crashing_handler_marks_the_command_failed_and_the_queue_moves_on(), test_a_rejection_keeps_its_reason(), test_heartbeat_creates_then_updates_the_producer_status(), test_oldest_pending_command_is_handled_first_and_its_result_recorded() (+1 more)
 
 ### Community 181 - "re"
 Cohesion: 0.18
@@ -1027,9 +1027,9 @@ Nodes (27): $type, $value, lg, sm, $type, $value, $type, $value (+19 more)
 Cohesion: 0.19
 Nodes (10): get_anomaly(), _item(), list_anomalies(), AccessToken, Anomaly, AnomalyList, DetectionRequest, DetectionRun (+2 more)
 
-### Community 186 - "new-work.md"
-Cohesion: 0.05
-Nodes (40): Assess Adaptation Challenge, Implement & Verify, Android platform, Color & theming, Components & motion, Layout & structure, The Android slop test, Touch targets (+32 more)
+### Community 186 - "impeccable/SKILL.md"
+Cohesion: 0.06
+Nodes (34): Assess Adaptation Challenge, Implement & Verify, Recommended Actions, Save the Report, Craft (deprecated alias), Craft floor, Refuse, Verify (+26 more)
 
 ### Community 187 - "updatePendingCounter"
 Cohesion: 0.17
@@ -1040,16 +1040,20 @@ Cohesion: 0.08
 Nodes (25): Accessibility, Archival, Asset Approval Checklist, Automation Support, Color Compliance, Common Issues & Fixes, Content Accessibility, Content Quality (+17 more)
 
 ### Community 189 - "producer/app/main.py"
-Cohesion: 0.10
-Nodes (8): 7.3 Race clock, Command, Settings, JsonFormatter, main(), StartArgs, effective_speed(), test_requested_speed_is_clamped_to_the_publish_cap()
+Cohesion: 0.08
+Nodes (10): Command, Settings, connection_config(), missing_topics(), JsonFormatter, main(), StartArgs, effective_speed() (+2 more)
 
 ### Community 190 - "Logo AI Prompt Engineering"
 Cohesion: 0.08
 Nodes (25): Common Pitfalls, Core Prompt Structure, Detailed Brief, Eco/Sustainable, Effective Keywords by Style, Fashion Brand, Healthcare, Industry-Specific Prompts (+17 more)
 
-### Community 191 - "impeccable/SKILL.md"
-Cohesion: 0.07
-Nodes (25): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Craft floor, Refuse, Verify (+17 more)
+### Community 191 - "bolder.md"
+Cohesion: 0.33
+Nodes (5): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat
+
+### Community 192 - "test_core.py"
+Cohesion: 0.04
+Nodes (5): TestBm25CoreBehavior, TestDiagnosticsContracts, TestDomainDetection, TestSearchDomains, TestTokenizer
 
 ### Community 193 - "Color Palette Management"
 Cohesion: 0.08
@@ -1111,6 +1115,10 @@ Nodes (10): build_context(), _display_name(), execute_run(), RunActive, RunOutco
 Cohesion: 0.13
 Nodes (11): _e(), generate_chart_slide(), generate_cta_slide(), generate_deck(), generate_metrics_slide(), generate_problem_slide(), generate_solution_slide(), generate_testimonial_slide() (+3 more)
 
+### Community 209 - "CatalogRefreshTest"
+Cohesion: 0.19
+Nodes (3): CatalogRefreshTest, read_rows(), TestTextLayoutDataContracts
+
 ### Community 210 - "Impeccable Asset Producer"
 Cohesion: 0.10
 Nodes (18): Core Rule, Decision Comps, Impeccable Asset Producer, Input Contract, Output Contract, Review handoff, The job, Act on the receipt (+10 more)
@@ -1132,8 +1140,8 @@ Cohesion: 0.11
 Nodes (20): $type, $value, $type, $value, $type, $value, $type, $value (+12 more)
 
 ### Community 215 - "Responsive Design"
-Cohesion: 0.10
-Nodes (19): Assess Adaptation Challenge, Breakpoints: Content-Driven, Desktop Adaptation (Mobile → Desktop), Detect Input Method, Not Just Screen Size, Email Adaptation (Web → Email), Layout Adaptation Patterns, Mobile Adaptation (Desktop → Mobile), Mobile-First: Write It Right (+11 more)
+Cohesion: 0.08
+Nodes (25): Assess Adaptation Challenge, Breakpoints: Content-Driven, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Detect Input Method, Not Just Screen Size, Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Patterns (+17 more)
 
 ### Community 216 - "createLiveBrowserDomHelpers"
 Cohesion: 0.16
@@ -1216,8 +1224,8 @@ Cohesion: 0.12
 Nodes (15): 22 Art Direction Styles, Banner Sizes & Art Direction Styles Reference, Complete Banner Sizes, CTA Rules, Design Principles, Pinterest Research Queries, Print, Print Specs (+7 more)
 
 ### Community 236 - "assistantState.test.tsx"
-Cohesion: 0.10
-Nodes (19): AiAnswer, App(), AssistantProvider(), errorText(), pageOf(), STEP, renderButton(), fullPage() (+11 more)
+Cohesion: 0.07
+Nodes (27): AiAnswer, AssistantProvider(), errorText(), pageOf(), asPersona(), asTheme(), deviceTheme(), PreferencesProvider() (+19 more)
 
 ### Community 237 - "Handle `generate`"
 Cohesion: 0.12
@@ -1303,9 +1311,9 @@ Nodes (12): Action Summary, Ask the User, Assessment A: Design Review, Assessmen
 Cohesion: 0.08
 Nodes (23): Component translation rules, Narrative mapping, Pitfalls, Scan mode (approach C: auto-extract, then confirm descriptive language), Schema, Seed mode, Step 1: Find the design assets, Step 1: Route through new-work's workshop (+15 more)
 
-### Community 261 - "test_anomaly_cli.py"
-Cohesion: 0.24
-Nodes (6): main(), database(), test_a_failed_run_exits_non_zero_with_its_error(), test_an_unknown_session_is_reported(), test_the_command_runs_detection_and_reports_what_it_found(), test_the_database_url_is_required()
+### Community 261 - "Impeccable Documenter"
+Cohesion: 0.40
+Nodes (4): Impeccable Documenter, Input Contract, Output Contract, Workflow
 
 ### Community 262 - "Primitive Tokens"
 Cohesion: 0.17
@@ -1326,6 +1334,10 @@ Nodes (12): $type, $value, bg, bg, padding, shadow, card, bg (+4 more)
 ### Community 266 - "Simplify the Design"
 Cohesion: 0.17
 Nodes (11): Assess Current State, Code Simplification, Content Simplification, Document Removed Complexity, Information Architecture, Interaction Simplification, Layout Simplification, Plan Simplification (+3 more)
+
+### Community 267 - "/impeccable foundations"
+Cohesion: 0.40
+Nodes (4): /impeccable foundations, What "done" means, With an id: fix that one item, Without an argument: the roadmap
 
 ### Community 269 - "Core Visual Elements"
 Cohesion: 0.18
@@ -1396,8 +1408,8 @@ Cohesion: 0.20
 Nodes (9): Cognitive Load Assessment, Cognitive Load Checklist, Critique rubric, Extraneous Load: Bad Design, Germane Load: Learning Effort, Heuristics Scoring Guide, Intrinsic Load: The Task Itself, The Working Memory Rule (+1 more)
 
 ### Community 287 - "Init flow"
-Cohesion: 0.15
-Nodes (11): Craft (deprecated alias), Completion gate, Init flow, Step 1: Load current state, Step 2: Explore the project, Step 3: Interview for product truth, Step 4: Write PRODUCT.md, Step 5: Record workflow defaults (+3 more)
+Cohesion: 0.20
+Nodes (10): Completion gate, Init flow, Step 1: Load current state, Step 2: Explore the project, Step 3: Interview for product truth, Step 4: Write PRODUCT.md, Step 5: Record workflow defaults, Step 6: Wrap up or resume (+2 more)
 
 ### Community 288 - "syncEditBadgeHitProxies"
 Cohesion: 0.27
@@ -1415,12 +1427,16 @@ Nodes (19): Admin access (spec §14), AI assistant (spec §11), Analytics (spec 
 Cohesion: 0.22
 Nodes (9): 1. The Wall of Options, 2. The Memory Bridge, 3. The Hidden Navigation, 4. The Jargon Barrier, 5. The Visual Noise Floor, 6. The Inconsistent Pattern, 7. The Multi-Task Demand, 8. The Context Switch (+1 more)
 
+### Community 293 - "Visualize: Direction Comps & Asset Production"
+Cohesion: 0.40
+Nodes (5): After approval: the comp becomes a spec, Generate three compositional options, One approval point, Plates and provenance, Visualize: Direction Comps & Asset Production
+
 ### Community 294 - "Operate mode depth (and Read notes)"
 Cohesion: 0.22
 Nodes (9): Color, Components, Layout, Motion, Operate mode depth (and Read notes), Product constraints, Product permissions, The product slop test (+1 more)
 
 ### Community 295 - "Shape"
-Cohesion: 0.22
+Cohesion: 0.25
 Nodes (8): Cadence, Confirm and stop, Phase 1: Discovery interview, Phase 2: Resolve the design direction, Phase 3: Write the brief, Round 1: purpose, people, and outcome, Round 2: material, behavior, and boundaries, Shape
 
 ### Community 296 - "Challenges 2: interview guide"
@@ -1431,9 +1447,9 @@ Nodes (8): 1. The headline story: who won the race?, 2. Data source (OpenF1), 3.
 Cohesion: 0.22
 Nodes (9): 9.1 Lap segmentation, 9.2 Race periods, 9.3 Clean-lap filter, 9.4 Distance alignment (where time is lost), 9.5 Metrics (with units), 9.6 Driver comparison, 9.7 Race-event analysis, 9.8 Tests (+1 more)
 
-### Community 298 - "test_text_layout_resilience.py"
-Cohesion: 0.18
-Nodes (3): read_rows(), TestTextLayoutDataContracts, TestTextLayoutRetrieval
+### Community 298 - "Operate"
+Cohesion: 0.50
+Nodes (3): Comps, Directions, Operate
 
 ### Community 299 - "input"
 Cohesion: 0.29
@@ -1496,8 +1512,8 @@ Cohesion: 0.33
 Nodes (5): Checks, in order, Impeccable Motion Reviewer, Input Contract, Output Contract, Verdict Pass
 
 ### Community 319 - "main.tsx"
-Cohesion: 0.15
-Nodes (11): dependencies, react@19.3.1, react-dom@19.3.1, react-is@19.3.1, react-router@8.5.3, recharts@3.11.3, @tanstack/react-query@5.108.4, shouldRetry() (+3 more)
+Cohesion: 0.38
+Nodes (3): shouldRetry(), App(), queryClient
 
 ### Community 320 - "Slides"
 Cohesion: 0.33
@@ -1527,9 +1543,9 @@ Nodes (5): $type, $value, border, border, border
 Cohesion: 0.60
 Nodes (5): radius, radius, radius, $type, $value
 
-### Community 328 - "tests/conftest.py"
-Cohesion: 0.27
-Nodes (5): database_url(), kafka_bootstrap(), kafka_topics(), pool(), _required_env()
+### Community 328 - "Persuade and Experience"
+Cohesion: 0.50
+Nodes (3): Comps, Directions, Persuade and Experience
 
 ### Community 329 - "Common Rules for Professional UI"
 Cohesion: 0.40
@@ -1591,9 +1607,13 @@ Nodes (9): Color & materials, Components & controls, iOS platform, Layout & stru
 Cohesion: 0.22
 Nodes (8): test_a_session_without_laps_answers_lap_zero(), Global Constraints, Phase 8 · Slice 1 (the frame) Implementation Plan, Review Focus, Task 11: The assistant panel, Task 12: Browser check, saved examples, docs, Task 4: Persona-aware assistant (prompt, context, cache, log), Task 8: Base components and formats
 
-### Community 348 - "colorize.md"
-Cohesion: 0.25
-Nodes (7): Apply at system scale, Audit before choosing, Choose a strategy, Contrast and perception, Live-mode signature params, Verify, Visitor mode
+### Community 348 - "Read"
+Cohesion: 0.50
+Nodes (3): Comps, Directions, Read
+
+### Community 349 - "Command guidance"
+Cohesion: 0.50
+Nodes (3): Command guidance, No-argument routing: the context-aware menu, Workflow questions
 
 ### Community 350 - "Adaptation Strategies"
 Cohesion: 0.40
@@ -1612,22 +1632,22 @@ Cohesion: 0.29
 Nodes (7): scripts, build, dev, lint, preview, test, typecheck
 
 ## Knowledge Gaps
-- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **41 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `clamp()` connect `view.test.tsx` to `Hardening Dimensions`, `Responsive Design`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Are the 7 inferred relationships involving `useDashboard()` (e.g. with `Task 10: Overview, slice-1 form (running order, speed trace at the lap, pipeline status)` and `Task 9: The shell (header, race strip, lap slider, race moment)`) actually correct?**
   _`useDashboard()` has 7 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Apple HIG Designer` be split into smaller, more focused modules?**
   _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
-- **Why does `cut_ai_context()` connect `test_ai_context.py` to `SessionContext`, `cut_env`, `view.ts`, `execute_run`, `test_ai_tools.py`, `test_laps.py`, `analysis.py`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+- **Why does `cut_ai_context()` connect `test_ai_context.py` to `SessionContext`, `cut_env`, `AnomalyFilters.tsx`, `execute_run`, `test_ai_tools.py`, `test_laps.py`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Should `live-browser.js` be split into smaller, more focused modules?**
   _Cohesion score 0.027203579418344517 - nodes in this community are weakly interconnected._
-- **Why does `Done` connect `view.ts` to `Card`, `Handoff: Phase 8 after the AI assistant slice`, `types.ts`, `test_ai_context.py`, `assistant.tsx`, `cut.ts`, `react`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+- **Why does `Done` connect `AnomalyFilters.tsx` to `Card`, `Handoff: Phase 8 after the AI assistant slice`, `test_ai_context.py`, `assistant.tsx`, `cut.ts`, `react`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Should `resumeSession` be split into smaller, more focused modules?**
   _Cohesion score 0.050883898709985664 - nodes in this community are weakly interconnected._

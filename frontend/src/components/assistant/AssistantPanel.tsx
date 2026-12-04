@@ -81,10 +81,12 @@ export function AssistantPanel() {
         // role="complementary" is what <aside> means; an <aside> can't take role="dialog", and swapping the tag
         // would remount the panel and lose its scroll position and focus.
         role={modal ? "dialog" : "complementary"} aria-modal={modal || undefined} aria-label="Assistant">
-        <div className="shrink-0 border-b border-line px-4 py-3">
+        <div className="shrink-0 px-4 pb-1 pt-3">
           <div className="flex min-h-10 items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[17px] font-semibold leading-snug">
-              <Sparkle className="size-4 text-accent-ink" />
+            <h2 className="flex items-center gap-2.5 text-[17px] font-semibold leading-snug tracking-tight">
+              <span aria-hidden="true" className="spark-orb grid size-7 place-items-center rounded-xl text-white">
+                <Sparkle className="size-3.5" />
+              </span>
               Race assistant
             </h2>
             <div className="-mr-2 flex items-center gap-1">

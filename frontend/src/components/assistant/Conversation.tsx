@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 
 import { useAssistant, type Turn } from "../../state/assistant";
+import { Sparkle } from "./AskAboutThis";
 import { AnswerView } from "./AnswerView";
 import { currentStep, LiveProgress } from "./LiveProgress";
 
@@ -18,7 +19,7 @@ const NoticeIcon = () => (
 function TurnView({ turn, selected, onInspect }: { turn: Turn; selected: boolean; onInspect?: () => void }) {
   return (
     <div className="space-y-2">
-      <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-accent-fill px-3.5 py-2 text-white">
+      <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-gradient-to-br from-accent to-accent-fill px-3.5 py-2 text-white shadow-[0_6px_18px_-8px_var(--accent),inset_0_1px_0_rgba(255,255,255,.25)]">
         <span className="sr-only">You asked: </span>
         <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{turn.question}</p>
       </div>
@@ -30,7 +31,7 @@ function TurnView({ turn, selected, onInspect }: { turn: Turn; selected: boolean
       )}
       {turn.status === "error" && (
         <div role="alert"
-          className="flex gap-2 rounded-2xl rounded-bl-md bg-bubble px-3.5 py-3 text-[15px] leading-snug text-fg">
+          className="flex gap-2 glass-bubble rounded-2xl rounded-bl-md px-3.5 py-3 text-[15px] leading-snug text-fg">
           <NoticeIcon />
           <p>{turn.error}</p>
         </div>
@@ -70,9 +71,14 @@ export function Conversation({
     <div ref={scroller} className={className}>
       <p aria-live="polite" className="sr-only">{pendingTurn ? currentStep(pendingTurn) : ""}</p>
       {count === 0 && (
-        <p className="py-6 text-center text-[14px] leading-snug text-muted">
-          Ask anything about this race, or tap the sparkle for ideas.
-        </p>
+        <div className="grid place-items-center gap-3 px-6 py-10 text-center">
+          <span aria-hidden="true" className="spark-orb grid size-12 place-items-center rounded-2xl text-white">
+            <Sparkle className="size-6" />
+          </span>
+          <p className="max-w-[16rem] text-[14px] leading-snug text-muted">
+            Ask anything about this race, or tap the sparkle for ideas.
+          </p>
+        </div>
       )}
       <div ref={log} role="log" aria-label="Conversation" tabIndex={-1} className="space-y-5 focus:outline-none">
         {turns.map((turn) => (

@@ -72,3 +72,15 @@ body {
 /* Number fields without the browser's spinner arrows. */
 .no-spin { appearance: textfield; -moz-appearance: textfield; }
 .no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Inside the glass panel: a message and the context card are lighter panes of the same glass, not solid boxes. */
+@utility glass-bubble {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fg) 7%, transparent), color-mix(in srgb, var(--fg) 3%, transparent));
+  border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+@utility spark-orb {
+  background: radial-gradient(circle at 30% 25%, #ff8a6b, var(--accent-fill) 55%, #7a1f10);
+  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+}

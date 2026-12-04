@@ -36,7 +36,7 @@ export function LiveProgress({ turn }: { turn: Turn }) {
 
   const labels = turn.steps.map(stepLabel);
   return (
-    <div className="mt-3 rounded-2xl rounded-bl-md bg-bubble px-3.5 py-3 text-[13px]">
+    <div className="mt-3 glass-bubble rounded-2xl rounded-bl-md px-3.5 py-3 text-[13px]">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-fg">Working on it</span>
         <span className="tabular text-muted">{`${seconds} s`}</span>

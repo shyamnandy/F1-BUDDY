@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "frontend/src/index.css": {
-    "mtime": 1796393707.3192883,
-    "seen": 1796393847.326859,
-    "ast_hash": "00197877d349b168cb97f9e448afb409",
+    "mtime": 1796393998.1714923,
+    "seen": 1796394129.5079849,
+    "ast_hash": "bafa9f7a5bff814548e88a921bdd2594",
     "semantic_hash": ""
   },
   "frontend/src/main.tsx": {
@@ -1320,9 +1320,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/AnswerView.tsx": {
-    "mtime": 1796171141.4351258,
-    "seen": 1796199349.237902,
-    "ast_hash": "a8ebde233af64d3ef959369214e2af57",
+    "mtime": 1796393998.1780264,
+    "seen": 1796394129.492176,
+    "ast_hash": "fb2ed90c35ed0e15d1737acf62a0a165",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/AskAboutThis.tsx": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/AssistantPanel.tsx": {
-    "mtime": 1796393707.322244,
-    "seen": 1796393847.3048818,
-    "ast_hash": "ef701f78c730164bbf80d6c996651983",
+    "mtime": 1796393998.1714923,
+    "seen": 1796394129.492176,
+    "ast_hash": "d75814e3f5f51293837416b60721026f",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Markdown.tsx": {
@@ -1878,27 +1878,27 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Composer.tsx": {
-    "mtime": 1796392147.5489686,
-    "seen": 1796392474.1393425,
-    "ast_hash": "697fa8898b182fff14abd9d96ee0cc28",
+    "mtime": 1796393998.1783602,
+    "seen": 1796394129.492176,
+    "ast_hash": "fa2b983fa18297422350a68b135280fc",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Conversation.tsx": {
-    "mtime": 1796393707.322244,
-    "seen": 1796393847.3058882,
-    "ast_hash": "20f196d61bce350f777af379ff98ba5f",
+    "mtime": 1796393998.1714923,
+    "seen": 1796394129.492176,
+    "ast_hash": "8187e3a4f07d2a19014ab1ccbcbdbe42",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/Framing.tsx": {
-    "mtime": 1796386419.9853103,
-    "seen": 1796392474.1393425,
-    "ast_hash": "a785bc7ba4f309215b6bbe9cc825370e",
+    "mtime": 1796393998.1714923,
+    "seen": 1796394129.492176,
+    "ast_hash": "d15c5d7f0891df1f29e2f1dac2f9eadb",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/LiveProgress.tsx": {
-    "mtime": 1796172109.52211,
-    "seen": 1796199349.237902,
-    "ast_hash": "df7e76eed89903404753bbc7b392e4d2",
+    "mtime": 1796393998.1783602,
+    "seen": 1796394129.492176,
+    "ast_hash": "dc22cac3671cc17299b766bad305a5dc",
     "semantic_hash": ""
   },
   "frontend/src/components/assistant/cardAsks.ts": {
