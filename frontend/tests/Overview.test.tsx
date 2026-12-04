@@ -30,8 +30,6 @@ const allRoutes: Routes = {
   "/api/anomalies": fx.anomalyList,
 };
 
-const NO_DRIVER = "Pick a car in the running order to see their speed trace at this lap.";
-
 describe("Overview page", () => {
   it("shows the fan overview by default and the engineer overview when switched", async () => {
     stubApi(allRoutes);
@@ -70,11 +68,25 @@ describe("Overview page", () => {
     expect(screen.queryByRole("combobox", { name: "Driver" })).toBeNull();
   });
 
-  it("offers no speed trace question until a driver is chosen", async () => {
-    stubApi({ ...allRoutes, "/api/ai/examples": fx.examplesFan });
+  it("follows the race leader, and says so, until a car is picked", async () => {
+    const { calls } = stubApi(allRoutes);
     renderApp("/?persona=engineer");
-    await screen.findByText(NO_DRIVER);
-    expect(screen.queryByRole("button", { name: "Ask the assistant about Speed trace" })).toBeNull();
+
+    expect(await screen.findByText("Race leader · RUS on lap 30")).toBeInTheDocument();
+    expect(await screen.findByRole("figure", { name: /speed trace for RUS/i })).toBeInTheDocument();
+    expect(calls).toContain("/api/telemetry?session_key=11377&driver_number=63&lap_number=30");
+    expect(screen.queryByRole("button", { name: "Back to leader" })).toBeNull();
+  });
+
+  it("shows a picked car and goes back to the leader", async () => {
+    stubApi(allRoutes);
+    renderApp("/?persona=engineer&drivers=3", <LocationProbe />);
+
+    expect(await screen.findByText("VER on lap 30")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to leader" }));
+
+    expect(await screen.findByText("Race leader · RUS on lap 30")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).not.toHaveTextContent("drivers=");
   });
 
   it("asks for the speed trace of the chosen driver on this lap", async () => {
@@ -90,15 +102,6 @@ describe("Overview page", () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({
       question: "Analyse VER's speed trace on lap 30.", card: "speed_trace", at_lap: 30, drivers: [3] });
-  });
-
-  it("asks for a driver before drawing a speed trace", async () => {
-    const { calls } = stubApi(allRoutes);
-    renderApp("/?persona=engineer");
-
-    expect(await screen.findByText(NO_DRIVER)).toBeInTheDocument();
-    expect(screen.queryByRole("figure")).toBeNull();
-    expect(calls.some((call) => call.startsWith("/api/telemetry"))).toBe(false);
   });
 
   it("selects the header driver from the running order", async () => {

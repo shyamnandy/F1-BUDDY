@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { RaceState, ReplayStatus, RunStatus } from "../src/api/types";
@@ -44,7 +45,7 @@ describe("chipText", () => {
 
 describe("StatusChip", () => {
   it("shows the words, with a dot that only repeats them", () => {
-    render(<StatusChip status={withRun("RUNNING")} state={atLap(9)} session={fx.sessionDetail} />);
+    render(<MemoryRouter><StatusChip status={withRun("RUNNING")} state={atLap(9)} session={fx.sessionDetail} /></MemoryRouter>);
     expect(screen.getByText("Live replay · Baku 2026 · Lap 9/51")).toBeInTheDocument();
   });
 });

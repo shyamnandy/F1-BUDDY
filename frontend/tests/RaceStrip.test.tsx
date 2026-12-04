@@ -16,7 +16,7 @@ describe("RaceStrip", () => {
 
     const expected = [
       "Baku, Azerbaijan", "2026 Race · 26 Sep 2026", "Race clock53:55", "Lap 30 / 51", "Green flag",
-      "YELLOW IN TRACK SECTOR 6", "Air 26.4 °C · Track 42.8 °C · Dry · Wind 1.5 m/s SW",
+      "Yellow in track sector 6", "Air 26.4 °C", "Track 42.8 °C", "Dry", "Wind 1.5 m/s SW",
     ];
     for (const text of expected) expect(strip()).toHaveTextContent(text);
     // In the brief's order, left to right.
@@ -58,7 +58,7 @@ describe("RaceStrip", () => {
     render(<RaceStrip session={fx.sessionDetail} state={withTrack("GREEN", message)} loading={false} />);
 
     const shown = screen.getByTitle(long);
-    expect(shown).toHaveTextContent(long);
+    expect(shown.textContent).toBe(long.charAt(0) + long.slice(1).toLowerCase());  // read as a sentence
     expect(shown).toHaveClass("truncate");
   });
 

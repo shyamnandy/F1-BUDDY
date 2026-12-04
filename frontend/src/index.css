@@ -37,8 +37,20 @@
   --color-accent-ink: var(--accent-ink); --color-accent-fill: var(--accent-fill);
   --color-green: var(--green); --color-amber: var(--amber); --color-red: var(--red); --color-sc: var(--sc); --color-trace-tools: var(--trace-tools);
   --shadow-card: var(--shadow);
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
 body { background: var(--bg); color: var(--fg); }
 .tabular { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Frosted glass for floating surfaces (dropdowns, sidebar tooltips, the suggestions popover). */
+.glass {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  box-shadow: 0 12px 32px -8px rgba(0,0,0,.45), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+}
+/* Number fields without the browser's spinner arrows. */
+.no-spin { appearance: textfield; -moz-appearance: textfield; }
+.no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

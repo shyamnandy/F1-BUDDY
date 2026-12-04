@@ -7,6 +7,7 @@ import { useId, useRef, type KeyboardEvent, type Ref } from "react";
 
 import { useAssistant, useAssistantDraft } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
+import { Suggestions } from "./Suggestions";
 import { RING, TEXT_BUTTON } from "./styles";
 
 const MAX_CHARS = 500;
@@ -63,11 +64,14 @@ export function Composer({ boxRef, className = "shrink-0 border-t border-line px
         <textarea ref={setBox} id={boxId} rows={2} maxLength={MAX_CHARS} value={draft}
           placeholder="Ask about this race…" aria-describedby={near ? countId : undefined}
           onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} className={BOX} />
-        <div className="flex items-center justify-end gap-3 px-2 pb-2">
+        <div className="flex items-center justify-between gap-3 px-2 pb-2">
+          <Suggestions />
+          <div className="flex items-center gap-3">
           {near && (
             <span id={countId} className="tabular text-[12px] text-muted">{`${draft.length}/${MAX_CHARS}`}</span>
           )}
           <button type="submit" disabled={!canSend} className={SEND}>Send</button>
+          </div>
         </div>
       </div>
       <div className="mt-2 flex items-start justify-end gap-3 empty:hidden">

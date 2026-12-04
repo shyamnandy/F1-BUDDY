@@ -1,5 +1,5 @@
 /**
- * The stream strip (spec §7.2): four tiles that show the recorded race moving through the pipeline — the producer,
+ * The stream strip (spec §7.2), now the top of the Replay page: four tiles that show the recorded race moving through the pipeline — the producer,
  * Kafka, the consumer's processed events and the analysis — from the public replay status (polled) and the
  * dashboard's lap. Every number is real: rates are the change between two polls over the time between them, and
  * idle means idle ("—", no sparkline). Colour marks the dot only; the words carry the meaning.
@@ -69,7 +69,7 @@ export function StreamStrip() {
 
   if (status.isError) {
     return (
-      <section aria-label="Data stream" className="mt-3 flex min-h-10 flex-wrap items-center gap-3 rounded-xl border border-card-line bg-card px-3 py-2 text-[13px]">
+      <section aria-label="Data stream" className="flex min-h-10 flex-wrap items-center gap-3 rounded-xl border border-card-line bg-card px-3 py-2 text-[13px]">
         <span aria-hidden="true" className={`size-2 rounded-full ${DOT.bad}`} />
         <span className="text-fg">Pipeline status unavailable</span>
         <button type="button" onClick={() => void status.refetch()}
@@ -123,7 +123,7 @@ export function StreamStrip() {
   }
 
   return (
-    <section aria-label="Data stream" className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <section aria-label="Data stream" className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <Tile label="Producer" value={producer.value} tone={producer.tone} idle={idle && !paused}>
         {active || paused ? speedLabel(run?.effective_speed) : DASH}
       </Tile>

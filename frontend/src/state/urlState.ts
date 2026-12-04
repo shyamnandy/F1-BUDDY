@@ -43,6 +43,7 @@ export interface UrlState {
   setSession(n: number): void;
   setLap(n?: number): void;
   toggleDriver(n: number): void;
+  clearDrivers(): void;
 }
 
 export function useUrlState(): UrlState {
@@ -71,5 +72,7 @@ export function useUrlState(): UrlState {
     else p.delete("drivers");
   }, { replace: false }), [update, drivers]);
 
-  return { session, lap, drivers, setSession, setLap, toggleDriver };
+  const clearDrivers = useCallback(() => update((p) => { p.delete("drivers"); }, { replace: false }), [update]);
+
+  return { session, lap, drivers, setSession, setLap, toggleDriver, clearDrivers };
 }

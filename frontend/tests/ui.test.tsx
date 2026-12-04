@@ -11,6 +11,8 @@ import { Cell } from "../src/components/ui/Cell";
 import { EmptyState } from "../src/components/ui/EmptyState";
 import { ErrorState, retryFor } from "../src/components/ui/ErrorState";
 import { SegmentedControl } from "../src/components/ui/SegmentedControl";
+import { Select } from "../src/components/ui/Select";
+import userEvent from "@testing-library/user-event";
 import { Skeleton } from "../src/components/ui/Skeleton";
 import { WakingBanner } from "../src/components/ui/WakingBanner";
 
@@ -161,5 +163,27 @@ describe("Cell", () => {
     expect(s).toHaveClass("@2xl:col-span-5", "@5xl:col-span-4");
     expect(l).toHaveClass("@2xl:col-span-7", "@5xl:col-span-8");
     expect(full).toHaveClass("@2xl:col-span-12", "@5xl:col-span-4");
+  });
+});
+
+describe("Select", () => {
+  it("opens a listbox, moves with the arrows, picks with Enter and closes on a click outside", async () => {
+    const onChange = vi.fn();
+    render(<div><Select label="Car" value="a" onChange={onChange}
+      options={[{ value: "a", label: "A" }, { value: "b", label: "B" }, { value: "c", label: "C" }]} />
+      <p>outside</p></div>);
+    const box = screen.getByRole("combobox", { name: "Car" });
+    expect(box).toHaveTextContent("A");
+
+    await userEvent.click(box);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onChange).toHaveBeenCalledWith("b");
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    await userEvent.click(box);
+    await userEvent.click(screen.getByText("outside"));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

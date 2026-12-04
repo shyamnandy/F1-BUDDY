@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { vi } from "vitest";
@@ -122,3 +123,9 @@ export const sse = (frames: [string, unknown][]): Response =>
 data: ${JSON.stringify(data)}
 
 `).join(""));
+
+/** Opens a dropdown (the app's own Select) and picks an option by its name. */
+export async function choose(trigger: HTMLElement, option: string | RegExp) {
+  await userEvent.click(trigger);
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+}

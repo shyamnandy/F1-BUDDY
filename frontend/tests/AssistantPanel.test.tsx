@@ -64,6 +64,11 @@ async function dockedPanel(extra: Routes = {}, path = "/?drivers=3") {
   return { ...api, panel, box };
 }
 
+/** The suggestions live in a popover behind the sparkle beside the box. */
+async function openSuggestions(panel: HTMLElement) {
+  await userEvent.click(within(panel).getByRole("button", { name: "Suggested questions" }));
+}
+
 const posts = (calls: string[]) => calls.filter((call) => call === "POST /api/ai/query/stream");
 
 // A second, older race to switch to (the API lists the newest first).
@@ -88,13 +93,15 @@ describe("the assistant panel", () => {
     const { panel } = await dockedPanel();
 
     expect(within(panel).getByText("Answering as: Fan")).toBeInTheDocument();
+    await openSuggestions(panel);
     expect(await within(panel).findByRole("button", { name: /Who won the race/ })).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole("button", { name: "Switch to Race Engineer" }));
 
     expect(within(panel).getByText("Answering as: Race Engineer")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Race Engineer" })).toHaveAttribute("aria-checked", "true");
-    // The examples follow the persona.
+    // The examples follow the persona (a click outside the popover closed it).
+    await openSuggestions(panel);
     expect(await within(panel).findByRole("button", { name: /run so long on mediums/ })).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole("button", { name: "Switch to Fan" }));
@@ -104,6 +111,7 @@ describe("the assistant panel", () => {
   it("shows a saved example answer without asking the model in the full race view", async () => {
     const { panel, calls } = await dockedPanel({}, "/?drivers=3&view=full");
 
+    await openSuggestions(panel);
     const example = await within(panel).findByRole("button", { name: /Who won the race, and by how much\?/ });
     expect(example).toHaveTextContent("Result and podium");
     expect(example).toHaveTextContent("Saved answer");
@@ -121,6 +129,7 @@ describe("the assistant panel", () => {
     // A saved answer knows the whole race (who won); live mode knows only up to the lap on screen.
     const { panel, posted } = await dockedPanel();
 
+    await openSuggestions(panel);
     const example = await within(panel).findByRole("button", { name: /Who won the race, and by how much\?/ });
     expect(within(panel).queryByText("Saved answer")).toBeNull();
 
@@ -134,6 +143,7 @@ describe("the assistant panel", () => {
   it("asks the model when an example has no saved answer", async () => {
     const { panel, posted } = await dockedPanel();
 
+    await openSuggestions(panel);
     await userEvent.click(await within(panel).findByRole("button", { name: /key moments/ }));
 
     expect(await within(panel).findByText(/George Russell won the race by 0\.196 s\./)).toBeInTheDocument();
@@ -294,6 +304,7 @@ data: ${JSON.stringify(data)}
 
     expect(within(panel).queryByText("Who won?")).toBeNull();
     expect(within(panel).queryByText("Numbers checked against the data")).toBeNull();
+    await openSuggestions(panel);
     expect(await within(panel).findByRole("button", { name: /key moments/ })).toBeInTheDocument();
   });
 
@@ -372,7 +383,7 @@ data: ${JSON.stringify(data)}
     expect(region).toHaveTextContent("");
   });
 
-  it("clears the conversation and brings the examples back", async () => {
+  it("clears the conversation and shows the hint again", async () => {
     const { panel, box } = await dockedPanel();
     expect(within(panel).queryByRole("button", { name: "Clear conversation" })).toBeNull();
 
@@ -381,8 +392,9 @@ data: ${JSON.stringify(data)}
     await userEvent.click(within(panel).getByRole("button", { name: "Clear conversation" }));
 
     expect(within(panel).queryByText("Who won?")).toBeNull();
-    expect(within(panel).getByRole("button", { name: /key moments/ })).toBeInTheDocument();
-    expect(box).toHaveFocus();
+    expect(within(panel).getByText(/tap the sparkle/)).toBeInTheDocument();
+    await openSuggestions(panel);
+    expect(await within(panel).findByRole("button", { name: /key moments/ })).toBeInTheDocument();
   });
 
   it("opens as a drawer below the docked width and closes with Escape", async () => {
@@ -503,5 +515,24 @@ describe("AnswerView", () => {
     expect(document.querySelector("details summary")?.textContent).not.toBe("Behind this answer");
     await userEvent.click(screen.getByRole("button", { name: "Behind this answer" }));
     expect(onInspect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the suggestions popover", () => {
+  it("lists at most six questions and closes on a click outside or Escape", async () => {
+    const many = { ...examplesEngineer, items: Array.from({ length: 9 }, (_, i) => ({
+      segment: `Topic ${i}`, question: `Question number ${i}?`, saved: false })) };
+    const { panel } = await dockedPanel({ "/api/ai/examples": many });
+
+    await openSuggestions(panel);
+    const group = await within(panel).findByRole("group", { name: "Suggested questions" });
+    expect(within(group).getAllByRole("button")).toHaveLength(6);
+
+    await userEvent.click(screen.getByText("Race assistant"));  // outside the popover
+    expect(within(panel).queryByRole("group", { name: "Suggested questions" })).toBeNull();
+
+    await openSuggestions(panel);
+    await userEvent.keyboard("{Escape}");
+    expect(within(panel).queryByRole("group", { name: "Suggested questions" })).toBeNull();
   });
 });

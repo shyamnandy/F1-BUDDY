@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import * as fx from "./api-fixtures";
-import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
+import { choose, LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
@@ -38,14 +38,13 @@ describe("Driver page", () => {
     stubApi(routes);
     renderApp("/driver", <LocationProbe />);
     const select = await screen.findByRole("combobox", { name: "Driver" });
-    await within(select).findByRole("option", { name: "63 RUS" });
 
-    await userEvent.selectOptions(select, "63 RUS");
+    await choose(select, "63 RUS");
 
     expect(screen.getByTestId("location")).toHaveTextContent("drivers=63");
     expect(await screen.findByRole("heading", { name: "Driver summary" })).toBeInTheDocument();
     // The card stays at the top to switch cars.
-    expect(screen.getByRole("combobox", { name: "Driver" })).toHaveValue("63");
+    expect(screen.getByRole("combobox", { name: "Driver" })).toHaveTextContent("63 RUS");
   });
 
   it("says when the car isn't in this session", async () => {

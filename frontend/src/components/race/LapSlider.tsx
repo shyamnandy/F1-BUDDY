@@ -58,7 +58,7 @@ const RANGE = [
   "[&::-moz-range-thumb]:bg-fg",
 ].join(" ");
 
-const TRACK = "pointer-events-none absolute inset-x-2 top-1/2 h-1 -translate-y-1/2 rounded-full bg-line";
+const TRACK = "pointer-events-none absolute inset-x-2 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line";
 
 const FOLLOW = "min-h-9 rounded-full border border-line px-3 text-[13px] font-semibold text-accent-ink hover:bg-seg "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";

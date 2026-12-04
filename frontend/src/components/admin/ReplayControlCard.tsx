@@ -14,6 +14,7 @@ import { sessionLabel } from "../../utils/labels";
 import { Card } from "../ui/Card";
 import { CONNECTION_HINT } from "../ui/ErrorState";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { Select } from "../ui/Select";
 import { FIELD, LABEL, PRIMARY, SECONDARY } from "./styles";
 
 type Mode = "paced" | "backfill";
@@ -166,13 +167,10 @@ export function ReplayControlCard() {
       <div className="grid gap-3 md:grid-cols-2">
         <div>
           <label htmlFor="replay-session" className={LABEL}>Session</label>
-          <select id="replay-session" value={session ?? ""} className={`${FIELD} w-full`}
-            onChange={(e) => { setChosen(Number(e.target.value)); setPicked([]); }}>
-            {session === undefined && <option value="">No sessions</option>}
-            {(sessions.data?.items ?? []).map((s) => (
-              <option key={s.session_key} value={s.session_key}>{sessionLabel(s)}</option>
-            ))}
-          </select>
+          <Select id="replay-session" value={session === undefined ? "" : String(session)} placeholder="No sessions"
+            className="w-full"
+            options={(sessions.data?.items ?? []).map((s) => ({ value: String(s.session_key), label: sessionLabel(s) }))}
+            onChange={(v) => { setChosen(Number(v)); setPicked([]); }} />
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -184,7 +182,7 @@ export function ReplayControlCard() {
             <div>
               <label htmlFor="replay-speed" className={LABEL}>Speed</label>
               <input id="replay-speed" type="number" inputMode="decimal" min={MIN_SPEED} max={MAX_SPEED} step={0.1} value={speed}
-                onChange={(e) => setSpeed(e.target.value)} className={`${FIELD} tabular w-24`} />
+                onChange={(e) => setSpeed(e.target.value)} className={`${FIELD} no-spin tabular w-24`} />
             </div>
           )}
         </div>

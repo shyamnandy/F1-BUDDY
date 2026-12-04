@@ -8,6 +8,7 @@ import { useUpdateSearch } from "../../state/urlState";
 import { ANOMALY_TYPES } from "../../utils/labels";
 import { Card } from "../ui/Card";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { Select } from "../ui/Select";
 import { FILTER_KEYS, SEVERITIES, useAnomalyFilters } from "./filters";
 
 const TOGGLE = "min-h-10 rounded-lg border border-field-line px-3 text-[14px] hover:bg-seg focus-visible:outline-none "
@@ -69,21 +70,21 @@ export function AnomalyFilters() {
         <div className="flex flex-wrap items-end gap-3">
           <label className={LABEL}>
             Driver
-            <select value={filters.driver ?? ""} className={FIELD}
-              onChange={(e) => change((p) => (e.target.value ? p.set("adriver", e.target.value) : p.delete("adriver")))}>
-              <option value="">All drivers</option>
-              {roster.data && filters.driver !== undefined
-                && !roster.data.some((d) => d.driver_number === filters.driver) && (
-                <option value={filters.driver}>{`Car ${filters.driver} (not in this session)`}</option>
-              )}
-              {roster.data?.map((d) => (
-                <option key={d.driver_number} value={d.driver_number}>{d.name_acronym ?? d.driver_number}</option>
-              ))}
-            </select>
+            <Select label="Driver" value={filters.driver === undefined ? "" : String(filters.driver)}
+              className="min-w-36"
+              options={[
+                { value: "", label: "All drivers" },
+                ...(roster.data && filters.driver !== undefined
+                  && !roster.data.some((d) => d.driver_number === filters.driver)
+                  ? [{ value: String(filters.driver), label: `Car ${filters.driver} (not in this session)` }] : []),
+                ...(roster.data ?? []).map((d) => ({ value: String(d.driver_number),
+                  label: d.name_acronym ?? String(d.driver_number) })),
+              ]}
+              onChange={(v) => change((p) => (v ? p.set("adriver", v) : p.delete("adriver")))} />
           </label>
           <label className={LABEL}>
             Lap
-            <input type="number" inputMode="numeric" min={1} value={lapText} className={`${FIELD} tabular w-24`}
+            <input type="number" inputMode="numeric" min={1} value={lapText} className={`${FIELD} no-spin tabular w-24`}
               onChange={(e) => typeLap(e.target.value)} />
           </label>
           <SegmentedControl label="Order" value={filters.order}

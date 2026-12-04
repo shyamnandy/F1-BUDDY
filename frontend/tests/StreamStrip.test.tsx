@@ -27,7 +27,7 @@ const strip = () => screen.findByRole("region", { name: "Data stream" });
 describe("the stream strip", () => {
   it("shows a running replay: producer, Kafka lag, events processed and the lap analysed", async () => {
     stubApi({ ...routes, "/api/replay/status": running });
-    renderApp("/?lap=30&view=full");  // the whole race's count (live mode has its own test)
+    renderApp("/replay?lap=30&view=full");  // the whole race's count (live mode has its own test)
 
     const region = await strip();
     await waitFor(() => expect(region).toHaveTextContent("Streaming"));
@@ -41,7 +41,7 @@ describe("the stream strip", () => {
 
   it("says idle with no rates when no replay runs", async () => {
     stubApi({ ...routes, "/api/replay/status": idle, "/api/anomalies": fx.anomalyListEmpty });
-    renderApp("/");
+    renderApp("/replay");
 
     const region = await strip();
     await waitFor(() => expect(region).toHaveTextContent("Idle"));
@@ -53,7 +53,7 @@ describe("the stream strip", () => {
   it("doesn't show the last lag as live when the consumer is down", async () => {
     const down = { ...running, consumer: { ...running.consumer, alive: false } } as ReplayStatus;
     stubApi({ ...routes, "/api/replay/status": down });
-    renderApp("/?lap=30");
+    renderApp("/replay?lap=30");
 
     const region = await strip();
     await waitFor(() => expect(region).toHaveTextContent("Consumer offline"));
@@ -62,7 +62,7 @@ describe("the stream strip", () => {
 
   it("says the pipeline status is unavailable when the status request fails", async () => {
     stubApi({ ...routes, "/api/replay/status": undefined });
-    renderApp("/");
+    renderApp("/replay");
 
     const region = await strip();
     await waitFor(() => expect(region).toHaveTextContent("Pipeline status unavailable"));
@@ -80,7 +80,7 @@ describe("the stream strip", () => {
 describe("the stream strip's analysis tile", () => {
   it("wraps rather than cuts the lap line", async () => {
     stubApi(routes);
-    renderApp("/?lap=30");
+    renderApp("/replay?lap=30");
     const value = await screen.findByText("Lap 30 of 51 analysed");
     expect(value).not.toHaveClass("truncate");
   });
@@ -93,7 +93,7 @@ describe("the stream strip's analysis tile", () => {
       "/api/anomalies": (_body: unknown, url: URL) => Promise.resolve(new Response(JSON.stringify(
         url.searchParams.get("up_to_lap") === "9" ? { ...fx.anomalyList, total: 2 } : fx.anomalyList))),
     });
-    renderApp("/");
+    renderApp("/replay");
 
     const region = await strip();
     await waitFor(() => expect(region).toHaveTextContent("Lap 9 of 51 analysed"));

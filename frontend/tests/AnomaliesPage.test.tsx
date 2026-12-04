@@ -6,7 +6,7 @@ import { useNavigate } from "react-router";
 
 import { LAP_FILTER_DELAY_MS } from "../src/components/anomalies/AnomalyFilters";
 import * as fx from "./api-fixtures";
-import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
+import { choose, LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
 const baseRoutes: Routes = {
   "/api/sessions": fx.sessions,
@@ -58,7 +58,7 @@ describe("Anomalies page", () => {
     renderApp("/anomalies", <LocationProbe />);
     const filters = await card("Filter anomalies");
     await userEvent.click(await filters.findByRole("button", { name: "Speed deficit" }));
-    await userEvent.selectOptions(filters.getByLabelText("Driver"), "3");
+    await choose(filters.getByLabelText("Driver"), "VER");
     await userEvent.click(filters.getByRole("radio", { name: "Strongest first" }));
     const search = screen.getByTestId("location").textContent!;
     expect(search).toContain("types=speed_deficit");
@@ -182,9 +182,8 @@ describe("Anomaly filters: stale driver and lap typing", () => {
     stubApi(routes);
     renderApp("/anomalies?adriver=99");
     const filters = await card("Filter anomalies");
-    const select = filters.getByLabelText("Driver") as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe("99"));
-    expect(select.selectedOptions[0].textContent).toBe("Car 99 (not in this session)");
+    const select = filters.getByLabelText("Driver");
+    await waitFor(() => expect(select).toHaveTextContent("Car 99 (not in this session)"));
   });
 
   it("updates the lap filter once typing stops", async () => {

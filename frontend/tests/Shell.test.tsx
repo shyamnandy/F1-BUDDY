@@ -37,12 +37,12 @@ describe("the shell", () => {
     expect(screen.queryByRole("combobox", { name: "Add driver" })).toBeNull();
   });
 
-  it("heads the page with its title and keeps the assistant in its own column beside it", async () => {
+  it("names the page for screen readers and the tab, and keeps the assistant in its own column beside it", async () => {
     stubApi(routes);
     const { container } = renderApp("/?session=11377");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Race overview" })).toBeInTheDocument();
-    expect(screen.getByText("The race at the current lap")).toBeInTheDocument();
+    expect(document.title).toBe("Race overview · F1 Buddy");
     const panel = document.getElementById(ASSISTANT_PANEL_ID);
     const main = container.querySelector("main");
     expect(panel).not.toBeNull();

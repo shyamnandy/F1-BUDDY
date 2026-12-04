@@ -104,8 +104,8 @@ describe("FanOverview", () => {
     renderApp("/?view=full&persona=fan&drivers=3");
     const card = await screen.findByRole("region", { name: "Result" });
     await screen.findByRole("region", { name: "Race at this moment" });
-    await waitFor(() => expect(within(screen.getByRole("region", { name: "Race at this moment" }))
-      .getByText(/Lap 30/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: "Race at this moment" }))
+      .toHaveTextContent(/Lap 30/));
 
     await userEvent.click(within(card).getByRole("button", { name: "Ask the assistant about Result" }));
 
@@ -119,8 +119,8 @@ describe("FanOverview", () => {
     const { posted } = stubApi(routes);
     renderApp("/?persona=fan&drivers=3");
     const card = await screen.findByRole("region", { name: "Positions" });
-    await waitFor(() => expect(within(screen.getByRole("region", { name: "Race at this moment" }))
-      .getByText(/Lap 30/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: "Race at this moment" }))
+      .toHaveTextContent(/Lap 30/));
 
     await userEvent.click(within(card).getByRole("button", { name: "Ask the assistant about Positions" }));
 

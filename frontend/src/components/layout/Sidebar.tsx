@@ -1,45 +1,45 @@
 /**
- * The sidebar (spec §7.1): the logo, the page links with their icons and Admin at the bottom. 232 px with labels
- * from xl, a 72 px icon rail at lg (the label is the link's name and its tooltip), and below lg a drawer opened from
- * the top bar's menu button. Links keep the query string; the filled pill and aria-current mark the page you're on.
+ * The sidebar (spec §7.1): the logo, the page links and Admin at the bottom. From lg it is a 72 px icon rail: the
+ * labels are hidden visually (they stay the links' names) and a frosted tooltip names the icon on hover or focus.
+ * Below lg a drawer opened from the top bar's menu button shows icons with labels. Links keep the query string; the
+ * filled pill and aria-current mark the page you're on.
  */
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 
+import { F1Logo } from "./F1Logo";
 import { NavIcon } from "./icons";
-import { Logo } from "./Logo";
 import { NAV, type NavItem } from "./nav";
+import { RailTip } from "./RailTip";
 
 /** The top bar's menu button: where focus goes back to when the drawer closes. */
 export const MENU_TOGGLE_ID = "menu-toggle";
 
-const LINK = "flex min-h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-semibold transition-colors "
+const LINK = "flex items-center rounded-xl text-[14px] font-semibold transition-colors "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
-
-/** In the rail (lg up to xl) the label is hidden visually and the icon is centred. */
-const RAIL = "lg:max-xl:justify-center lg:max-xl:px-0";
 
 function PageLink({ item, search, rail, onNavigate }:
   { item: NavItem; search: string; rail: boolean; onNavigate?(): void }) {
-  return (
-    <NavLink to={{ pathname: item.to, search }} end={item.end} aria-label={item.label} title={item.label}
-      onClick={onNavigate}
+  const link = (
+    <NavLink to={{ pathname: item.to, search }} end={item.end} aria-label={item.label} onClick={onNavigate}
       className={({ isActive }) =>
-        `${LINK} ${rail ? RAIL : ""} ${isActive ? "bg-accent-fill text-white" : "text-fg hover:bg-seg"}`}>
-      <NavIcon name={item.icon} />
-      <span className={rail ? "lg:max-xl:sr-only" : ""}>{item.label}</span>
+        `${LINK} ${rail ? "mx-auto size-11 justify-center" : "min-h-10 gap-3 px-3"} `
+        + (isActive ? "bg-accent-fill text-white" : "text-fg hover:bg-seg")}>
+      <NavIcon name={item.icon} className={rail ? "size-[22px]" : "size-5"} />
+      <span className={rail ? "sr-only" : ""}>{item.label}</span>
     </NavLink>
   );
+  return rail ? <RailTip label={item.label}>{link}</RailTip> : link;
 }
 
 function PageLinks({ rail, onNavigate }: { rail: boolean; onNavigate?(): void }) {
   const { search } = useLocation();  // the links keep the race, persona, lap and drivers
   return (
-    <nav aria-label="Pages" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">
+    <nav aria-label="Pages" className={`flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pb-4 ${rail ? "px-3" : "px-3"}`}>
       {NAV.filter((item) => !item.bottom).map((item) => (
         <PageLink key={item.to} item={item} search={search} rail={rail} onNavigate={onNavigate} />
       ))}
-      <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
+      <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
         {NAV.filter((item) => item.bottom).map((item) => (
           <PageLink key={item.to} item={item} search={search} rail={rail} onNavigate={onNavigate} />
         ))}
@@ -90,7 +90,7 @@ function Drawer({ onClose }: { onClose(): void }) {
       <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
         className="absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col bg-strip shadow-xl">
         <div className="flex items-center justify-between px-4 py-4">
-          <Logo />
+          <F1Logo className="w-32" />
           <button type="button" aria-label="Close menu" onClick={onClose} className={CLOSE}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}
               strokeLinecap="round" className="size-5">
@@ -108,8 +108,8 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose(): void }) {
   return (
     <>
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-strip lg:flex">
-        <div className="flex px-5 py-5 lg:max-xl:justify-center lg:max-xl:px-0">
-          <Logo wordmarkClass="lg:max-xl:sr-only" />
+        <div className="flex justify-center px-2 pb-6 pt-6">
+          <F1Logo tight className="w-[52px]" />
         </div>
         <PageLinks rail />
       </aside>

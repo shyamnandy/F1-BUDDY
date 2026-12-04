@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ReplayStatus } from "../src/api/types";
 import * as fx from "./api-fixtures";
-import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
+import { choose, LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
 vi.mock("recharts", async (importOriginal) => {
   const recharts = await importOriginal<typeof import("recharts")>();
@@ -40,7 +40,7 @@ describe("Compare page", () => {
   it("asks for a second driver when only one is chosen, with the button disabled and the reason shown", async () => {
     stubApi(routes);
     renderApp("/compare?drivers=3");
-    await waitFor(() => expect(screen.getByLabelText("First driver")).toHaveValue("3"));
+    await waitFor(() => expect(screen.getByLabelText("First driver")).toHaveTextContent("3 VER"));
     const button = await screen.findByRole("button", { name: /^Compare/ });
     expect(button).toBeDisabled();
     expect(screen.getByText("Pick a second driver to compare.")).toBeInTheDocument();
@@ -50,9 +50,8 @@ describe("Compare page", () => {
   it("writes both picks to the link and names the button after the two drivers", async () => {
     stubApi(routes);
     renderApp("/compare", <LocationProbe />);
-    await screen.findAllByRole("option", { name: /^63 / });
-    await userEvent.selectOptions(screen.getByLabelText("First driver"), "63");
-    await userEvent.selectOptions(screen.getByLabelText("Second driver"), "3");
+    await choose(await screen.findByLabelText("First driver"), /^63 /);
+    await choose(screen.getByLabelText("Second driver"), /^3 /);
     expect(screen.getByTestId("location").textContent).toContain("drivers=63,3");
     expect(screen.getByTestId("location").dataset.nav).toBe("PUSH");
     const button = await screen.findByRole("button", { name: "Compare Russell and Verstappen" });
@@ -65,8 +64,11 @@ describe("Compare page", () => {
     renderApp("/compare?drivers=63,3");
     const first = await screen.findByLabelText("First driver");
     const second = screen.getByLabelText("Second driver");
-    expect(within(first).queryByRole("option", { name: /^3 / })).toBeNull();
-    expect(within(second).queryByRole("option", { name: /^63 / })).toBeNull();
+    await userEvent.click(first);
+    expect(within(await screen.findByRole("listbox")).queryByRole("option", { name: /^3 / })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(second);
+    expect(within(await screen.findByRole("listbox")).queryByRole("option", { name: /^63 / })).toBeNull();
   });
 
   it("says to pick two different drivers for a hand-edited link with one car twice", async () => {
@@ -130,8 +132,7 @@ describe("Compare page", () => {
   it("drops a car the session doesn't have when a car is picked", async () => {
     stubApi(routes);
     renderApp("/compare?drivers=99", <LocationProbe />);
-    await screen.findAllByRole("option", { name: /^3 / });
-    await userEvent.selectOptions(screen.getByLabelText("First driver"), "3");
+    await choose(await screen.findByLabelText("First driver"), /^3 /);
     expect(screen.getByTestId("location")).toHaveTextContent("drivers=3");
     expect(screen.getByTestId("location")).not.toHaveTextContent("99");
   });

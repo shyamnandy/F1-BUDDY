@@ -3,6 +3,8 @@
  * this session plays, "Replay paused", "Race finished" at the last lap, and otherwise
  * "Historical replay". It is the site's honesty line: the race is a recording, never called live without "replay".
  */
+import { Link, useLocation } from "react-router";
+
 import type { RaceState, ReplayStatus, SessionSummary } from "../../api/types";
 
 const PLAYING = new Set(["STARTING", "RUNNING", "STOPPING"]);
@@ -23,19 +25,20 @@ export function chipText(status: ReplayStatus | undefined, state: RaceState | un
   return { label: "Historical replay", live: false };
 }
 
-const CHIP = "inline-flex max-w-full items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 "
-  + "text-[13px] font-semibold text-fg";
+const CHIP = "inline-flex max-w-[18rem] items-center gap-1.5 rounded-full px-1 py-0.5 text-[12px] font-medium "
+  + "text-muted hover:text-fg";
 
 export function StatusChip({ status, state, session }:
   { status?: ReplayStatus; state?: RaceState; session?: SessionSummary }) {
   const { label, live } = chipText(status, state, session);
+  const { search } = useLocation();
   return (
-    <span data-testid="status-chip" className={CHIP}
+    <Link to={{ pathname: "/replay", search }} data-testid="status-chip" className={`${CHIP} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
       title={live ? "A recorded race, streamed through the pipeline as if live." : "Recorded race data from OpenF1."}>
       {/* The dot repeats the words (red and pulsing while live); it never carries the state alone. */}
       <span aria-hidden="true"
         className={`size-2 shrink-0 rounded-full ${live ? "motion-safe:animate-pulse bg-red" : "bg-muted"}`} />
       <span className="truncate">{label}</span>
-    </span>
+    </Link>
   );
 }

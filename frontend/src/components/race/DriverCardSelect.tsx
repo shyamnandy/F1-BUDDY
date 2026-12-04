@@ -7,6 +7,7 @@
 import type { Driver } from "../../api/types";
 import { CARD_SURFACE, mix, readableOn } from "../../utils/colour";
 import { teamColour } from "../../utils/format";
+import { Select } from "../ui/Select";
 
 interface Props {
   roster: Driver[];
@@ -31,9 +32,6 @@ export function splitName(fullName: string | null): { first: string; last: strin
 }
 
 const optionLabel = (d: Driver): string => `${d.driver_number} ${d.name_acronym ?? ""}`.trim();
-
-const SELECT = "min-h-10 max-w-full rounded-lg border border-field-line bg-card px-2.5 text-[13px] font-semibold "
-  + "text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /** How strongly the team colour tints the card where the acronym sits (the gradient's start). */
 const TINT = 0.22;
@@ -84,15 +82,9 @@ export function DriverCardSelect({ roster, value, onChange, label, align = "left
             {driver.name_acronym ?? driver.driver_number}
           </span>
         )}
-        <select aria-label={label} className={SELECT} value={value === undefined || !driver ? "" : String(value)}
-          onChange={(e) => {
-            if (e.target.value) onChange(Number(e.target.value));
-          }}>
-          {!driver && <option value="">Pick a car</option>}
-          {options.map((d) => (
-            <option key={d.driver_number} value={d.driver_number}>{optionLabel(d)}</option>
-          ))}
-        </select>
+        <Select label={label} value={value === undefined || !driver ? "" : String(value)} placeholder="Pick a car"
+          options={options.map((d) => ({ value: String(d.driver_number), label: optionLabel(d) }))}
+          onChange={(v) => { if (v) onChange(Number(v)); }} className="min-w-28" />
       </div>
       <div className={`relative mt-3 ${right ? "text-right" : ""}`}>
         {driver ? (

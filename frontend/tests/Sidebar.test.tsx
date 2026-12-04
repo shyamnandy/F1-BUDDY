@@ -30,7 +30,7 @@ describe("the sidebar", () => {
     }
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Driver" })).not.toHaveAttribute("aria-current");
-    expect(screen.getAllByText("F1 Buddy").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img", { name: "F1 Buddy" }).length).toBeGreaterThan(0);
   });
 
   it("opens as a drawer from the menu button and closes with Escape, focus going back", async () => {

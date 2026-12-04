@@ -1,7 +1,7 @@
 /**
  * Race Engineer overview (spec §5.3, §13 Overview; bento spans per the live demo redesign §7.1): the data summary,
  * race pace beside how far the data can be trusted, what detection found beside the takeaways, then the race at the
- * dashboard's moment (running order, the link's first driver's speed trace).
+ * dashboard's moment (running order, the speed trace of the link's first driver, else the leader).
  */
 import type { Driver, RaceState } from "../api/types";
 import { AskAboutThis } from "../components/assistant/AskAboutThis";
@@ -36,13 +36,19 @@ function identify(driverNumber: number, drivers?: Driver[], state?: RaceState) {
 
 interface SpeedTraceProps {
   sessionKey?: number;
-  driverNumber?: number;
+  /** The car the link names (clicked in the running order or carried over from Compare); none shows the leader. */
+  picked?: number;
+  onClearPick(): void;
   state?: RaceState;
   loading: boolean;
 }
 
-function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTraceProps) {
+function SpeedTraceCard({ sessionKey, picked, onClearPick, state, loading }: SpeedTraceProps) {
   const drivers = useDrivers(sessionKey);
+  // With no pick the card follows the race leader, and says so: it never shows a car nobody asked for unlabelled.
+  const leader = state?.order.find((r) => !r.retired)?.driver_number ?? state?.order[0]?.driver_number;
+  const driverNumber = picked ?? leader;
+  const isLeader = picked === undefined;
   const lap = state && state.lap > 0 ? state.lap : undefined;  // lap 0: the replay has only just started
   const row = state?.order.find((r) => r.driver_number === driverNumber);
   // A car without this lap has no telemetry for it: say so instead of asking the API for a 404.
@@ -56,7 +62,7 @@ function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTrace
 
   let body;
   if (!driver) {
-    body = <EmptyState title="Pick a car in the running order to see their speed trace at this lap." />;
+    body = <EmptyState title="The speed trace appears once the race has a running order." />;
   } else if (loading) {
     body = <Skeleton className="h-80" label="Loading the speed trace" />;
   } else if (lap === undefined) {
@@ -74,8 +80,20 @@ function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTrace
   }
 
   return (
-    <Card title="Speed trace" subtitle={driver && lap !== undefined ? `${driver.acronym} on lap ${lap}` : undefined}
-      actions={driver && lap !== undefined ? <AskAboutThis card="speed_trace" lap={lap} driver={driver.acronym} /> : undefined}
+    <Card title="Speed trace"
+      subtitle={driver && lap !== undefined
+        ? `${isLeader ? "Race leader · " : ""}${driver.acronym} on lap ${lap}` : undefined}
+      actions={driver && lap !== undefined ? (
+        <>
+          {!isLeader && (
+            <button type="button" onClick={onClearPick}
+              className="min-h-8 rounded-full border border-line px-3 text-[13px] font-semibold text-accent-ink transition-colors hover:bg-bubble focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              Back to leader
+            </button>
+          )}
+          <AskAboutThis card="speed_trace" lap={lap} driver={driver.acronym} />
+        </>
+      ) : undefined}
       className="min-w-0">
       {body}
     </Card>
@@ -84,7 +102,7 @@ function SpeedTraceCard({ sessionKey, driverNumber, state, loading }: SpeedTrace
 
 export function EngineerOverview() {
   const { sessionKey, state } = useDashboard();
-  const { drivers, toggleDriver } = useUrlState();
+  const { drivers, toggleDriver, clearDrivers } = useUrlState();
   const sessions = useSessions();
   // Without a session (the list failed or is empty) there is nothing to load; the shell says why.
   const loading = sessionKey === undefined ? sessions.isPending : state.isPending;
@@ -104,7 +122,7 @@ export function EngineerOverview() {
       {/* With two drivers chosen, the trace follows the first. Its own height: with no driver chosen yet it has
           little to say and shouldn't stretch to the running order's height. */}
       <Cell span="m" narrow="full" fit>
-        <SpeedTraceCard sessionKey={sessionKey} driverNumber={drivers[0]} state={state.data} loading={loading} />
+        <SpeedTraceCard sessionKey={sessionKey} picked={drivers[0]} onClearPick={clearDrivers} state={state.data} loading={loading} />
       </Cell>
     </>
   );

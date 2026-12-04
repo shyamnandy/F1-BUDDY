@@ -2,11 +2,10 @@
  * The frame every page sits in (spec §7.1): three full-height columns from xl — the sidebar, the middle column and
  * the docked assistant — with the sidebar and the assistant staying put while the middle scrolls. At lg the sidebar
  * is a 72 px rail and the assistant a drawer; below lg the sidebar is a drawer too. The middle column holds the top
- * bar, the waking banner, the stream strip, the race strip and the lap slider, then the page's cards on a 12-column
+ * bar with the race masthead, the waking banner and the lap slider, then the page's cards on a 12-column
  * grid sized by the column's own width (see Cell). While the assistant is open as a drawer or sheet (or the menu drawer is open), the rest of the frame is inert.
  */
 import { useState, type ReactNode } from "react";
-import { useLocation } from "react-router";
 
 import { useRaceState, useReplayStatus, useSessions } from "../../hooks/queries";
 import { useSlow } from "../../hooks/useSlow";
@@ -16,7 +15,6 @@ import { cutPeriods } from "../../state/cut";
 import { useLiveRun, useView, useViewAutoSwitch } from "../../state/view";
 import { LapSlider } from "../race/LapSlider";
 import { RaceStrip } from "../race/RaceStrip";
-import { StreamStrip } from "../stream/StreamStrip";
 import { ErrorState, retryFor } from "../ui/ErrorState";
 import { WakingBanner } from "../ui/WakingBanner";
 import { Header } from "./Header";
@@ -52,13 +50,9 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
   const { cutoff, pending } = useView();
   const maxLap = useLiveRun();
   const [menuOpen, setMenuOpen] = useState(false);
-  // The stream strip is the dashboard's: Admin has its own pipeline card, and the assistant's page is a conversation.
-  const { pathname } = useLocation();
-  const stream = pathname !== "/admin" && pathname !== "/assistant";
-
   const columns = assistant
-    ? "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)_400px]"
-    : "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]";
+    ? "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[72px_minmax(0,1fr)_400px]"
+    : "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[72px_minmax(0,1fr)]";
 
   return (
     <div data-shell className={`min-h-screen bg-bg text-fg lg:grid ${columns}`}>
@@ -66,14 +60,14 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
         <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       </div>
       <div inert={modal || menuOpen} className="@container min-w-0 px-4 pb-6 sm:px-6">
-        <Header onMenu={() => setMenuOpen(true)} />
+        <Header onMenu={() => setMenuOpen(true)}>
+          <RaceStrip session={session.data} state={state.data} loading={loading} clock={clock} />
+        </Header>
         <div className="pt-2 empty:hidden">
           <WakingBanner show={waking} />
         </div>
-        {stream && <StreamStrip />}
-        <div className="mt-3 rounded-xl border border-line bg-strip px-4">
-          <RaceStrip session={session.data} state={state.data} loading={loading} clock={clock} />
-          {totalLaps > 0 && (
+        {totalLaps > 0 && (
+          <div className="mt-2">
             <LapSlider
               totalLaps={totalLaps}
               periods={pending ? [] : cutPeriods(session.data?.periods ?? [], cutoff)}  // Live mode: none still to come
@@ -84,8 +78,8 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
               onChange={moment.setLap}
               onFollow={moment.follow}
             />
-          )}
-        </div>
+          </div>
+        )}
         {failed && (
           <div className="pt-4">
             <ErrorState error={failed.error} onRetry={retryFor(failed)} />

@@ -1,9 +1,11 @@
 /**
- * The top bar (spec §7.1), at the top of the middle column: the page title, its one-line subtitle and the status
- * chip on the left; the Live / Full race switch, the persona switch, the theme button, the assistant button (below xl, where the panel is a
- * drawer) and the menu button (below lg, where the sidebar is a drawer) on the right. The session is the one the
+ * The top of the middle column (spec §7.1): the race masthead on the left (passed in as children) and the corner
+ * on the right: the Live / Full race switch, the persona switch, the assistant button (below xl, where the panel is
+ * a drawer) and the theme button, with the status chip under them; the menu button (below lg, where the sidebar is
+ * a drawer) comes first. The session is the one the
  * app picks (the URL's `session` still works); drivers are chosen on the pages themselves.
  */
+import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import type { Persona } from "../../api/types";
@@ -48,7 +50,7 @@ const Moon = () => (
   </svg>
 );
 
-export function Header({ onMenu }: { onMenu(): void }) {
+export function Header({ onMenu, children }: { onMenu(): void; children?: ReactNode }) {
   const { persona, setPersona } = usePersona();
   const { theme, toggleTheme } = useTheme();
   const assistant = useOptionalAssistant();
@@ -56,37 +58,43 @@ export function Header({ onMenu }: { onMenu(): void }) {
   const { session, state } = useDashboard();
   const status = useReplayStatus().data;
 
+  // The page's name is no longer a headline: the tab carries it, the sidebar marks it, and the heading stays for
+  // screen readers.
+  useEffect(() => {
+    document.title = `${page.title} · F1 Buddy`;
+  }, [page.title]);
+
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-4 pb-2">
-      <button id={MENU_TOGGLE_ID} type="button" aria-label="Open menu" onClick={onMenu} className={`${THEME_BUTTON} -ml-2 lg:hidden`}>
+    <header className="flex flex-wrap items-start gap-x-6 gap-y-4 pt-5">
+      <h1 className="sr-only">{page.title}</h1>
+      <button id={MENU_TOGGLE_ID} type="button" aria-label="Open menu" onClick={onMenu}
+        className={`${THEME_BUTTON} -ml-2 lg:hidden`}>
         <NavIcon name="menu" />
       </button>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight">{page.title}</h1>
-          <StatusChip status={status} state={state.data} session={session.data} />
-        </div>
-        <p className="mt-0.5 text-[13px] text-muted">{page.subtitle}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <ViewSwitch />
-        <SegmentedControl label="Persona" options={PERSONAS} value={persona} onChange={setPersona} />
-        {assistant && !assistant.fullPage && (
-          <button id={ASSISTANT_TOGGLE_ID} type="button" aria-expanded={assistant.open}
-            aria-controls={ASSISTANT_PANEL_ID} onClick={() => assistant.setOpen(!assistant.open)}
-            className={ASSISTANT_BUTTON}>
-            <Sparkle className="size-4" />
-            Assistant
+      <div className="min-w-0 flex-1 basis-[22rem]">{children}</div>
+      {/* The corner: what kind of replay this is, then the switches. */}
+      <div className="ml-auto flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          <ViewSwitch />
+          <SegmentedControl label="Persona" options={PERSONAS} value={persona} onChange={setPersona} />
+          {assistant && !assistant.fullPage && (
+            <button id={ASSISTANT_TOGGLE_ID} type="button" aria-expanded={assistant.open}
+              aria-controls={ASSISTANT_PANEL_ID} onClick={() => assistant.setOpen(!assistant.open)}
+              className={ASSISTANT_BUTTON}>
+              <Sparkle className="size-4" />
+              Assistant
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            onClick={toggleTheme}
+            className={THEME_BUTTON}
+          >
+            {theme === "dark" ? <Sun /> : <Moon />}
           </button>
-        )}
-        <button
-          type="button"
-          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-          onClick={toggleTheme}
-          className={THEME_BUTTON}
-        >
-          {theme === "dark" ? <Sun /> : <Moon />}
-        </button>
+        </div>
+        <StatusChip status={status} state={state.data} session={session.data} />
       </div>
     </header>
   );
