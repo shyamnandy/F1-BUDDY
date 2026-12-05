@@ -19,7 +19,7 @@ from app.ai.llm_client import GeminiClient, ModelClient
 from app.ai.service import AiSettings, OverloadMemory, ip_hasher
 from app.auth.admin import auth_settings
 from app.auth.limiter import RateLimiter
-from app.controllers import admin, ai, analytics, anomalies, auth, health, replay, sessions, telemetry
+from app.controllers import admin, ai, analytics, anomalies, auth, health, replay, sessions, settings, telemetry
 from app.utils import errors
 
 log = logging.getLogger("app.requests")
@@ -76,7 +76,7 @@ def create_app(database_url: str | None = None, cors_origins: list[str] | None =
                  (time.perf_counter() - started) * 1000, request_id)
         return response
 
-    for module in (health, sessions, telemetry, replay, analytics, anomalies, auth, admin, ai):
+    for module in (health, sessions, telemetry, replay, analytics, anomalies, auth, admin, ai, settings):
         app.include_router(module.router)
     return app
 

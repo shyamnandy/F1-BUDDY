@@ -24,7 +24,7 @@ def test_migrations_create_every_mvp_table(migrated_database):
         "sessions", "session_drivers", "telemetry", "laps", "stints", "pit_stops",
         "race_control_messages", "weather", "session_results", "race_periods", "anomaly_runs", "anomalies",
         "producer_commands", "producer_status", "producer_runs", "replay_checkpoints",
-        "replay_progress", "consumer_status", "ai_usage", "ai_query_log",
+        "replay_progress", "consumer_status", "ai_usage", "ai_query_log", "site_settings",
     }
     with psycopg.connect(migrated_database) as conn:
         tables = {row[0] for row in conn.execute(

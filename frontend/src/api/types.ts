@@ -671,6 +671,14 @@ export interface AnomalyList {
   items: Anomaly[]; // without context.segment; the single-anomaly endpoint has it
 }
 
+/** The in-page logo the admin picked for every visitor: the chrome car seen from the side or from the front. */
+export type LogoChoice = "side" | "front";
+
+/** GET /api/settings (public), POST /api/admin/settings (admin). */
+export interface SiteSettings {
+  logo: LogoChoice;
+}
+
 export interface AccessToken {
   access_token: string;
   token_type: string;

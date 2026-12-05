@@ -4,7 +4,7 @@ import { apiGet, apiStream } from "../api/client";
 import type {
   AiAnswer, AiExamples, AiQuery, Anomaly, AnomalyList, ClassifiedLap, Comparison, ComparisonMode, Driver, Health,
   LapAnalysis, Pace, Persona, ProgressEvent, RaceProgress, RaceState, RaceStory, ReplayStatus, RunStatus, Sectors,
-  SessionDetail, SessionList, SessionResult, Takeaways, Telemetry,
+  SessionDetail, SessionList, SessionResult, SiteSettings, Takeaways, Telemetry,
 } from "../api/types";
 
 const STATUS_POLL_MS = 5000;
@@ -174,6 +174,12 @@ export const useAskAssistant = () =>
     mutationFn: ({ query, onStep }: { query: AiQuery; onStep(event: ProgressEvent): void }) =>
       apiStream<AiAnswer>("/api/ai/query/stream", query, onStep),
   });
+
+export const SITE_SETTINGS_KEY = ["site-settings"] as const;
+
+/** The admin's site settings (the in-page logo); they change rarely, so they're read once a visit. */
+export const useSiteSettings = () =>
+  useQuery({ queryKey: SITE_SETTINGS_KEY, queryFn: () => apiGet<SiteSettings>("/api/settings"), staleTime: Infinity });
 
 export const useHealth = () =>
   useQuery({ queryKey: ["health"], queryFn: () => apiGet<Health>("/health"), refetchInterval: STATUS_POLL_MS });

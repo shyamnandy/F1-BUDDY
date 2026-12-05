@@ -10,8 +10,10 @@ from pydantic import ValidationError
 from app.anomaly_detection.detector import RunActive, execute_run, start_run
 from app.auth.admin import require_admin
 from app.repositories import producer as producer_repo
+from app.repositories import settings as settings_repo
 from app.schemas.anomalies import DetectionRequest, DetectionStarted
 from app.schemas.producer import CommandQueued, ProducerCommand, ProducerCommandRequest, ResumeArgs, StartArgs
+from app.schemas.settings import SiteSettings
 from app.utils.errors import ApiError, invalid, not_found
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -68,3 +70,10 @@ def get_producer_command(request: Request, command_id: int):
     if command is None:
         raise not_found(f"Command {command_id} does not exist.")
     return command
+
+
+@router.post("/settings", response_model=SiteSettings)
+def update_settings(request: Request, body: SiteSettings):
+    """Sets the site settings (the in-page logo) for every visitor; GET /api/settings reads them."""
+    with request.app.state.pool.connection() as conn:
+        return SiteSettings(logo=settings_repo.set_logo(conn, body.logo))
