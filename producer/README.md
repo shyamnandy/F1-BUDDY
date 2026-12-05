@@ -1,39 +1,103 @@
-# Producer
+# 📡 Producer
 
-Fetches a historical race from OpenF1 and publishes it to Kafka as events (spec §5–§7). It never writes telemetry to the database; it uses Postgres only for its control-plane tables (`producer_commands`, `producer_status`, `producer_runs`, `replay_checkpoints`).
+> **Turns a finished race back into a live stream.** Fetches a historical Formula 1 session from OpenF1 and publishes it to Kafka as events, either at the real pace of the race or as fast as the free tiers allow. It never writes telemetry to the database; it only uses Postgres to take orders and report progress.
 
-## Modes
+🐍 Python 3.12 · 📨 confluent-kafka (idempotent, `acks=all`, zstd) · 🌐 httpx · 🐘 psycopg 3 (control plane only)
 
-| Command | Used on | What it does |
+---
+
+## 🧭 At a glance
+
+```
+  🌐 OpenF1 ──→ 📥 fetcher ──→ 🧹 normalizer ──→ 🏷️ events ──→ 📨 kafka_producer ──→ Kafka
+                                                                      │
+  🐘 producer_commands ──→ 📋 command_queue ──→ 🎬 replay_engine ──→ 💾 replay_checkpoints
+```
+
+| File | Job |
+|---|---|
+| `main.py` | 🚪 Entry point: `worker` and `run` modes |
+| `command_queue.py` | 📋 Claims the oldest pending command, expires stale ones |
+| `replay_engine.py` | 🎬 Windows, pacing, pause/stop, checkpoints |
+| `openf1_client.py` | 🌐 HTTP client: rate limits, 401/403 handling |
+| `fetcher.py` | 📥 Per-driver fetches, merged by time; prefetches the next window |
+| `normalizer.py` | 🧹 Fills missing fields with null, counts placeholder values |
+| `events.py` | 🏷️ Builds the event envelope with **deterministic IDs** |
+| `kafka_producer.py` | 📨 Publishing, rate cap, delivery confirmation |
+| `run_repository.py` | 🐘 `producer_runs`, `producer_status`, heartbeats |
+| `contract_samples.py` | 📜 Writes [`contracts/events/`](../contracts/README.md) from the fixtures |
+
+---
+
+## 🎛️ Two ways to run it
+
+| Mode | Command | Where |
 |---|---|---|
-| `python -m app.main worker` | Render, Docker Compose | Every 2 s: expires stale commands, claims the oldest pending one, runs it, and writes a heartbeat every 10 s |
-| `python -m app.main run --session 11377 --mode backfill [--drivers 3,63] [--speed 1] [--from ISO] [--until ISO]` | A laptop, for loading whole races | Runs one replay in the foreground and exits. It still registers in `producer_runs`, so only one replay can be active across machines |
+| 🔁 **Worker** | `python -m app.main worker` | Render, Docker Compose. Every 2 s: expire stale commands, claim the oldest, run it; heartbeat every 10 s |
+| ▶️ **One-shot** | `python -m app.main run --session 11377 --mode backfill [--drivers 3,63] [--speed 1] [--from ISO] [--until ISO]` | A laptop, for loading whole races. Still registers in `producer_runs`, so only one replay is active across machines |
 
-Commands (inserted by the API, or locally with `python scripts/dev.py command …`):
+### 📋 Commands
+
+Inserted by the API (Admin page), or locally with `python scripts/dev.py command …`:
 
 | Command | Arguments | Result |
 |---|---|---|
-| `start` | `session_key`, `mode` (`paced` or `backfill`), `speed`, `drivers`, `from`, `until` (all optional except `session_key`) | `accepted` with `replay_id` and the effective speed. `rejected` if a replay is already active or an argument is invalid |
-| `pause` | — | Holds at the next sample, once what was sent is confirmed |
-| `resume` | `replay_id` (optional) | Continues a paused replay. Otherwise restarts a stopped, failed or interrupted one from its last checkpoint (the latest, if no ID is given) |
-| `stop` | — | Confirms what was sent, then stops. The checkpoint stays at the last whole window |
+| ▶️ `start` | `session_key` (required), `mode` (`paced` / `backfill`), `speed`, `drivers`, `from`, `until` | `accepted` with `replay_id` and effective speed, or `rejected` if one is active / an argument is invalid |
+| ⏸️ `pause` | — | Holds at the next sample, once what was sent is confirmed |
+| ⏯️ `resume` | `replay_id` (optional) | Continues a paused replay, or restarts a stopped/failed/interrupted one from its last checkpoint |
+| ⏹️ `stop` | — | Confirms what was sent, then stops. Checkpoint stays at the last whole window |
 
-Commands older than 60 s are marked `expired` and never run.
+⌛ Commands older than 60 s are marked `expired` and never run.
 
-## How a replay works
+---
 
-1. **Reference data:** the session, drivers, laps, stints, pit, race control, weather and the official classification (`session_result`) go to `f1.session.reference`, keyed `"{session_key}"`. Once Kafka confirms them, a checkpoint is written.
-2. **Car data:** window by window (300 s by default) inside the session's start and end times. Each driver is fetched separately, then the rows are merged by time and published to `f1.telemetry.raw`, keyed `"{session_key}:{driver_number}"`. The next window is fetched while the current one is published.
-3. **After each window:** a flush that confirms every message, then a checkpoint. If any delivery failed, the run is `FAILED` and the checkpoint stays where it was.
-4. **Paced mode:** samples are released at their real spacing divided by the speed. **Backfill:** as fast as the publish cap (`MAX_PUBLISH_MSGS_PER_S`, default 250) and OpenF1's rate limit allow. The speed is clamped so that `drivers × 3.8 Hz × speed` stays under the cap.
-5. **OpenF1 401 or 403:** this happens for every free request while an F1 session is live. The replay pauses with the reason, and `resume` retries.
+## 🎬 How a replay works
 
-Raw OpenF1 records are published unchanged (missing fields are filled with null). Placeholder values such as `brake: 104` are counted in the logs, not changed. Event IDs are deterministic (spec §6.2), so sending a window again creates no duplicate rows.
+```
+  1️⃣  Reference data   session · drivers · laps · stints · pit · race control · weather · result
+        ↓  → f1.session.reference  (key "{session_key}")  → confirmed → ✅ checkpoint
+  2️⃣  Car data, window by window  (300 s default, inside the session's own start/end)
+        ↓  each driver fetched separately, merged by time, next window prefetched
+        ↓  → f1.telemetry.raw  (key "{session_key}:{driver_number}")
+  3️⃣  After each window: flush → every message confirmed → ✅ checkpoint
+        ↓  any delivery failed? → run FAILED, checkpoint stays put
+  🏁  Done
+```
 
-## Settings
+| | Paced 🐢 | Backfill 🚀 |
+|---|---|---|
+| Speed | Samples released at their real spacing ÷ `speed` | As fast as the publish cap and OpenF1's rate limit allow |
+| Used for | The live demo: the dashboard follows along | Loading a whole race into the database |
+| Cap | `drivers × 3.8 Hz × speed` is kept under `MAX_PUBLISH_MSGS_PER_S` (default 250) | Same cap |
 
-See `.env.example`. Required: `DATABASE_URL` and `KAFKA_BOOTSTRAP_SERVERS`. Give each machine its own `PRODUCER_ID` (e.g. `producer-render`, `producer-laptop`). When a worker restarts, it marks only *its own* abandoned runs as `INTERRUPTED`.
+### 🛡️ Things it handles on purpose
 
-## Tests
+- 🚫 **OpenF1 401/403**: every free request fails while *any* F1 session is live. The replay pauses with the reason; `resume` retries.
+- 🔁 **Deterministic event IDs**: sending a window again creates no duplicate rows downstream.
+- 🧪 **Raw data stays raw**: records are published unchanged. Placeholder values like `brake: 104` are counted in the logs, not "fixed".
+- 📅 **Fetches stay inside the session**: `car_data?session_key=…` alone starts the day before.
 
-`python scripts/dev.py test` runs them inside Docker against a real Postgres and Kafka. The unit tests (`-m "not integration"`) need neither. No test calls OpenF1: they use the recorded fixtures in `fixtures/openf1/11377/`.
+---
+
+## 🔑 Settings
+
+See [`.env.example`](.env.example).
+
+| Key | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres, for the control-plane tables |
+| `KAFKA_BOOTSTRAP_SERVERS` | Kafka (plus SASL settings in the cloud) |
+| `PRODUCER_ID` | One per machine (`producer-render`, `producer-laptop`). On restart a worker marks only **its own** abandoned runs as `INTERRUPTED` |
+| `FETCH_WINDOW_SECONDS` | Car-data window (default 300) |
+| `MAX_PUBLISH_MSGS_PER_S` | Publish cap (default 250; a full grid at 1× is ~82/s) |
+
+---
+
+## ✅ Tests
+
+```bash
+python scripts/dev.py test        # in Docker, against a real Postgres and Kafka
+pytest -m "not integration"       # unit tests, no services needed
+```
+
+**No test calls OpenF1.** They replay the recorded responses in [`fixtures/openf1/11377/`](../fixtures/README.md), and `test_contract_samples.py` fails if the events built no longer match [`contracts/events/`](../contracts/README.md).
