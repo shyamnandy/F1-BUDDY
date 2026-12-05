@@ -3,9 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Tab icon only: the black front-view car on its orange square (the page itself shows the chrome car). -->
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <!-- The tab icon the admin picked (state/siteSettings.ts): the orange square by default, or a chrome car. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-orange-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-orange-192.png" />
+    <script>
+      // Start on the tab icon this device last saw (state/siteSettings.ts keeps it), not the default, until the
+      // page reads the admin's choice. Storage may throw (Safari private mode).
+      (function () {
+        try {
+          var icon = localStorage.getItem("ti.favicon");
+          if (icon !== "side" && icon !== "front") return;
+          document.querySelectorAll("link[rel='icon'][sizes]").forEach(function (link) {
+            link.href = "/favicon-" + icon + "-" + (link.getAttribute("sizes") === "192x192" ? 192 : 32) + ".png";
+          });
+        } catch (e) {
+          // Keep the default icon.
+        }
+      })();
+    </script>
     <title>F1 Buddy</title>
     <!-- Manrope: the one face for everything, light weights for headlines and numbers (spec §7.1). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

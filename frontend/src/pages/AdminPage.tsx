@@ -1,13 +1,13 @@
 /**
  * Admin page (phase 8 remaining pages): the page is public, the controls need the admin password. Signed out it shows
- * the sign-in; signed in, replay control, anomaly detection, the replay status and the site logo. Leaving the page
- * signs out.
+ * the sign-in; signed in, replay control, anomaly detection, the replay status, and the site logo and tab icon.
+ * Leaving the page signs out.
  */
 import { useEffect, useState } from "react";
 
 import { DetectionCard } from "../components/admin/DetectionCard";
 import { LoginCard } from "../components/admin/LoginCard";
-import { LogoCard } from "../components/admin/LogoCard";
+import { LogoCard, TabIconCard } from "../components/admin/SiteSettingsCards";
 import { ReplayControlCard } from "../components/admin/ReplayControlCard";
 import { SECONDARY } from "../components/admin/styles";
 import { ReplayStatusCard } from "../components/replay/ReplayStatusCard";
@@ -41,7 +41,8 @@ export function AdminPage() {
       <Cell wide><ReplayControlCard /></Cell>
       <Cell span="s" narrow="s"><DetectionCard /></Cell>
       <Cell span="l" narrow="l"><ReplayStatusCard /></Cell>
-      <Cell wide><LogoCard /></Cell>
+      <Cell span="m" narrow="m"><LogoCard /></Cell>
+      <Cell span="m" narrow="m"><TabIconCard /></Cell>
     </>
   );
 }

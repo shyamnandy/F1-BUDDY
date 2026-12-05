@@ -13,4 +13,4 @@ router = APIRouter(prefix="/api", tags=["settings"])
 @router.get("/settings", response_model=SiteSettings)
 def get_settings(request: Request):
     with request.app.state.pool.connection() as conn:
-        return SiteSettings(logo=settings_repo.get_logo(conn))
+        return SiteSettings(**settings_repo.get_settings(conn))

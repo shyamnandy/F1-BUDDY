@@ -674,9 +674,13 @@ export interface AnomalyList {
 /** The in-page logo the admin picked for every visitor: the chrome car seen from the side or from the front. */
 export type LogoChoice = "side" | "front";
 
-/** GET /api/settings (public), POST /api/admin/settings (admin). */
+/** The browser-tab icon the admin picked: the orange square, or the chrome side or front car (transparent). */
+export type FaviconChoice = "orange" | "side" | "front";
+
+/** GET /api/settings (public); POST /api/admin/settings (admin) takes either or both and answers with both. */
 export interface SiteSettings {
   logo: LogoChoice;
+  favicon: FaviconChoice;
 }
 
 export interface AccessToken {

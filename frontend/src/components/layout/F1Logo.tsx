@@ -1,5 +1,3 @@
-import { useEffect } from "react";
-
 import type { LogoChoice } from "../../api/types";
 import side160 from "../../assets/logo/f1-logo-160.webp";
 import side320 from "../../assets/logo/f1-logo-320.webp";
@@ -9,7 +7,7 @@ import front160 from "../../assets/logo/f1-logo-front-160.webp";
 import front320 from "../../assets/logo/f1-logo-front-320.webp";
 import front640 from "../../assets/logo/f1-logo-front-640.webp";
 import front1042 from "../../assets/logo/f1-logo-front-1042.webp";
-import { useSiteSettings } from "../../hooks/queries";
+import { useLogoChoice } from "../../state/siteSettings";
 
 /**
  * F1 Buddy's mark: a liquid-chrome car, cut from its black-background render. The body keeps the render's exact
@@ -23,32 +21,6 @@ export const LOGOS: Record<LogoChoice, { src: string; srcSet: string; width: num
   front: { src: front640, srcSet: `${front160} 160w, ${front320} 320w, ${front640} 640w, ${front1042} 1042w`,
     width: 1042, height: 695 },
 };
-
-// The last choice seen, so a returning visitor's page starts on it instead of flashing the default first.
-const STORAGE_KEY = "ti.logo";
-
-function storedChoice(): LogoChoice | undefined {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return value === "side" || value === "front" ? value : undefined;
-  } catch {
-    return undefined;  // storage can be blocked; the default is fine
-  }
-}
-
-/** The logo every visitor sees: the admin's choice, else the last one seen here, else the side view. */
-export function useLogoChoice(): LogoChoice {
-  const fetched = useSiteSettings().data?.logo;
-  useEffect(() => {
-    if (!fetched) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, fetched);
-    } catch {
-      // storage can be blocked; the next visit just starts on the default
-    }
-  }, [fetched]);
-  return fetched ?? storedChoice() ?? "side";
-}
 
 export function F1Logo({ className = "w-36", sizes = "144px" }: { className?: string; sizes?: string }) {
   const logo = LOGOS[useLogoChoice()];

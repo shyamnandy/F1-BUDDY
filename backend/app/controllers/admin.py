@@ -13,7 +13,7 @@ from app.repositories import producer as producer_repo
 from app.repositories import settings as settings_repo
 from app.schemas.anomalies import DetectionRequest, DetectionStarted
 from app.schemas.producer import CommandQueued, ProducerCommand, ProducerCommandRequest, ResumeArgs, StartArgs
-from app.schemas.settings import SiteSettings
+from app.schemas.settings import SiteSettings, SiteSettingsUpdate
 from app.utils.errors import ApiError, invalid, not_found
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -73,7 +73,8 @@ def get_producer_command(request: Request, command_id: int):
 
 
 @router.post("/settings", response_model=SiteSettings)
-def update_settings(request: Request, body: SiteSettings):
-    """Sets the site settings (the in-page logo) for every visitor; GET /api/settings reads them."""
+def update_settings(request: Request, body: SiteSettingsUpdate):
+    """Changes the site settings (in-page logo, tab icon) for every visitor; the ones left out keep their values.
+    GET /api/settings reads them."""
     with request.app.state.pool.connection() as conn:
-        return SiteSettings(logo=settings_repo.set_logo(conn, body.logo))
+        return SiteSettings(**settings_repo.update_settings(conn, body.model_dump(exclude_none=True)))

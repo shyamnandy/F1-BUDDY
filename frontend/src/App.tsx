@@ -14,10 +14,12 @@ import { AssistantProvider, useAssistant } from "./state/assistant";
 import { AdminProvider } from "./state/admin";
 import { PageDriversProvider } from "./state/pageDrivers";
 import { PreferencesProvider } from "./state/preferences";
+import { useTabIcon } from "./state/siteSettings";
 
 /** The shell with the docked panel, except on the assistant's own page, which holds the conversation itself. */
 function Frame() {
   const { fullPage } = useAssistant();
+  useTabIcon();
   return (
     <AppShell assistant={fullPage ? undefined : <AssistantPanel />}>
       <Routes>
