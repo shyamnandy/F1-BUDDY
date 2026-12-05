@@ -8,7 +8,7 @@ interface Props {
 
 export function DriverChip({ acronym, colour, onRemove }: Props) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-lg border border-line bg-card py-1 pl-2 pr-1 text-[13px] font-medium text-fg">
+    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-2 pr-1 text-[13px] font-medium text-fg">
       <span aria-hidden="true" className="h-4 w-1 rounded-full" style={{ background: teamColour(colour) }} />
       {acronym}
       {onRemove && (

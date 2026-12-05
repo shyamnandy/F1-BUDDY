@@ -65,12 +65,40 @@
 body {
   background-color: var(--bg); color: var(--fg);
   font-feature-settings: "ss01" off;
+  /* A faint warm glow behind everything (orange, then espresso): it is what the glass sidebar and assistant panel blur. */
+  background-image:
+    radial-gradient(46rem 34rem at -4% -6%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%),
+    radial-gradient(40rem 30rem at 104% 106%, color-mix(in srgb, var(--contrast-bg) 12%, transparent), transparent 70%);
+  background-attachment: fixed;
 }
 /* Scrolling works everywhere; the bars themselves are hidden. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 
+/* The sidebar and the assistant panel: a see-through pane with the warm glow blurred behind it and a lit top edge. */
+@utility glass-panel {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fg) 4%, transparent), color-mix(in srgb, var(--fg) 1%, transparent)),
+    color-mix(in srgb, var(--strip) 62%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent);
+}
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* Frosted glass for floating surfaces (dropdowns, sidebar tooltips, the suggestions popover). */
+.glass {
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+  box-shadow: 0 12px 32px -8px rgba(39,28,22,.35), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+}
+
+/* Inside the glass panel: a message and the context card are lighter panes of the same glass, not solid boxes. */
+@utility glass-bubble {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fg) 6%, transparent), color-mix(in srgb, var(--fg) 2.5%, transparent));
+  border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 /* Number fields without the browser's spinner arrows. */

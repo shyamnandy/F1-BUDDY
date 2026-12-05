@@ -302,13 +302,3 @@ describe("Engineer overview never bridges a later cutoff (review of Part C)", ()
     expect(screen.getByRole("table", { name: /race pace/i })).toBeInTheDocument();  // not a skeleton
   });
 });
-
-describe("the engineer overview's sections", () => {
-  it("reads what arrived, pace, detection, then Buddy's read", async () => {
-    stubApi(routes);
-    renderApp(PATH);
-    await screen.findByRole("region", { name: "What arrived" });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
-      .toEqual(["What arrived", "Who is quick", "What the detector found", "What the data says"]);
-  });
-});

@@ -1,5 +1,5 @@
 /**
- * The suggestions button and its popover: a small sparkle beside Send opens a list of at most six
+ * The suggestions button and its popover: a small sparkle beside Send opens a frosted-glass list of at most six
  * example questions (the persona's, from the API). Picking one asks it and closes the list; a click outside or
  * Escape closes it too. In Full-race mode a question with a saved answer shows it; in Live mode it is asked afresh
  * as of the lap on screen (saved answers know the whole race).
@@ -69,7 +69,7 @@ export function Suggestions({ onPicked }: { onPicked?(): void }) {
       </button>
       {open && (
         <div id={popId} role="group" aria-label="Suggested questions"
-          className="absolute bottom-full border border-line bg-card shadow-[0_24px_48px_-20px_rgba(58,42,32,.35)] left-0 z-30 mb-2 w-[min(340px,calc(100vw-2rem))] origin-bottom-left rounded-2xl p-1.5 transition duration-150 ease-out starting:translate-y-1 starting:scale-[0.97] starting:opacity-0">
+          className="glass absolute bottom-full left-0 z-30 mb-2 w-[min(340px,calc(100vw-2rem))] origin-bottom-left rounded-2xl p-1.5 transition duration-150 ease-out starting:translate-y-1 starting:scale-[0.97] starting:opacity-0">
           {examples.isLoading && <p className="px-3 py-2 text-[13px] text-muted">Loading suggestions…</p>}
           {examples.isError && (
             <p className="px-3 py-2 text-[13px] text-muted">Suggestions aren't available right now. You can still ask your own.</p>
@@ -83,7 +83,7 @@ export function Suggestions({ onPicked }: { onPicked?(): void }) {
                 <button type="button" onClick={() => pick(item)}
                   className={`block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-seg ${RING}`}>
                   <span className="flex min-h-4 items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-muted">{item.segment}</span>
+                    <span className="text-[11px] font-medium text-muted">{item.segment}</span>
                     {withSaved && item.saved && <Badge tone="derived">Saved answer</Badge>}
                   </span>
                   <span className="mt-0.5 block text-[14px] leading-snug text-fg">{item.question}</span>

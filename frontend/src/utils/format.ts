@@ -12,7 +12,7 @@ export function formatLapTime(seconds: number | null | undefined): string {
 export const formatCount = (n: number): string => n.toLocaleString("en-US");
 
 /** "#RRGGBB" from OpenF1's team_colour ("4781D7"), with a neutral fallback. */
-export const teamColour = (hex: string | null | undefined): string => (hex ? `#${hex}` : "#9A9088");
+export const teamColour = (hex: string | null | undefined): string => (hex ? `#${hex}` : "#a1a1aa");
 
 /** Race time as m:ss, or h:mm:ss from one hour, e.g. 3732.054 -> "1:02:12". */
 export function formatRaceTime(seconds: number | null | undefined): string {

@@ -53,15 +53,15 @@ const RANGE = [
   "[&::-webkit-slider-runnable-track]:h-11 [&::-webkit-slider-runnable-track]:bg-transparent",
   "[&::-webkit-slider-thumb]:mt-3.5 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none",
   "[&::-webkit-slider-thumb]:box-border [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2",
-  "[&::-webkit-slider-thumb]:border-card [&::-webkit-slider-thumb]:bg-fg",
+  "[&::-webkit-slider-thumb]:border-accent [&::-webkit-slider-thumb]:bg-fg",
   "[&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:size-4",
-  "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-card",
+  "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-accent",
   "[&::-moz-range-thumb]:bg-fg",
 ].join(" ");
 
-const TRACK = "pointer-events-none absolute inset-x-2 top-1/2 h-1 -translate-y-1/2 rounded-full bg-line";
+const TRACK = "pointer-events-none absolute inset-x-2 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line";
 
-const FOLLOW = "min-h-9 rounded-lg border border-line px-3 text-[13px] font-medium text-accent-ink hover:bg-seg "
+const FOLLOW = "min-h-9 rounded-full border border-line px-3 text-[13px] font-medium text-accent-ink hover:bg-seg "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 // The lap under a moving thumb, just above it, until the strip shows that lap.

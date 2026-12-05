@@ -8,7 +8,6 @@ import { ApiError } from "../api/client";
 import { AnomalyDetailCard } from "../components/anomalies/AnomalyDetailCard";
 import { AnomalySegmentCard } from "../components/anomalies/AnomalySegmentCard";
 import { Cell } from "../components/ui/Cell";
-import { Section } from "../components/ui/Section";
 import { LockedCard } from "../components/ui/LockedCard";
 import { useAnomaly } from "../hooks/queries";
 import { useCut } from "../state/view";
@@ -30,14 +29,11 @@ export function AnomalyPage() {
           All anomalies
         </Link>
       </p>
-      <Section index="01" eyebrow="Detection" title="The anomaly" compact>
-        {later ? <Cell wide><LockedCard title="Anomaly" /></Cell> : <Cell wide><AnomalyDetailCard id={id} /></Cell>}
-      </Section>
-      {!later && !gone && (
-        <Section index="02" eyebrow="Telemetry" title="The segment"
-          lede="The stretch of the lap where it happened, against the car's usual trace.">
-          <Cell wide><AnomalySegmentCard id={id} /></Cell>
-        </Section>
+      {later ? <Cell wide><LockedCard title="Anomaly" /></Cell> : (
+        <>
+          <Cell wide><AnomalyDetailCard id={id} /></Cell>
+          {!gone && <Cell wide><AnomalySegmentCard id={id} /></Cell>}
+        </>
       )}
     </>
   );

@@ -12,7 +12,6 @@ import { BehindThisAnswer } from "../components/assistant/BehindThisAnswer";
 import { TOOL_CATALOGUE } from "../components/assistant/labels";
 import { traceView } from "../components/assistant/trace";
 import { Card } from "../components/ui/Card";
-import { Section } from "../components/ui/Section";
 import { useDocked, useAssistant } from "../state/assistant";
 
 const EMPTY_INSPECTOR = "Ask a question or pick an example to see how the answer is built.";
@@ -28,8 +27,6 @@ export function AssistantPage() {
   const view = selected ? traceView(selected) : null;
 
   return (
-    <Section eyebrow="Buddy" title="Ask about the race"
-      lede="Answers come from the race data that has arrived; every number is checked against it.">
     <div className="grid min-w-0 content-start gap-4 col-span-full xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0 space-y-4">
         <Card title="Race assistant" className="mx-auto w-full max-w-3xl">
@@ -59,7 +56,7 @@ export function AssistantPage() {
         </Card>
       </div>
       {wide && (
-        <div className="xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto xl:rounded-2xl">
+        <div className="xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto xl:rounded-xl">
           <Card title="Behind this answer" subtitle={selected ? `For: ${selected.question}` : undefined}>
             {view
               ? <BehindThisAnswer view={view} expanded />
@@ -70,6 +67,5 @@ export function AssistantPage() {
         </div>
       )}
     </div>
-    </Section>
   );
 }

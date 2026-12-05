@@ -37,7 +37,7 @@ const MARGIN = { top: 6, right: 12, bottom: 0, left: 0 };
 const MARKER_MARGIN_TOP = 20;  // room above the first panel for the marker labels, clear of the top y tick
 const MIN_LABEL_GAP_PX = 56;
 const TICK = { fill: "var(--muted)", fontSize: 12 };
-const AXIS_LINE = false;  // the hairline grid carries the scale (spec §7.6)
+const AXIS_LINE = { stroke: "var(--line)" };
 
 const formatX = (v: number, unit: "m" | "s"): string => (unit === "m" ? `${(v / 1000).toFixed(1)} km` : `${v.toFixed(0)} s`);
 const formatValue = (v: number | null | undefined, unit: string): string =>

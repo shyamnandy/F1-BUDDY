@@ -12,7 +12,6 @@ import { LapAnalysisCard } from "../components/driver/LapAnalysisCard";
 import { LapTimesChart } from "../components/driver/LapTimesChart";
 import { DriverCardSelect } from "../components/race/DriverCardSelect";
 import { Cell } from "../components/ui/Cell";
-import { Section } from "../components/ui/Section";
 import { ErrorState, retryFor } from "../components/ui/ErrorState";
 import { useDrivers } from "../hooks/queries";
 import { useDashboard } from "../state/dashboard";
@@ -38,16 +37,14 @@ export function DriverPage() {
 
   if (car === undefined || (roster.data && !driver)) {
     return (
-      <Section index="01" eyebrow="The driver" title="Choose a driver" compact>
-        <Cell span="m" fit>
-          <div className="grid gap-2">
-            {picker}
-            <p className="text-[13px] text-muted">
-              {car === undefined ? "Pick a car to see its race." : `Car ${car} isn't in this session. Pick another.`}
-            </p>
-          </div>
-        </Cell>
-      </Section>
+      <Cell span="m" fit>
+        <div className="grid gap-2">
+          {picker}
+          <p className="text-[13px] text-muted">
+            {car === undefined ? "Pick a car to see its race." : `Car ${car} isn't in this session. Pick another.`}
+          </p>
+        </div>
+      </Cell>
     );
   }
 
@@ -55,10 +52,6 @@ export function DriverPage() {
   // The lap the dashboard is on; lap 0 means a replay that has only just started.
   const lap = state.data && state.data.lap > 0 ? state.data.lap : undefined;
   const props = { car, driver };
-  // "Max VERSTAPPEN" → "Max Verstappen": OpenF1 writes the family name in capitals.
-  const name = driver?.full_name
-    ? driver.full_name.split(/\s+/).map((w) => (w.length > 1 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w)).join(" ")
-    : `Car ${car}`;
 
   return (
     <>
@@ -71,21 +64,13 @@ export function DriverPage() {
           {" "}to see where the two cars gained and lost time.
         </p>
       )}
-      <Section index="01" eyebrow="The driver" title={name} compact>
-        <Cell span="s" narrow="s">{picker}</Cell>
-        <Cell span="l" narrow="l"><DriverSummaryCard {...props} /></Cell>
-      </Section>
+      <Cell span="s" narrow="s">{picker}</Cell>
+      <Cell span="l" narrow="l"><DriverSummaryCard {...props} /></Cell>
       {/* Picking a lap moves the dashboard: Full race only (Live mode shows the stream's lap). */}
-      <Section index="02" eyebrow="Lap by lap" title="Every lap of the race"
-        lede="Lap times across the race; pick a lap to move the whole dashboard there.">
-        <Cell wide><LapTimesChart {...props} lap={lap} onPick={moment.live ? undefined : moment.setLap} /></Cell>
-        <Cell span="m"><DriverLapsCard {...props} lap={lap} onPick={moment.live ? undefined : moment.setLap} /></Cell>
-        <Cell span="m" fit><DriverStintsCard {...props} /></Cell>
-      </Section>
-      <Section index="03" eyebrow="Lap analysis" title="Inside the lap on screen"
-        lede="Where on the lap the time went, from the car's own telemetry.">
-        <Cell wide><LapAnalysisCard {...props} lap={lap} stateError={state.error} /></Cell>
-      </Section>
+      <Cell wide><LapTimesChart {...props} lap={lap} onPick={moment.live ? undefined : moment.setLap} /></Cell>
+      <Cell span="m"><DriverLapsCard {...props} lap={lap} onPick={moment.live ? undefined : moment.setLap} /></Cell>
+      <Cell span="m" fit><DriverStintsCard {...props} /></Cell>
+      <Cell wide><LapAnalysisCard {...props} lap={lap} stateError={state.error} /></Cell>
     </>
   );
 }

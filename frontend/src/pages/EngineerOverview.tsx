@@ -1,7 +1,7 @@
 /**
- * Race Engineer overview as numbered sections (Motorq-inspired redesign, spec §7.5): 01 what arrived (the data in
- * figures beside how far it can be trusted), 02 pace (the table and the speed trace of the link's first driver, else
- * the leader), 03 what detection found beside the running order, then Buddy's read in the espresso panel.
+ * Race Engineer overview (spec §5.3, §13 Overview; bento spans per the live demo redesign §7.1): the data summary,
+ * race pace beside how far the data can be trusted, what detection found beside the takeaways, then the race at the
+ * dashboard's moment (running order, the speed trace of the link's first driver, else the leader).
  */
 import type { Driver, RaceState } from "../api/types";
 import { AskAboutThis } from "../components/assistant/AskAboutThis";
@@ -9,14 +9,13 @@ import { DataTrustCard } from "../components/engineer/DataTrustCard";
 import { KpiCard } from "../components/engineer/KpiCard";
 import { PaceTable } from "../components/engineer/PaceTable";
 import { StrongestAnomalies } from "../components/engineer/StrongestAnomalies";
-import { BuddysRead } from "../components/overview/BuddysRead";
+import { TakeawaysCard } from "../components/overview/TakeawaysCard";
 import { missedLap } from "../components/race/missedLap";
 import { HighlightedDrivers } from "../components/race/HighlightedDrivers";
 import { RunningOrderCard } from "../components/race/RunningOrderCard";
 import { SpeedChart } from "../components/SpeedChart";
 import { Card } from "../components/ui/Card";
 import { Cell } from "../components/ui/Cell";
-import { Section } from "../components/ui/Section";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState, retryFor } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -88,7 +87,7 @@ function SpeedTraceCard({ sessionKey, picked, onClearPick, state, loading }: Spe
         <>
           {!isLeader && (
             <button type="button" onClick={onClearPick}
-              className="min-h-8 rounded-lg border border-line px-3 text-[13px] font-medium text-accent-ink transition-colors hover:bg-bubble focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              className="min-h-8 rounded-full border border-line px-3 text-[13px] font-medium text-accent-ink transition-colors hover:bg-bubble focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               Back to leader
             </button>
           )}
@@ -111,28 +110,20 @@ export function EngineerOverview() {
   return (
     <>
       <HighlightedDrivers />
-      <Section index="01" eyebrow="Data summary" title="What arrived" compact>
-        <Cell span="l" narrow="full"><KpiCard /></Cell>
-        <Cell span="s" narrow="full"><DataTrustCard /></Cell>
-      </Section>
-      <Section index="02" eyebrow="Pace" title="Who is quick"
-        lede="Clean-lap pace for every car, and the speed trace of the lap on screen.">
-        <Cell span="l" narrow="full"><PaceTable /></Cell>
-        {/* With two drivers chosen, the trace follows the first. Its own height: with no driver chosen yet it has
-            little to say and shouldn't stretch to the table's height. */}
-        <Cell span="s" narrow="full" fit>
-          <SpeedTraceCard sessionKey={sessionKey} picked={drivers[0]} onClearPick={clearDrivers} state={state.data} loading={loading} />
-        </Cell>
-      </Section>
-      <Section index="03" eyebrow="Detection" title="What the detector found"
-        lede="The strongest anomalies so far, beside the order they happened in.">
-        <Cell span="m"><StrongestAnomalies /></Cell>
-        <Cell span="m">
-          <RunningOrderCard state={state.data} loading={loading} error={state.error} selected={drivers}
-            onToggleDriver={toggleDriver} />
-        </Cell>
-      </Section>
-      <BuddysRead persona="engineer" />
+      <Cell span="full"><KpiCard /></Cell>
+      <Cell span="l"><PaceTable /></Cell>
+      <Cell span="s" narrow="s"><DataTrustCard /></Cell>
+      <Cell span="m" narrow="l"><StrongestAnomalies /></Cell>
+      <Cell span="m"><TakeawaysCard persona="engineer" /></Cell>
+      <Cell span="m">
+        <RunningOrderCard state={state.data} loading={loading} error={state.error} selected={drivers}
+          onToggleDriver={toggleDriver} />
+      </Cell>
+      {/* With two drivers chosen, the trace follows the first. Its own height: with no driver chosen yet it has
+          little to say and shouldn't stretch to the running order's height. */}
+      <Cell span="m" narrow="full" fit>
+        <SpeedTraceCard sessionKey={sessionKey} picked={drivers[0]} onClearPick={clearDrivers} state={state.data} loading={loading} />
+      </Cell>
     </>
   );
 }

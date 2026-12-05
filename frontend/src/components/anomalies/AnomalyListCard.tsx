@@ -105,7 +105,7 @@ export function AnomalyListCard() {
                 {[{ label: "Previous", disabled: page <= 1, to: page - 1 },
                   { label: "Next", disabled: last >= list.total, to: page + 1 }].map((b) => (
                   <button key={b.label} type="button" disabled={b.disabled} onClick={() => goTo(b.to)}
-                    className="min-h-10 rounded-lg border border-line px-4 font-medium hover:bg-seg disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                    className="min-h-10 rounded-full border border-line px-4 font-medium hover:bg-seg disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                     {b.label}
                   </button>
                 ))}

@@ -41,7 +41,7 @@ function Tile({ label, value, tone, idle, children }:
   { label: string; value: string; tone: Tone; idle: boolean; children: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-xl border border-card-line bg-card px-3 py-2.5 shadow-card">
-      <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-muted">{label}</p>
+      <p className="text-[12px] font-medium text-muted">{label}</p>
       <p className={`mt-1 flex items-baseline gap-2 text-[15px] font-medium ${idle ? "text-muted" : "text-fg"}`}>
         <span aria-hidden="true" className={`size-2 shrink-0 translate-y-[-1px] rounded-full ${DOT[tone]}`} />
         <span className="tabular min-w-0 leading-snug">{value}</span>
@@ -73,7 +73,7 @@ export function StreamStrip() {
         <span aria-hidden="true" className={`size-2 rounded-full ${DOT.bad}`} />
         <span className="text-fg">Pipeline status unavailable</span>
         <button type="button" onClick={() => void status.refetch()}
-          className="min-h-8 rounded-lg border border-line px-3 font-medium text-accent-ink hover:bg-bubble focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          className="min-h-8 rounded-full border border-line px-3 font-medium text-accent-ink hover:bg-bubble focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           Retry
         </button>
       </section>

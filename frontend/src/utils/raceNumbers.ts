@@ -36,10 +36,6 @@ function placeAt(d: ProgressDriver | undefined, cutoff: number | undefined): num
 const lapOne = (d: ProgressDriver | undefined): number | null =>
   d?.points.find((p) => p.lap === 1)?.position ?? null;
 
-/** Where a car ran at the end of lap 1: the "start" places gained count from (the API has no starting grid). */
-export const lapOnePosition = (progress: RaceProgress, driverNumber: number): number | null =>
-  lapOne(progress.drivers.find((d) => d.driver_number === driverNumber));
-
 function build(label: string, a: number | null, b: number | null, show: (n: number) => string,
   lowerIsBetter: boolean, comparable = true, missing = "—"): MetricRow | undefined {
   if (a === null && b === null) return undefined;

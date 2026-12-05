@@ -1,5 +1,5 @@
 /**
- * A dropdown in the app's own look: a button that opens a solid listbox (portalled and positioned from the
+ * A dropdown in the app's own look: a button that opens a frosted-glass listbox (portalled and positioned from the
  * button, so a card's overflow never clips it). Arrows, Home, End, Enter, Space, Escape and typing a letter work;
  * a click outside closes it. It stands in for the browser's <select>.
  */
@@ -144,7 +144,7 @@ export function Select({ value, options, onChange, label, id, placeholder = "Sel
       {open && at && createPortal(
         <ul ref={list} id={listId} role="listbox" aria-label={label}
           style={{ left: at.left, width: at.width, top: at.top, bottom: at.bottom, maxHeight: at.maxHeight }}
-          className={`fixed z-[60] border border-line bg-card shadow-[0_12px_32px_-12px_rgba(58,42,32,.35)] overflow-y-auto overscroll-contain rounded-xl p-1 text-fg transition duration-150 `
+          className={`glass fixed z-[60] overflow-y-auto overscroll-contain rounded-xl p-1 text-fg transition duration-150 `
             + `ease-out starting:translate-y-1 starting:scale-[0.97] starting:opacity-0 `
             + `${at.top === undefined ? "origin-bottom" : "origin-top"}`}>
           {options.map((o, i) => (

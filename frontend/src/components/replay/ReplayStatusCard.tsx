@@ -123,7 +123,7 @@ function Body({ status }: { status: ReplayStatus }) {
   );
 }
 
-const START = "inline-flex min-h-10 items-center rounded-lg bg-accent-fill px-4 text-[14px] font-medium text-on-accent "
+const START = "inline-flex min-h-10 items-center rounded-full bg-accent-fill px-4 text-[14px] font-medium text-on-accent "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 "
   + "focus-visible:ring-offset-bg";
 const RESUMABLE = new Set(["STOPPED", "FAILED", "INTERRUPTED"]);

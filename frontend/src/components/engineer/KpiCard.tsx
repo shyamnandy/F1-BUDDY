@@ -11,7 +11,7 @@ import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ErrorState, RETRY_BUTTON, retryFor } from "../ui/ErrorState";
-import { Stat, StatRow } from "../ui/Stat";
+import { KpiTile } from "../ui/KpiTile";
 import { Skeleton } from "../ui/Skeleton";
 
 const PERIOD_WORDS: Record<string, [string, string]> = {
@@ -55,24 +55,24 @@ export function KpiCard() {
     const anomalyDetail = live ? `Up to lap ${cutoff}` : SEVERITIES.map((s) => `${bySeverity?.[s] ?? 0} ${s}`).join(" · ");
     body = (
       <>
-        <StatRow label="Data at a glance" className="[&>div]:basis-[40%]">
+        <div className="grid grid-cols-2 gap-3">
           {pace.data
-            ? <Stat label="Clean laps" value={`${formatCount(pace.data.clean_laps)} of ${formatCount(pace.data.total_laps)}`}
+            ? <KpiTile label="Clean laps" value={`${formatCount(pace.data.clean_laps)} of ${formatCount(pace.data.total_laps)}`}
                 detail={`${pace.data.total_laps ? Math.round((pace.data.clean_laps / pace.data.total_laps) * 100) : 0}% of laps analysed`}
-                delta={<Badge tone="derived">Derived</Badge>} />
-            : <Stat label="Clean laps" value="—" detail={COULDNT_LOAD} />}
+                badge={<Badge tone="derived">Derived</Badge>} />
+            : <KpiTile label="Clean laps" value="—" detail={COULDNT_LOAD} />}
           {session.data
-            ? <Stat label="Race periods" value={String(periods.length)} detail={periodsDetail(periods, live)} />
-            : <Stat label="Race periods" value="—" detail={COULDNT_LOAD} />}
+            ? <KpiTile label="Race periods" value={String(periods.length)} detail={periodsDetail(periods, live)} />
+            : <KpiTile label="Race periods" value="—" detail={COULDNT_LOAD} />}
           {anomalies.data
-            ? <Stat label="Anomalies" value={summary ? formatCount(anomalyCount) : "—"}
+            ? <KpiTile label="Anomalies" value={summary ? formatCount(anomalyCount) : "—"}
                 detail={summary ? anomalyDetail : "Detection hasn't run"}
-                delta={<Badge tone="derived">Derived</Badge>} />
-            : <Stat label="Anomalies" value="—" detail={COULDNT_LOAD} />}
+                badge={<Badge tone="derived">Derived</Badge>} />
+            : <KpiTile label="Anomalies" value="—" detail={COULDNT_LOAD} />}
           {session.data
-            ? <Stat label="Telemetry samples" value={formatCount(session.data.telemetry_samples)} detail="Car data at about 3.7 Hz" />
-            : <Stat label="Telemetry samples" value="—" detail={COULDNT_LOAD} />}
-        </StatRow>
+            ? <KpiTile label="Telemetry samples" value={formatCount(session.data.telemetry_samples)} detail="Car data at about 3.7 Hz" />
+            : <KpiTile label="Telemetry samples" value="—" detail={COULDNT_LOAD} />}
+        </div>
         {failedSources.length > 0 && (
           <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-[15px] text-fg">
             <p>Some figures couldn't load.</p>

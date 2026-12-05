@@ -86,7 +86,7 @@ function Controls({ mode: current, laps, dashLap, totalLaps, onApply }: Settings
         </>
       )}
       <button type="submit"
-        className="min-h-10 rounded-lg bg-accent-fill px-4 text-[14px] font-medium text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
+        className="min-h-10 rounded-full bg-accent-fill px-4 text-[14px] font-medium text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
         Apply
       </button>
       {problem && <p role="alert" className="w-full text-[13px] text-muted">{problem}</p>}

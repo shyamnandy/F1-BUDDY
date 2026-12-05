@@ -178,7 +178,7 @@ describe("the shell", () => {
     });
     renderApp("/");
 
-    await waitFor(() => expect(strip()).toHaveTextContent("Race clock 98:02"));
+    await waitFor(() => expect(strip()).toHaveTextContent("Race clock98:02"));
     expect(strip()).not.toHaveTextContent("104:47");
   });
 

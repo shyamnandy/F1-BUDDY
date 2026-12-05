@@ -67,7 +67,7 @@ describe("the full-page assistant", () => {
     expect(within(card).getByText("Answering as: Fan")).toBeInTheDocument();
     expect(within(inspector()).getByText("Ask a question or pick an example to see how the answer is built."))
       .toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ask Buddy" })).toBeNull();  // the drawer button has nothing to open
+    expect(screen.queryByRole("button", { name: "Assistant" })).toBeNull();  // the drawer button has nothing to open
   });
 
   it("shows the newest answer's pipeline in the inspector", async () => {
@@ -219,7 +219,7 @@ describe("the full-page assistant", () => {
 
     await waitFor(() => expect(screen.queryByRole("region", { name: "Race assistant" })).toBeNull());
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Ask Buddy" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Assistant" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("offers Clear conversation while an answer is pending, and the next question goes through", async () => {

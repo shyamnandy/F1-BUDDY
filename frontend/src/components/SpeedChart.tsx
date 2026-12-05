@@ -13,7 +13,7 @@ interface Props {
 
 // Chart ink from the theme tokens, so both themes stay legible; only the line wears the team's colour.
 const TICK = { fill: "var(--muted)", fontSize: 12 };
-const AXIS_LINE = false;  // the hairline grid carries the scale (spec §7.6)
+const AXIS_LINE = { stroke: "var(--line)" };
 const SPEED_TICKS = [0, 100, 200, 300];
 
 /** Speed (km/h) against time into the lap (s). At most 2,000 points: the API downsamples beyond that. */
@@ -37,7 +37,7 @@ export function SpeedChart({ telemetry, driverLabel, colour }: Props) {
               tickLine={false} />
             <Tooltip
               cursor={{ stroke: "var(--muted)", strokeWidth: 1 }}
-              contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12,
+              contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8,
                 boxShadow: "var(--shadow)", fontSize: 13 }}
               labelStyle={{ color: "var(--muted)" }}
               itemStyle={{ color: "var(--fg)" }}

@@ -13,7 +13,7 @@ const LockIcon = () => (
   </svg>
 );
 
-const BUTTON = "min-h-9 rounded-lg border border-line px-3 text-[13px] font-medium text-accent-ink "
+const BUTTON = "min-h-9 rounded-full border border-line px-3 text-[13px] font-medium text-accent-ink "
   + "hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 export function LockedCard({ title }: { title: string }) {

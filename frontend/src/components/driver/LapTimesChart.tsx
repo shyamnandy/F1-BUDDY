@@ -35,7 +35,7 @@ interface Row {
 
 const MARGIN = { top: 8, right: 12, bottom: 0, left: 0 };
 const TICK = { fill: "var(--muted)", fontSize: 12 };
-const AXIS_LINE = false;  // the hairline grid carries the scale (spec §7.6)
+const AXIS_LINE = { stroke: "var(--line)" };
 const PERIOD_NAMES: Record<string, string> = { SC: "Safety Car", VSC: "Virtual Safety Car", RED: "Red flag" };
 
 /** m:ss.s for the axis. */

@@ -18,11 +18,11 @@ import { Skeleton } from "../ui/Skeleton";
 export const SOURCE_LABEL = { official: "Official", derived: "Derived from lap times" } as const;
 
 /** Live mode before the flag: locked (the takeaways are about the whole race), and nothing is fetched. */
-export function TakeawaysCard({ persona, surface }: { persona: Persona; surface?: "card" | "none" }) {
-  return useCut().locked ? <LockedCard title="Key takeaways" /> : <TakeawaysBody persona={persona} surface={surface} />;
+export function TakeawaysCard({ persona }: { persona: Persona }) {
+  return useCut().locked ? <LockedCard title="Key takeaways" /> : <TakeawaysBody persona={persona} />;
 }
 
-function TakeawaysBody({ persona, surface }: { persona: Persona; surface?: "card" | "none" }) {
+function TakeawaysBody({ persona }: { persona: Persona }) {
   const { sessionKey } = useDashboard();
   const takeaways = useTakeaways(sessionKey, persona);
   const follow = useEvidence();
@@ -40,8 +40,8 @@ function TakeawaysBody({ persona, surface }: { persona: Persona; surface?: "card
         {takeaways.data.items.map((item) => (
           <li key={item.id}>
             <button type="button" onClick={() => follow(item.evidence)}
-              className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-2 py-2 text-left hover:bg-current/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              <span className="text-[15px] leading-snug">{item.text}</span>
+              className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-2 py-2 text-left hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <span className="text-[15px] leading-snug text-fg">{item.text}</span>
               <Badge tone={item.provenance === "official" ? "official" : "derived"}>
                 {SOURCE_LABEL[item.provenance]}
               </Badge>
@@ -51,5 +51,5 @@ function TakeawaysBody({ persona, surface }: { persona: Persona; surface?: "card
       </ul>
     );
   }
-  return <Card title="Key takeaways" surface={surface} actions={<AskAboutThis card="takeaways" />} subtitle="Select one to see it in the race">{body}</Card>;
+  return <Card title="Key takeaways" actions={<AskAboutThis card="takeaways" />} subtitle="Select one to see it in the race">{body}</Card>;
 }

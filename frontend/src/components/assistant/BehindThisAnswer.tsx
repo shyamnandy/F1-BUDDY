@@ -101,7 +101,7 @@ function Stage({ number, title, expanded, last, children }: {
     <li className="relative flex gap-3">
       <div className="flex flex-col items-center">
         <span aria-hidden="true"
-          className="tabular grid size-6 shrink-0 place-items-center rounded-lg border border-line bg-card text-[12px] font-medium text-fg">
+          className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line bg-card text-[12px] font-medium text-fg">
           {number}
         </span>
         {!last && <span aria-hidden="true" className="mt-1 w-px flex-1 bg-line" />}

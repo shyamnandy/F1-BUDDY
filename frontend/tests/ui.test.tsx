@@ -187,11 +187,3 @@ describe("Select", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
-
-describe("Card surfaces", () => {
-  it("titles a card with a level-3 heading, and drops its surface when asked", () => {
-    render(<Card title="Takeaways" surface="none">x</Card>);
-    const heading = screen.getByRole("heading", { level: 3, name: "Takeaways" });
-    expect(heading.closest("section")!.className).not.toContain("bg-card");
-  });
-});

@@ -16,7 +16,7 @@ export function Badge({ tone, title, children }: { tone: BadgeTone; title?: stri
   return (
     <span
       title={title}
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-[12px] font-medium leading-tight ${TONES[tone]}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[12px] font-medium leading-tight ${TONES[tone]}`}
     >
       {children}
     </span>

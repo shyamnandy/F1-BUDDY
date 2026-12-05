@@ -10,7 +10,6 @@ import { ReplayControlCard } from "../components/admin/ReplayControlCard";
 import { SECONDARY } from "../components/admin/styles";
 import { ReplayStatusCard } from "../components/replay/ReplayStatusCard";
 import { Cell } from "../components/ui/Cell";
-import { Section } from "../components/ui/Section";
 import { useAdmin } from "../state/admin";
 
 function SignedInStrip({ expiresAt }: { expiresAt: number }) {
@@ -33,23 +32,13 @@ export function AdminPage() {
   const { token, expiresAt, signOut } = useAdmin();
   // Leaving the page signs out, so every visit asks for the password again.
   useEffect(() => () => signOut(), [signOut]);
-  if (!token || expiresAt === null) {
-    return (
-      <Section index="01" eyebrow="Admin" title="Run the replay" compact>
-        <Cell wide><LoginCard /></Cell>
-      </Section>
-    );
-  }
+  if (!token || expiresAt === null) return <Cell wide><LoginCard /></Cell>;
   return (
     <>
       <SignedInStrip expiresAt={expiresAt} />
-      <Section index="01" eyebrow="Admin" title="Run the replay" compact>
-        <Cell wide><ReplayControlCard /></Cell>
-      </Section>
-      <Section index="02" eyebrow="Pipeline" title="Detection and status">
-        <Cell span="s" narrow="s"><DetectionCard /></Cell>
-        <Cell span="l" narrow="l"><ReplayStatusCard /></Cell>
-      </Section>
+      <Cell wide><ReplayControlCard /></Cell>
+      <Cell span="s" narrow="s"><DetectionCard /></Cell>
+      <Cell span="l" narrow="l"><ReplayStatusCard /></Cell>
     </>
   );
 }

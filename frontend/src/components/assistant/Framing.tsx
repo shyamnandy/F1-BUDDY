@@ -55,7 +55,7 @@ export function Framing() {
   const { persona, setPersona } = usePersona();
   const context = useContextLine();
   return (
-    <div className="mt-3 grid gap-1.5 rounded-xl bg-panel px-3.5 py-2.5">
+    <div className="glass-bubble mt-3 grid gap-1.5 rounded-2xl px-3.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-[13px]">
         <span className="font-medium text-fg">{`Answering as: ${PERSONA_LABELS[persona]}`}</span>
         <button type="button" aria-label={`Switch to ${PERSONA_LABELS[other(persona)]}`}

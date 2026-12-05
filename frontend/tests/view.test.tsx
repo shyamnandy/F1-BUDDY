@@ -229,7 +229,7 @@ describe("the view while a replay starts, stalls or stops (review of Part C)", (
 
     await waitFor(() =>
       expect(calls.map(decodeURIComponent)).toContain("/api/sessions/11377/state?at=2026-09-26T11:00:00Z"));
-    await waitFor(() => expect(strip()).toHaveTextContent("Race clock 00:00"));
+    await waitFor(() => expect(strip()).toHaveTextContent("Race clock00:00"));
     expect(strip()).not.toHaveTextContent("Lap 51");
     expect(calls).not.toContain("/api/sessions/11377/state");  // the last lap (only the clock's end is asked for)
     expect(within(strip()).getByTestId("live-signal")).toBeInTheDocument();
