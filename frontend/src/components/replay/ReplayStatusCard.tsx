@@ -1,10 +1,13 @@
 /**
  * Replay status (phase 8 remaining pages): the producer, the run in progress or the last one, how far its checkpoint
  * got, how many rows were kept against dropped as duplicates, and the consumer's lag. Polls through the hook (2 s
- * during a run). Also shown on the Admin page.
+ * during a run). Also shown on the Admin page. On the Replay page, while no replay is under way, it links to the Admin
+ * page to start one (or resume one that stopped before the flag).
  */
+import { Link, useLocation } from "react-router";
+
 import type { ReplayStatus } from "../../api/types";
-import { useReplayStatus, useSessions } from "../../hooks/queries";
+import { isRunActive, useReplayStatus, useSessions } from "../../hooks/queries";
 import { formatCount } from "../../utils/format";
 import { sessionLabel } from "../../utils/labels";
 import { AskAboutThis } from "../assistant/AskAboutThis";
@@ -120,7 +123,28 @@ function Body({ status }: { status: ReplayStatus }) {
   );
 }
 
-export function ReplayStatusCard() {
+const START = "inline-flex min-h-10 items-center rounded-full bg-accent-fill px-4 text-[14px] font-semibold text-white "
+  + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 "
+  + "focus-visible:ring-offset-bg";
+const RESUMABLE = new Set(["STOPPED", "FAILED", "INTERRUPTED"]);
+
+/** To the Admin page (it asks for the password), keeping the race and view in the link. */
+function StartLink({ status }: { status: ReplayStatus }) {
+  const { search } = useLocation();
+  const resumable = status.run !== null && RESUMABLE.has(status.run.status);
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
+      <p className="min-w-0 flex-1 text-[14px] text-fg">
+        {resumable ? "The last replay stopped before the flag. Resume it or start a new one from the Admin page."
+          : "No replay is running. Start one from the Admin page to stream the race again."}
+      </p>
+      <Link to={{ pathname: "/admin", search }} className={START}>{resumable ? "Resume or restart" : "Start a replay"}</Link>
+    </div>
+  );
+}
+
+/** `offerStart`: link to the Admin page to start a replay while none is under way (the Replay page). */
+export function ReplayStatusCard({ offerStart = false }: { offerStart?: boolean }) {
   const replay = useReplayStatus();
   const status = replay.data;
 
@@ -141,6 +165,7 @@ export function ReplayStatusCard() {
           Historical replay, not live data. Races are replayed from recorded OpenF1 data.
         </p>
       </div>
+      {offerStart && status && !isRunActive(status) && <StartLink status={status} />}
       {body}
     </Card>
   );

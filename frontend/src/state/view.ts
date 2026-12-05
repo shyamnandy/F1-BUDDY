@@ -1,8 +1,8 @@
 /**
- * Live mode (spec §7.4): the `view` URL parameter, `live` (the default) or `full`. In Live mode the dashboard and the
- * assistant know only the race up to the lap on screen, the cutoff; in Full race there is no cutoff and the site
- * behaves as it always did. The cutoff is the lap the dashboard shows, so the assistant always matches the screen
- * (a link's lap wins over the stream, as it does for every card).
+ * Live mode (spec §7.4): the `view` URL parameter, `live` (the default) or `full`. In Live mode the dashboard shows the
+ * stream (see useDashboard) and the dashboard and the assistant know only the race up to the lap on screen, the
+ * cutoff; nobody moves the lap there. In Full race there is no cutoff and the slider moves through the whole race.
+ * The cutoff is the lap the dashboard shows, so the assistant always matches the screen.
  */
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router";
@@ -10,7 +10,7 @@ import { useLocation } from "react-router";
 import { useReplayStatus } from "../hooks/queries";
 import type { RaceState } from "../api/types";
 import { useDashboard } from "./dashboard";
-import { useUpdateSearch, useUrlState } from "./urlState";
+import { useUpdateSearch } from "./urlState";
 
 export type View = "live" | "full";
 
@@ -129,34 +129,4 @@ export function useCut(): Cut {
   const { sessionKey } = useDashboard();
   const { cutoff, pending } = useView();
   return { sessionKey: pending ? undefined : sessionKey, cutoff, locked: pending || cutoff !== undefined };
-}
-
-/**
- * Follows a replay run for Live mode and returns the slider's limit: the furthest lap seen while following the run
- * (undefined without a live run, or in Full race). A run that stops before the last lap leaves the dashboard without
- * a followed lap, which would show the whole race: the lap it had reached is pinned in the link instead.
- */
-export function useLiveRun(): number | undefined {
-  const { sessionKey, state, moment } = useDashboard();
-  const run = useReplayStatus().data?.run;
-  const { view } = useView();
-  const url = useUrlState();
-  const id = run && run.session_key === sessionKey ? run.replay_id : undefined;
-
-  const [followed, setFollowed] = useState<{ id?: string; lap: number }>({ lap: 0 });
-  if (followed.id !== id) setFollowed({ id, lap: 0 });
-  else if (moment.following && !state.isPlaceholderData && state.data && state.data.lap > followed.lap) {
-    setFollowed({ id, lap: state.data.lap });
-  }
-
-  const total = state.data?.total_laps ?? 0;
-  const stoppedEarly = id !== undefined && !moment.runActive && run?.status !== "COMPLETED"
-    && followed.lap > 0 && followed.lap < total;
-  const pinTo = view === "live" && stoppedEarly && url.lap === undefined ? followed.lap : undefined;
-  const { setLap } = url;
-  useEffect(() => {
-    if (pinTo !== undefined) setLap(pinTo);
-  }, [pinTo, setLap]);
-
-  return view === "live" && moment.runActive && followed.lap > 0 ? followed.lap : undefined;
 }

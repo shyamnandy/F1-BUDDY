@@ -1,6 +1,6 @@
 /**
  * Admin page (phase 8 remaining pages): the page is public, the controls need the admin password. Signed out it shows
- * the sign-in; signed in, replay control, anomaly detection and the replay status.
+ * the sign-in; signed in, replay control, anomaly detection and the replay status. Leaving the page signs out.
  */
 import { useEffect, useState } from "react";
 
@@ -29,7 +29,9 @@ function SignedInStrip({ expiresAt }: { expiresAt: number }) {
 }
 
 export function AdminPage() {
-  const { token, expiresAt } = useAdmin();
+  const { token, expiresAt, signOut } = useAdmin();
+  // Leaving the page signs out, so every visit asks for the password again.
+  useEffect(() => () => signOut(), [signOut]);
   if (!token || expiresAt === null) return <Cell wide><LoginCard /></Cell>;
   return (
     <>

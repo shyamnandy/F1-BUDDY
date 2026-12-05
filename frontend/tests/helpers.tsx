@@ -70,6 +70,12 @@ export function SessionSwitch({ to }: { to: number }) {
   return <button type="button" onClick={() => setSession(to)}>{`Session ${to}`}</button>;
 }
 
+/** Moves the link's lap the way an evidence link does (Live mode has no slider to move it). */
+export function LapLink({ to }: { to: number }) {
+  const { setLap } = useUrlState();
+  return <button type="button" onClick={() => setLap(to)}>{`Go to lap ${to}`}</button>;
+}
+
 /** Adds or removes a driver from the link's selection, as the pages' own pickers do. */
 export function DriverToggle({ driver }: { driver: number }) {
   const { toggleDriver } = useUrlState();

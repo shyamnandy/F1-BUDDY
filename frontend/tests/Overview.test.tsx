@@ -124,7 +124,7 @@ describe("Overview page", () => {
       "/api/telemetry": (_body: unknown, url: URL) =>
         url.searchParams.get("lap_number") === "30" ? json(fx.telemetry) : never(),
     });
-    renderApp("/?persona=engineer&drivers=3");
+    renderApp("/?persona=engineer&drivers=3&view=full");  // the slider moves in Full race
     expect(await screen.findByRole("figure", { name: /speed trace for VER/i })).toBeInTheDocument();
 
     fireEvent.change(await screen.findByRole("slider", { name: "Lap" }), { target: { value: "31" } });

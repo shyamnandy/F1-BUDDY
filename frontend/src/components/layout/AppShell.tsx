@@ -12,7 +12,7 @@ import { useSlow } from "../../hooks/useSlow";
 import { useAssistantModal } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { cutPeriods } from "../../state/cut";
-import { useLiveRun, useView, useViewAutoSwitch } from "../../state/view";
+import { useView, useViewAutoSwitch } from "../../state/view";
 import { LapSlider } from "../race/LapSlider";
 import { RaceStrip } from "../race/RaceStrip";
 import { ErrorState, retryFor } from "../ui/ErrorState";
@@ -39,16 +39,17 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
   const finalLap = useRaceState(moment.runActive && totalLaps > 0 ? sessionKey : undefined, { lap: totalLaps });
   const end = finalLap.data?.session_key === sessionKey ? finalLap.data?.race_time_s ?? undefined : undefined;
   const finished = race !== undefined && race.total_laps > 0 && race.lap >= race.total_laps;
+  const playing = run?.status === "RUNNING" && !finished;
   const clock = {
-    ticking: run?.status === "RUNNING" && moment.following && !finished,
+    ticking: playing && moment.following,
     speed: run?.effective_speed ?? 1,
     endSeconds: end,
+    // The green signal by the clock: a replay is playing and the dashboard shows it (from the race start).
+    signal: playing && moment.streaming,
   };
-  // Live mode during a run: the slider stops at the streamed lap (scrubbed back, the stream moves on unseen until
-  // "Follow replay"); a run that stops early pins its last lap.
+  // At the chequered flag Live mode turns to Full race; Live mode's slider only shows the stream's lap.
   useViewAutoSwitch();
   const { cutoff, pending } = useView();
-  const maxLap = useLiveRun();
   const [menuOpen, setMenuOpen] = useState(false);
   const columns = assistant
     ? "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[72px_minmax(0,1fr)_400px]"
@@ -74,7 +75,7 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
               lap={moment.lap ?? state.data?.lap}
               following={moment.following}
               runActive={moment.runActive}
-              maxLap={maxLap}
+              readOnly={moment.live}
               onChange={moment.setLap}
               onFollow={moment.follow}
             />

@@ -8,7 +8,7 @@ export function ReplayPage() {
   return (
     <>
       <Cell span="full"><StreamStrip /></Cell>
-      <Cell wide><ReplayStatusCard /></Cell>
+      <Cell wide><ReplayStatusCard offerStart /></Cell>
       <Cell wide><TelemetryCard /></Cell>
     </>
   );

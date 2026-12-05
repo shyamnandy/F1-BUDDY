@@ -18,6 +18,29 @@ const routes: Routes = {
 const card = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
 
 describe("Replay page", () => {
+  it("links to the Admin page to start a replay while none is running", async () => {
+    stubApi(routes);
+    renderApp("/replay?view=full");
+    const status = await card("Replay status");
+    const start = await status.findByRole("link", { name: "Start a replay" });
+    expect(start).toHaveAttribute("href", "/admin?view=full");
+  });
+
+  it("offers to resume or restart a replay that stopped before the flag", async () => {
+    stubApi({ ...routes, "/api/replay/status": { ...fx.replayStatus, run: { ...fx.replayStatus.run, status: "INTERRUPTED" } } });
+    renderApp("/replay");
+    const status = await card("Replay status");
+    expect(await status.findByRole("link", { name: "Resume or restart" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("offers no start while a replay is running", async () => {
+    stubApi({ ...routes, "/api/replay/status": fx.replayStatusRunning });
+    renderApp("/replay");
+    const status = await card("Replay status");
+    await status.findByText("Running");
+    expect(status.queryByRole("link", { name: /Start a replay|Resume or restart/ })).toBeNull();
+  });
+
   it("says the data is a historical replay", async () => {
     stubApi(routes);
     renderApp("/replay");

@@ -72,14 +72,14 @@ describe("the view (Live / Full race)", () => {
     expect(knows()).toHaveTextContent("Knows: up to lap 9");
   });
 
-  it("follows the link's lap when it is later than the stream, so the assistant matches the screen", async () => {
-    // Review Focus #3: a shared link at lap 40 while the stream is at lap 9 shows lap 40 (the link wins).
+  it("follows the stream in Live mode whatever lap the link names", async () => {
+    // Nobody picks the lap in Live mode: a link at lap 40 while the stream is at lap 9 shows lap 9.
     stubApi({ ...routes, "/api/replay/status": running, "/api/sessions/11377/state": stateByLap });
     renderApp("/?lap=40");
 
-    await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 40"));
+    await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 9"));
+    expect(slider()).toHaveValue("9");
   });
-
   it("switches to the full race once when the run completes, and stays live if switched back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let status: ReplayStatus = running;
@@ -105,21 +105,17 @@ describe("the view (Live / Full race)", () => {
     expect(location()).not.toHaveTextContent("view=");
   });
 
-  it("won't let the slider pass the streamed lap during a run, but scrubs back", async () => {
+  it("keeps the slider read-only in Live mode during a run", async () => {
     stubApi({ ...routes, "/api/replay/status": running, "/api/sessions/11377/state": stateByLap });
     renderApp("/", <LocationProbe />);
     await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 9"));
 
-    fireEvent.change(slider(), { target: { value: "30" } });
-    expect(slider()).toHaveValue("9");
+    expect(slider()).toBeDisabled();
+    fireEvent.change(slider(), { target: { value: "5" } });
     await act(() => new Promise((resolve) => setTimeout(resolve, SETTLE_MS + 50)));
     expect(location()).not.toHaveTextContent("lap=");
-
-    fireEvent.change(slider(), { target: { value: "5" } });
-    await waitFor(() => expect(location()).toHaveTextContent("lap=5"));
-    await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 5"));
+    expect(knows()).toHaveTextContent("Knows: up to lap 9");
   });
-
   it("lets the slider go anywhere in the full race view", async () => {
     stubApi({ ...routes, "/api/replay/status": running, "/api/sessions/11377/state": stateByLap });
     renderApp("/?view=full", <LocationProbe />);
@@ -192,7 +188,7 @@ describe("the view while a replay starts, stalls or stops (review of Part C)", (
     expect(screen.queryByTestId("assistant-knows")).toBeNull();
   });
 
-  it("pins the lap the stream had reached when a run stops early, so Live doesn't fall back to the whole race", async () => {
+  it("stays where the stream stopped when a run stops early, so Live doesn't fall back to the whole race", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let status: unknown = running;
     stubApi({
@@ -207,11 +203,44 @@ describe("the view while a replay starts, stalls or stops (review of Part C)", (
     status = { ...running, run: { ...running.run!, status: "STOPPED", finished_at: "2026-11-29T19:30:00Z" } };
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
 
-    await waitFor(() => expect(location()).toHaveTextContent("lap=9"));
-    await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 9"));
+    await waitFor(() => expect(screen.queryByText("Following the replay clock")).toBeNull());
+    expect(knows()).toHaveTextContent("Knows: up to lap 9");
     expect(location()).not.toHaveTextContent("view=full");
+    expect(screen.queryByTestId("live-signal")).toBeNull();
   });
 
+  it("shows where an interrupted run stopped to a page opened afterwards", async () => {
+    const interrupted = { ...running, run: { ...running.run!, status: "INTERRUPTED" } };
+    stubApi({ ...routes, "/api/replay/status": interrupted, "/api/sessions/11377/state": stateByLap });
+    renderApp("/");
+
+    await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 9"));
+    expect(screen.getByRole("region", { name: "Result" })).toHaveTextContent("Revealed at the chequered flag");
+  });
+  it("shows a new run from the race start before its first data, never the last lap", async () => {
+    const { calls } = stubApi({
+      ...routes,
+      "/api/replay/status": { ...running, replay_clock: null },
+      "/api/sessions/11377/state": (_b: unknown, url: URL) => json({
+        ...stateAt(url.searchParams.has("at") ? 0 : 51), race_time_s: url.searchParams.has("at") ? 0 : 5882.4 }),
+    });
+    renderApp("/?lap=51");
+    const strip = () => screen.getByRole("region", { name: "Race at this moment" });
+
+    await waitFor(() =>
+      expect(calls.map(decodeURIComponent)).toContain("/api/sessions/11377/state?at=2026-09-26T11:00:00Z"));
+    await waitFor(() => expect(strip()).toHaveTextContent("Race clock00:00"));
+    expect(strip()).not.toHaveTextContent("Lap 51");
+    expect(calls).not.toContain("/api/sessions/11377/state");  // the last lap (only the clock's end is asked for)
+    expect(within(strip()).getByTestId("live-signal")).toBeInTheDocument();
+  });
+  it("keeps a lap the link names in Live mode when there is no run to follow", async () => {
+    stubApi({ ...routes, "/api/sessions/11377/state": stateByLap });
+    renderApp("/?lap=5", <LocationProbe />);
+
+    await waitFor(() => expect(knows()).toHaveTextContent("Knows: up to lap 5"));
+    expect(slider()).toBeDisabled();
+  });
   it("shades no Safety Car band while the lap on screen is still unknown", async () => {
     stubApi({
       ...routes,

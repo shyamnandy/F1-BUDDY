@@ -21,7 +21,8 @@ const seconds = (s: number | null): string => (s === null ? "—" : s.toFixed(3)
 const TH = "sticky top-0 bg-card pb-2 pr-3 text-left text-[12px] font-medium text-muted";
 const TD = "border-t border-line py-0.5 pr-3 text-[14px]";
 
-export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap?: number; onPick(lap: number): void }) {
+/** `onPick` undefined (Live mode: the lap is the stream's) leaves the laps to read, not to choose. */
+export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap?: number; onPick?(lap: number): void }) {
   const { sessionKey, cutoff } = useCut();
   const query = useLaps(sessionKey, car);
   const data = useMemo(() => query.data && cutLaps(query.data, cutoff), [query.data, cutoff]);
@@ -50,13 +51,18 @@ export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap
             {laps.data.map((l) => {
               const current = l.lap_number === lap;
               return (
-                <tr key={l.lap_number} aria-current={current ? "true" : undefined} onClick={() => onPick(l.lap_number)}
-                  className={`cursor-pointer hover:bg-seg ${current ? "bg-bubble shadow-[inset_3px_0_0_var(--fg)]" : ""} ${l.clean ? "" : "text-muted"}`}>
+                <tr key={l.lap_number} aria-current={current ? "true" : undefined}
+                  onClick={onPick && (() => onPick(l.lap_number))}
+                  className={`${onPick ? "cursor-pointer hover:bg-seg" : ""} ${current ? "bg-bubble shadow-[inset_3px_0_0_var(--fg)]" : ""} ${l.clean ? "" : "text-muted"}`}>
                   <td className={TD}>
-                    <button type="button" aria-label={`Lap ${l.lap_number}`} onClick={(e) => { e.stopPropagation(); onPick(l.lap_number); }}
-                      className="-ml-1.5 min-h-10 min-w-10 rounded-md px-1.5 text-left text-[15px] font-semibold text-fg hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                      {l.lap_number}
-                    </button>
+                    {onPick ? (
+                      <button type="button" aria-label={`Lap ${l.lap_number}`} onClick={(e) => { e.stopPropagation(); onPick(l.lap_number); }}
+                        className="-ml-1.5 min-h-10 min-w-10 rounded-md px-1.5 text-left text-[15px] font-semibold text-fg hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                        {l.lap_number}
+                      </button>
+                    ) : (
+                      <span className="inline-flex min-h-10 items-center text-[15px] font-semibold text-fg">{l.lap_number}</span>
+                    )}
                   </td>
                   <td className={`${TD} whitespace-nowrap ${l.clean ? "text-fg" : ""}`}>{formatLapTime(l.lap_duration)}</td>
                   <td className={TD}>{seconds(l.duration_sector_1)}</td>
@@ -72,7 +78,7 @@ export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap
     );
   }
   return (
-    <Card title="Laps" subtitle="Choose a lap to analyse it" provenance={<Badge tone="official">Official times</Badge>}
+    <Card title="Laps" subtitle={onPick ? "Choose a lap to analyse it" : "The laps so far"} provenance={<Badge tone="official">Official times</Badge>}
       actions={<AskAboutThis card="driver_laps" driver={acronymOf(car, driver)} drivers={[car]} />} className="min-w-0">
       {body}
     </Card>

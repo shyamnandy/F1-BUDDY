@@ -83,9 +83,9 @@ describe("the shell", () => {
     expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeInTheDocument();
   });
 
-  it("asks for the state at the lap the slider moves to", async () => {
+  it("asks for the state at the lap the slider moves to (Full race)", async () => {
     const { calls } = stubApi(routes);
-    renderApp("/", <LocationProbe />);
+    renderApp("/?view=full", <LocationProbe />);
 
     const slider = await screen.findByRole("slider", { name: "Lap" });
     await waitFor(() => expect(slider).toHaveAttribute("aria-valuetext", "Lap 30 of 51"));
@@ -102,7 +102,7 @@ describe("the shell", () => {
     // I1: every input event used to commit its lap, so one drag across the race sent about 50 /state requests (and
     // as many speed traces with a driver chosen), each loading the whole race on a 0.1-CPU host.
     const { calls } = stubApi(routes);
-    renderApp("/", <LocationProbe />);
+    renderApp("/?view=full", <LocationProbe />);
     const slider = await screen.findByRole("slider", { name: "Lap" });
     await waitFor(() => expect(slider).toHaveAttribute("aria-valuetext", "Lap 30 of 51"));
     const lapRequests = () => calls.filter((call) => call.startsWith("/api/sessions/11377/state?lap="));
@@ -123,23 +123,44 @@ describe("the shell", () => {
     expect(lapRequests()).toHaveLength(1);
   });
 
-  it("follows the replay clock during a run", async () => {
+  it("follows the replay clock during a run in Live mode, with the slider read-only and the green signal on", async () => {
     const running = {
       ...fx.replayStatus,
       run: { ...fx.replayStatus.run, status: "RUNNING" },
       replay_clock: "2026-09-26T12:06:30Z",
     };
     const { calls } = stubApi({ ...routes, "/api/replay/status": running });
-    renderApp();
+    renderApp("/?lap=20");  // a lap in the link doesn't hold Live mode back from the stream
 
     expect(await screen.findByText("Following the replay clock")).toBeInTheDocument();
     await waitFor(() =>
       expect(calls.map(decodeURIComponent)).toContain("/api/sessions/11377/state?at=2026-09-26T12:06:30Z"));
+    expect(calls).not.toContain("/api/sessions/11377/state?lap=20");
+    expect(screen.getByRole("slider", { name: "Lap" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Follow replay" })).toBeNull();
+    expect(within(strip()).getByTestId("live-signal")).toHaveTextContent("Replay playing");
+  });
 
-    // Scrubbing leaves the clock; "Follow replay" goes back to it.
+  it("lets Full race scrub away from the replay clock and follow it again", async () => {
+    const running = {
+      ...fx.replayStatus,
+      run: { ...fx.replayStatus.run, status: "RUNNING" },
+      replay_clock: "2026-09-26T12:06:30Z",
+    };
+    stubApi({ ...routes, "/api/replay/status": running });
+    renderApp("/?view=full");
+
+    expect(await screen.findByText("Following the replay clock")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("slider", { name: "Lap" }), { target: { value: "20" } });
     await userEvent.click(await screen.findByRole("button", { name: "Follow replay" }));
     expect(await screen.findByText("Following the replay clock")).toBeInTheDocument();
+  });
+
+  it("shows no green signal without a replay playing", async () => {
+    stubApi(routes);
+    renderApp("/");
+    await waitFor(() => expect(strip()).toHaveTextContent("Race clock"));
+    expect(screen.queryByTestId("live-signal")).toBeNull();
   });
 
   it("stops the race clock at the chequered flag while the replay plays on", async () => {

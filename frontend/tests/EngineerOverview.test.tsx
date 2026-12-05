@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import * as fx from "./api-fixtures";
-import { LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
+import { LapLink, LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
 const routes: Routes = {
   "/api/sessions": fx.sessions,
@@ -293,10 +293,10 @@ describe("Engineer overview never bridges a later cutoff (review of Part C)", ()
       "/api/sessions/11377/state": (_b: unknown, url: URL) => Promise.resolve(new Response(JSON.stringify(
         { ...fx.raceState30, lap: Number(url.searchParams.get("lap") ?? 9) }), { status: 200 })),
     });
-    renderApp(`${PATH}&lap=9`);
+    renderApp(`${PATH}&lap=9`, <LapLink to={10} />);
     expect(await screen.findByRole("table", { name: /race pace/i })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("slider", { name: "Lap" }), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go to lap 10" }));  // Live mode: the lap moves on
     await waitFor(() => expect(calls).toContain("/api/sessions/11377/pace?up_to_lap=10"));
 
     expect(screen.getByRole("table", { name: /race pace/i })).toBeInTheDocument();  // not a skeleton

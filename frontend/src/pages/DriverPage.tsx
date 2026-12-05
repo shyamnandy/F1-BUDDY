@@ -66,8 +66,9 @@ export function DriverPage() {
       )}
       <Cell span="s" narrow="s">{picker}</Cell>
       <Cell span="l" narrow="l"><DriverSummaryCard {...props} /></Cell>
-      <Cell wide><LapTimesChart {...props} lap={lap} onPick={moment.setLap} /></Cell>
-      <Cell span="m"><DriverLapsCard {...props} lap={lap} onPick={moment.setLap} /></Cell>
+      {/* Picking a lap moves the dashboard: Full race only (Live mode shows the stream's lap). */}
+      <Cell wide><LapTimesChart {...props} lap={lap} onPick={moment.live ? undefined : moment.setLap} /></Cell>
+      <Cell span="m"><DriverLapsCard {...props} lap={lap} onPick={moment.live ? undefined : moment.setLap} /></Cell>
       <Cell span="m" fit><DriverStintsCard {...props} /></Cell>
       <Cell wide><LapAnalysisCard {...props} lap={lap} stateError={state.error} /></Cell>
     </>

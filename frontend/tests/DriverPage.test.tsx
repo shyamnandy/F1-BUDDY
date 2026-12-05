@@ -87,9 +87,9 @@ describe("Driver page", () => {
     expect(within(table).getByText(/Safety Car/)).toBeInTheDocument();
   });
 
-  it("moves the analysed lap when a lap is chosen in the table", async () => {
+  it("moves the analysed lap when a lap is chosen in the table (Full race)", async () => {
     stubApi(routes);
-    renderApp(PATH, <LocationProbe />);
+    renderApp(`${PATH}&view=full`, <LocationProbe />);
     const laps = await card("Laps");
     await userEvent.click(await laps.findByRole("button", { name: "Lap 27" }));
     expect(screen.getByTestId("location")).toHaveTextContent("lap=27");
@@ -206,9 +206,11 @@ describe("Driver page in live mode (lap 9 of 51)", () => {
     expect(calls.some((c) => c.includes("/results"))).toBe(false);  // no result, no points
     await waitFor(() => expect(calls).toContain("/api/sessions/11377/pace?up_to_lap=9"));
 
+    // Live mode: the laps are there to read, not to choose (the lap is the stream's).
     const laps = await card("Laps");
-    const numbers = (await laps.findAllByRole("button", { name: /^Lap \d+$/ }))
-      .map((b) => Number(b.textContent));
+    await waitFor(() => expect(laps.getAllByRole("row").length).toBeGreaterThan(1));
+    expect(laps.queryByRole("button", { name: /^Lap \d+$/ })).toBeNull();
+    const numbers = laps.getAllByRole("row").slice(1).map((row) => Number(within(row).getAllByRole("cell")[0].textContent));
     expect(numbers.length).toBeGreaterThan(0);
     expect(Math.max(...numbers)).toBeLessThanOrEqual(9);
     expect(calls.some((c) => c === "/api/sessions/11377/pace")).toBe(false);

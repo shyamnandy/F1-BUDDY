@@ -46,7 +46,8 @@ function axisTime(seconds: number): string {
 
 interface DotProps { cx?: number; cy?: number; payload?: Row }
 
-export function LapTimesChart({ car, driver, lap, onPick }: DriverProps & { lap?: number; onPick(lap: number): void }) {
+/** `onPick` undefined (Live mode: the lap is the stream's) makes the dots read-only. */
+export function LapTimesChart({ car, driver, lap, onPick }: DriverProps & { lap?: number; onPick?(lap: number): void }) {
   const { sessionKey, cutoff } = useCut();
   const { theme } = useTheme();
   const lapsQuery = useLaps(sessionKey, car);
@@ -86,7 +87,7 @@ export function LapTimesChart({ car, driver, lap, onPick }: DriverProps & { lap?
   const dots = (filled: boolean) => ({ cx, cy, payload }: DotProps) => {
     if (cx === undefined || cy === undefined || !payload) return <g key={`gap-${payload?.lap}`} />;
     return (
-      <g key={payload.lap} onClick={() => onPick(payload.lap)} className="cursor-pointer">
+      <g key={payload.lap} onClick={onPick && (() => onPick(payload.lap))} className={onPick ? "cursor-pointer" : undefined}>
         <circle cx={cx} cy={cy} r={12} fill="transparent" />
         {filled
           ? <circle cx={cx} cy={cy} r={3.5} fill={colour} />
@@ -166,7 +167,7 @@ export function LapTimesChart({ car, driver, lap, onPick }: DriverProps & { lap?
     );
   }
   return (
-    <Card title="Lap times" subtitle="Select a lap to analyse it" provenance={<Badge tone="official">Official times</Badge>}
+    <Card title="Lap times" subtitle={onPick ? "Select a lap to analyse it" : "Every lap so far"} provenance={<Badge tone="official">Official times</Badge>}
       actions={<AskAboutThis card="lap_times" driver={acronym} drivers={[car]} />} className="min-w-0">
       {body}
     </Card>

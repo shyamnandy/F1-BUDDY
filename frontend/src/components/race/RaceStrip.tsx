@@ -55,6 +55,19 @@ export interface ClockRun {
   ticking: boolean;
   speed: number;
   endSeconds?: number;
+  /** A replay is playing and on screen: a green signal pulses by the clock. */
+  signal?: boolean;
+}
+
+/** A green light that pulses (a ring swells and fades from it) while the replay plays; still under reduced motion. */
+function LiveSignal() {
+  return (
+    <span data-testid="live-signal" className="relative inline-flex size-3.5 shrink-0 self-start mt-1.5">
+      <span aria-hidden="true" className="absolute inset-0 rounded-full bg-green opacity-70 motion-safe:animate-ping" />
+      <span aria-hidden="true" className="relative size-3.5 rounded-full bg-green shadow-[0_0_10px_var(--color-green)]" />
+      <span className="sr-only">Replay playing</span>
+    </span>
+  );
 }
 
 /** The large race clock. Its own component, so its once-a-second tick re-renders only itself. */
@@ -63,9 +76,10 @@ function RaceClock({ serverSeconds, run }: { serverSeconds: number | null; run?:
     serverSeconds, ticking: run?.ticking ?? false, speed: run?.speed ?? 1, endSeconds: run?.endSeconds,
   });
   return (
-    <p className="font-display text-[60px] font-bold leading-[0.9] tracking-tight">
+    <p className="font-display flex items-center gap-3 text-[60px] font-bold leading-[0.9] tracking-tight">
       <span className="sr-only">Race clock</span>
       <span className="tabular">{formatClock(seconds)}</span>
+      {run?.signal && <LiveSignal />}
     </p>
   );
 }

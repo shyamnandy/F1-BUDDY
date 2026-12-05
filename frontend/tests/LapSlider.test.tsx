@@ -128,18 +128,23 @@ describe("LapSlider", () => {
     expect(screen.queryByText("Following the replay clock")).toBeNull();
     expect(screen.queryByRole("button", { name: "Follow replay" })).toBeNull();
   });
-  it("can't pass maxLap (the streamed lap), but scrubs back", () => {
+  it("is read-only in Live mode: it shows the stream's lap, and nothing moves it", () => {
     vi.useFakeTimers();
-    const { onChange } = setup({ lap: 9, maxLap: 9, following: true, runActive: true });
+    const { onChange } = setup({ lap: 9, following: true, runActive: true, readOnly: true });
 
-    expect(slider()).toHaveAttribute("max", "51");  // the track still spans the race
-    move(30);
+    expect(slider()).toBeDisabled();
     expect(slider()).toHaveValue("9");
+    move(30);
     wait(200);
-    expect(onChange).not.toHaveBeenCalled();  // still on lap 9, still following
+    fireEvent.pointerUp(slider());
+    expect(slider()).toHaveValue("9");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Follow replay" })).toBeNull();
+  });
 
-    move(5);
-    wait(200);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(5);
+  it("says where to scrub when Live mode shows no stream", () => {
+    setup({ readOnly: true });
+    expect(slider()).toBeDisabled();
+    expect(screen.getByText("Full race to move through laps")).toBeInTheDocument();
   });
 });

@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("the admin state", () => {
-  it("keeps the token in sessionStorage and never in localStorage", async () => {
+  it("keeps the token in memory only, never in storage", async () => {
     stubApi(login);
     const set = vi.spyOn(Storage.prototype, "setItem");
     render(<AdminProvider><Probe /></AdminProvider>);
@@ -35,13 +35,15 @@ describe("the admin state", () => {
     await act(() => admin.signIn("secret"));
 
     expect(screen.getByTestId("token")).toHaveTextContent("tok-1");
-    const writes = set.mock.calls.map(([key]) => key);
-    expect(writes).toContain("f1.admin");
-    expect(JSON.parse(sessionStorage.getItem("f1.admin") ?? "{}").token).toBe("tok-1");
+    expect(set).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
     expect(localStorage.length).toBe(0);
-    for (const [index, call] of set.mock.calls.entries()) {
-      if (call[0] === "f1.admin") expect(set.mock.contexts[index]).toBe(sessionStorage);
-    }
+  });
+
+  it("starts signed out, whatever an older version left in sessionStorage", () => {
+    sessionStorage.setItem("f1.admin", JSON.stringify({ token: "kept", expiresAt: Date.now() + 60_000 }));
+    render(<AdminProvider><Probe /></AdminProvider>);
+    expect(screen.getByTestId("token")).toHaveTextContent("none");
   });
 
   it("rethrows a refused password", async () => {
@@ -64,7 +66,6 @@ describe("the admin state", () => {
 
     expect(screen.getByTestId("token")).toHaveTextContent("none");
     expect(screen.getByTestId("notice")).toHaveTextContent(EXPIRED);
-    expect(sessionStorage.getItem("f1.admin")).toBeNull();
   });
 
   it("passes the token to the call", async () => {
@@ -76,25 +77,12 @@ describe("the admin state", () => {
     expect(fn).toHaveBeenCalledWith("tok-1");
   });
 
-  it("restores a stored token that has not expired", async () => {
-    sessionStorage.setItem("f1.admin", JSON.stringify({ token: "kept", expiresAt: Date.now() + 60_000 }));
-    render(<AdminProvider><Probe /></AdminProvider>);
-    expect(screen.getByTestId("token")).toHaveTextContent("kept");
-  });
-
-  it("does not restore an expired token", () => {
-    sessionStorage.setItem("f1.admin", JSON.stringify({ token: "old", expiresAt: Date.now() - 1 }));
-    render(<AdminProvider><Probe /></AdminProvider>);
-    expect(screen.getByTestId("token")).toHaveTextContent("none");
-  });
-
-  it("clears sessionStorage on sign-out", async () => {
+  it("forgets the token on sign-out", async () => {
     stubApi(login);
     render(<AdminProvider><Probe /></AdminProvider>);
     await act(() => admin.signIn("secret"));
     act(() => admin.signOut());
     expect(screen.getByTestId("token")).toHaveTextContent("none");
-    expect(sessionStorage.getItem("f1.admin")).toBeNull();
   });
 
   it("signs out by itself when the token runs out", async () => {

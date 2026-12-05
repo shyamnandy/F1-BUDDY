@@ -1,7 +1,8 @@
 /**
  * The lap slider (spec §5.3): a native range input that scrubs the race lap by lap, with the Safety Car, VSC and
- * red-flag laps shaded behind the track. During a replay run it follows the replay clock until the user scrubs,
- * then offers to follow it again. In Live mode during a run it can't pass the streamed lap (scrubbing back is fine).
+ * red-flag laps shaded behind the track. In Live mode it is read-only: it shows the stream's lap and nobody moves it
+ * (scrubbing is for Full race). In Full race during a replay run it follows the replay clock until the user scrubs,
+ * then offers to follow it again.
  *
  * Each committed lap loads the whole race on a 0.1-CPU free host, so the thumb moves on its own while dragged and the
  * lap is committed once: on release, or after a short pause (keyboard steps, or a drag that rests).
@@ -47,7 +48,7 @@ function sentencesFor(spans: Span[]): string[] {
 // A transparent native range over our own track, so the shading shows. The thumb is 16 px; the track is inset by
 // its radius (inset-x-2) so a lap's shading lines up with the thumb's centre at that lap.
 const RANGE = [
-  "absolute inset-0 h-11 w-full cursor-pointer appearance-none rounded-lg bg-transparent",
+  "absolute inset-0 h-11 w-full cursor-pointer appearance-none rounded-lg bg-transparent disabled:cursor-default",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
   "[&::-webkit-slider-runnable-track]:h-11 [&::-webkit-slider-runnable-track]:bg-transparent",
   "[&::-webkit-slider-thumb]:mt-3.5 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none",
@@ -83,13 +84,13 @@ interface Props {
   lap?: number;
   following: boolean;
   runActive: boolean;
-  /** The furthest lap the thumb may reach (Live mode during a run: the streamed lap); undefined for no limit. */
-  maxLap?: number;
+  /** Live mode: the lap is the stream's, so the thumb can't be moved. */
+  readOnly?: boolean;
   onChange(lap: number): void;
   onFollow(): void;
 }
 
-export function LapSlider({ totalLaps, periods, lap, following, runActive, maxLap, onChange, onFollow }: Props) {
+export function LapSlider({ totalLaps, periods, lap, following, runActive, readOnly = false, onChange, onFollow }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const descriptionId = useId();
   const known = lap !== undefined && lap >= 1;
@@ -121,14 +122,8 @@ export function LapSlider({ totalLaps, periods, lap, following, runActive, maxLa
     setDraft({ lap: n, sent: true });
     latestOnChange.current(n);
   };
-  const scrub = (wanted: number) => {
-    const n = maxLap === undefined ? wanted : Math.min(wanted, Math.max(maxLap, 1));
-    if (n !== wanted && n === committed) {  // pushed past the limit from the lap on screen: nothing changes
-      clearTimeout(timer.current);
-      timer.current = undefined;
-      setDraft(null);
-      return;
-    }
+  const scrub = (n: number) => {
+    if (readOnly) return;
     setDraft({ lap: n, sent: false });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => commit(n), SETTLE_MS);
@@ -180,6 +175,8 @@ export function LapSlider({ totalLaps, periods, lap, following, runActive, maxLa
           aria-label="Lap"
           aria-valuetext={valueText}
           aria-describedby={sentences.length ? descriptionId : undefined}
+          disabled={readOnly}
+          title={readOnly ? "Live: the lap follows the replay. Switch to Full race to move through the laps." : undefined}
           onChange={(e) => scrub(Number(e.target.value))}
           onPointerUp={release}
           onTouchEnd={release}
@@ -215,7 +212,10 @@ export function LapSlider({ totalLaps, periods, lap, following, runActive, maxLa
         <span aria-live="polite" className="text-[13px] font-medium text-fg">
           {following ? "Following the replay clock" : ""}
         </span>
-        {runActive && !following && (
+        {readOnly && !following && (
+          <span className="text-[12px] text-muted">Full race to move through laps</span>
+        )}
+        {runActive && !following && !readOnly && (
           <button type="button" onClick={follow} className={FOLLOW}>
             Follow replay
           </button>
