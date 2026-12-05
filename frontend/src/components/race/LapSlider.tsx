@@ -61,12 +61,12 @@ const RANGE = [
 
 const TRACK = "pointer-events-none absolute inset-x-2 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line";
 
-const FOLLOW = "min-h-9 rounded-full border border-line px-3 text-[13px] font-medium text-accent-ink hover:bg-seg "
+const FOLLOW = "min-h-9 rounded-full border border-line px-3 text-[13px] font-semibold text-accent-ink hover:bg-seg "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 // The lap under a moving thumb, just above it, until the strip shows that lap.
 const READOUT = "pointer-events-none absolute -top-2.5 whitespace-nowrap rounded-md bg-fg px-1.5 py-0.5 text-[12px] "
-  + "font-medium leading-tight text-bg shadow-card tabular";
+  + "font-semibold leading-tight text-bg shadow-card tabular";
 
 /** How long the thumb must rest before its lap is committed (a release commits at once). */
 export const SETTLE_MS = 200;

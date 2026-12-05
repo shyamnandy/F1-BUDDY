@@ -57,6 +57,8 @@
   --color-green: var(--green); --color-amber: var(--amber); --color-red: var(--red); --color-sc: var(--sc); --color-trace-tools: var(--trace-tools);
   --shadow-card: var(--shadow);
   --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* The race masthead (place, clock, lap) keeps its bold condensed face. */
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --animate-ring: ring 2.4s ease-out infinite;
   --animate-fade: fade .2s ease-out;
 }

@@ -31,7 +31,7 @@ const THEME_BUTTON = "inline-flex size-10 items-center justify-center rounded-fu
 
 // Below xl only: from there the assistant is docked beside the cards and always in view.
 const ASSISTANT_BUTTON = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 "
-  + "text-[13px] font-medium text-accent-ink transition-colors hover:bg-bubble focus-visible:outline-none "
+  + "text-[13px] font-semibold text-accent-ink transition-colors hover:bg-bubble focus-visible:outline-none "
   + "focus-visible:ring-2 focus-visible:ring-accent xl:hidden";
 
 const ICON = { "aria-hidden": true, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8,

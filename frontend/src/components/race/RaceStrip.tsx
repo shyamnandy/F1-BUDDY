@@ -76,7 +76,7 @@ function RaceClock({ serverSeconds, run }: { serverSeconds: number | null; run?:
     serverSeconds, ticking: run?.ticking ?? false, speed: run?.speed ?? 1, endSeconds: run?.endSeconds,
   });
   return (
-    <p className="flex items-center gap-3 text-[60px] font-light leading-[0.9] tracking-tight">
+    <p className="font-display flex items-center gap-3 text-[60px] font-bold leading-[0.9] tracking-tight">
       <span className="sr-only">Race clock</span>
       <span className="tabular">{formatClock(seconds)}</span>
       {run?.signal && <LiveSignal />}
@@ -94,13 +94,13 @@ function Moment({ state, clock }: { state: RaceState; clock?: ClockRun }) {
       <div className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-2">
         <RaceClock serverSeconds={state.race_time_s} run={clock} />
         {/* "Lap 30 / 51": the lap is the number to read, the rest recedes. */}
-        <p className="tabular flex items-baseline gap-1.5 pb-0.5 leading-none">
+        <p className="tabular font-display flex items-baseline gap-1.5 pb-0.5 leading-none">
           <span className="font-sans text-[13px] font-medium text-muted">Lap </span>
-          <span className="text-[34px] font-light">{state.lap > 0 ? state.lap : "—"}</span>
+          <span className="text-[34px] font-bold">{state.lap > 0 ? state.lap : "—"}</span>
           <span className="text-[20px] font-medium text-muted">{` / ${total}`}</span>
         </p>
         <div className="min-w-0 pb-0.5">
-          <p className="flex items-center gap-2 text-[14px] font-medium">
+          <p className="flex items-center gap-2 text-[14px] font-semibold">
             <span aria-hidden="true" className={`h-3.5 w-1 rounded-full ${status.dot}`} />
             {status.label}
           </p>
@@ -136,7 +136,7 @@ function Place({ session }: { session: SessionSummary }) {
   const country = session.country_name;
   return (
     <div>
-      <p className="flex flex-wrap items-baseline text-[36px] font-light leading-none tracking-tight">
+      <p className="font-display flex flex-wrap items-baseline text-[36px] font-bold leading-none tracking-tight">
         {city ?? "—"}
         {city && country && <span className="font-sans text-[15px] font-medium tracking-normal text-muted">{`, ${country}`}</span>}
       </p>
