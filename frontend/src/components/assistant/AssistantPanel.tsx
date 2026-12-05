@@ -11,8 +11,8 @@ import { Link, useLocation } from "react-router";
 import {
   ASSISTANT_PANEL_ID, ASSISTANT_TOGGLE_ID, useAssistant, useAssistantModal, useDocked,
 } from "../../state/assistant";
+import { F1Logo } from "../layout/F1Logo";
 import { HistoricalReplayBadge } from "../ui/HistoricalReplayBadge";
-import { Sparkle } from "./AskAboutThis";
 import { Composer } from "./Composer";
 import { Conversation } from "./Conversation";
 import { Framing } from "./Framing";
@@ -84,9 +84,7 @@ export function AssistantPanel() {
         <div className="shrink-0 px-4 pb-1 pt-3">
           <div className="flex min-h-10 items-center justify-between gap-2">
             <h2 className="flex items-center gap-2.5 text-[17px] font-semibold leading-snug tracking-tight">
-              <span aria-hidden="true" className="spark-orb grid size-7 place-items-center rounded-xl text-white">
-                <Sparkle className="size-3.5" />
-              </span>
+              <F1Logo tight className="w-11" />
               Race assistant
             </h2>
             <div className="-mr-2 flex items-center gap-1">

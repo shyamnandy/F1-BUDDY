@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "react";
 
 import { useAssistant, type Turn } from "../../state/assistant";
-import { Sparkle } from "./AskAboutThis";
+import { F1Logo } from "../layout/F1Logo";
 import { AnswerView } from "./AnswerView";
 import { currentStep, LiveProgress } from "./LiveProgress";
 
@@ -71,10 +71,9 @@ export function Conversation({
     <div ref={scroller} className={className}>
       <p aria-live="polite" className="sr-only">{pendingTurn ? currentStep(pendingTurn) : ""}</p>
       {count === 0 && (
-        <div className="grid place-items-center gap-3 px-6 py-10 text-center">
-          <span aria-hidden="true" className="spark-orb grid size-12 place-items-center rounded-2xl text-white">
-            <Sparkle className="size-6" />
-          </span>
+        // The car sits in the middle of the empty conversation, nearly the width of the panel.
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 px-5 text-center">
+          <F1Logo tight className="w-[92%] max-w-sm" />
           <p className="max-w-[16rem] text-[14px] leading-snug text-muted">
             Ask anything about this race, or tap the sparkle for ideas.
           </p>
