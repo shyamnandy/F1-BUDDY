@@ -84,7 +84,7 @@ export function AssistantPanel() {
         <div className="shrink-0 px-4 pb-1 pt-3">
           <div className="flex min-h-10 items-center justify-between gap-2">
             <h2 className="flex items-center gap-2.5 text-[17px] font-semibold leading-snug tracking-tight">
-              <F1Logo tight className="w-11" />
+              <F1Logo className="w-11" sizes="44px" />
               Race assistant
             </h2>
             <div className="-mr-2 flex items-center gap-1">

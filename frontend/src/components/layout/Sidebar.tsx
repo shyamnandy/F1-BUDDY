@@ -90,7 +90,7 @@ function Drawer({ onClose }: { onClose(): void }) {
       <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
         className="absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col bg-strip shadow-xl">
         <div className="flex items-center justify-between px-4 py-4">
-          <F1Logo className="w-32" />
+          <F1Logo className="w-32" sizes="128px" />
           <button type="button" aria-label="Close menu" onClick={onClose} className={CLOSE}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}
               strokeLinecap="round" className="size-5">
@@ -109,7 +109,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose(): void }) {
     <>
       <aside className="sticky top-0 hidden h-screen flex-col glass-panel border-r border-line lg:flex">
         <div className="flex justify-center px-2 pb-6 pt-6">
-          <F1Logo tight className="w-[52px]" />
+          <F1Logo className="w-[52px]" sizes="52px" />
         </div>
         <PageLinks rail />
       </aside>

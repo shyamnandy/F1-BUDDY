@@ -73,7 +73,7 @@ export function Conversation({
       {count === 0 && (
         // The car sits in the middle of the empty conversation, nearly the width of the panel.
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 px-5 text-center">
-          <F1Logo tight className="w-[92%] max-w-sm" />
+          <F1Logo className="w-[92%] max-w-sm" sizes="384px" />
           <p className="max-w-[16rem] text-[14px] leading-snug text-muted">
             Ask anything about this race, or tap the sparkle for ideas.
           </p>
