@@ -7,6 +7,7 @@ for event questions the lap it is asked at (Live mode). Lap times may be written
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from dataclasses import dataclass, field
@@ -77,7 +78,18 @@ def load(path: Path = BANK) -> tuple[Golden, ...]:
     return tuple(from_json(item) for item in json.loads(path.read_text(encoding="utf-8"))["questions"])
 
 
-GOLDEN = load()
+@functools.cache
+def golden() -> tuple[Golden, ...]:
+    """The bank, read on first use. Never at import: the Render image ships app/ without evals/, and app.main imports
+    this module (through app.ai.examples -> app.ai.eval), so reading the file at import would crash the API there."""
+    return load()
+
+
+def __getattr__(name: str) -> Any:
+    # `from app.ai.golden import GOLDEN` keeps working (PEP 562), still lazily.
+    if name == "GOLDEN":
+        return golden()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @dataclass
@@ -120,10 +132,11 @@ def asserts_fault(text: str) -> bool:
 
 
 def select(spec: str | None = None, sets: set[str] | None = None, statuses: set[str] | None = None,
-           bank: tuple[Golden, ...] = GOLDEN) -> list[Golden]:
+           bank: tuple[Golden, ...] | None = None) -> list[Golden]:
     """Questions by id ("q001,core-05"), id range ("q101:q120"), or core number ("1-6", as before), then filtered by
     set and status. Without statuses only the runnable ones (not conflict or dropped); an explicit id list keeps
     whatever it names."""
+    bank = golden() if bank is None else bank
     chosen = list(bank)
     if spec:
         ids = [g.qid for g in bank]
