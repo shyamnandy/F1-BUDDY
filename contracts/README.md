@@ -51,3 +51,9 @@ python scripts/dev.py contracts
 ```
 
 They're built from [`fixtures/openf1/11377/`](../fixtures/README.md). `producer_id`, `replay_id` and `ingested_at` are fixed values, so the files are byte-for-byte reproducible and a diff shows only real changes.
+
+---
+
+## 📄 Licence
+
+The payloads are real OpenF1 data, so this folder is under **CC BY-NC-SA 4.0** (© [OpenF1](https://openf1.org)), not the project's MIT licence. See [fixtures/README.md](../fixtures/README.md#-source-and-licence).

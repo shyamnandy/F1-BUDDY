@@ -4,7 +4,7 @@
 
 🔗 [**Live demo**](https://f1-buddy.vercel.app) · [Engineering challenges](docs/CHALLENGES.md) · [Deployment guide](docs/deployment.md) · [Eval results](evals/README.md)
 
-![Stack](https://img.shields.io/badge/stack-FastAPI%20·%20Kafka%20·%20Postgres%20·%20React-e8590c) ![Cost](https://img.shields.io/badge/hosting-%240%2C%20no%20card-2f9e44) ![Race](https://img.shields.io/badge/race-2026%20Azerbaijan%20GP-1c7ed6) ![Data](https://img.shields.io/badge/data-OpenF1-495057)
+![Stack](https://img.shields.io/badge/stack-FastAPI%20·%20Kafka%20·%20Postgres%20·%20React-e8590c) ![Cost](https://img.shields.io/badge/hosting-%240%2C%20no%20card-2f9e44) ![Race](https://img.shields.io/badge/race-2026%20Azerbaijan%20GP-1c7ed6) ![Data](https://img.shields.io/badge/data-OpenF1-495057) ![License](https://img.shields.io/badge/license-MIT-868e96)
 
 ---
 
@@ -232,3 +232,16 @@ Problems worth reading about:
 ## 📊 Data source
 
 Data comes from [**OpenF1**](https://openf1.org), an unofficial, community-run API for non-commercial use (CC BY-NC-SA 4.0). It isn't associated with Formula 1. Replayed races are **historical data, never live**.
+
+---
+
+## 📄 License
+
+| What | License |
+|---|---|
+| 💻 **Code** (everything written for this project) | [MIT](LICENSE) |
+| 🏎️ **OpenF1 data** in [`fixtures/`](fixtures/README.md) and [`contracts/events/`](contracts/README.md) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), © OpenF1: non-commercial use, with credit, shared alike |
+
+Formula 1, F1 and related marks belong to Formula One Licensing B.V. This project isn't affiliated with or endorsed by them.
+
+🔐 Found a security issue? See [SECURITY.md](SECURITY.md).
