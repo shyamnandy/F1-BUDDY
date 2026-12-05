@@ -195,7 +195,7 @@ export function ReplayControlCard() {
               const on = picked.includes(d.driver_number);
               return (
                 <button key={d.driver_number} type="button" aria-pressed={on} onClick={() => toggle(d.driver_number)}
-                  className={`tabular min-h-10 rounded-full border px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? "border-accent bg-card text-accent-ink" : "border-field-line text-fg hover:bg-seg"}`}>
+                  className={`tabular min-h-10 rounded-full border px-3 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? "border-accent bg-card text-accent-ink" : "border-field-line text-fg hover:bg-seg"}`}>
                   {d.name_acronym ?? d.driver_number}
                 </button>
               );
@@ -214,7 +214,7 @@ export function ReplayControlCard() {
       {error && <p role="alert" className="mt-2 text-[14px] text-red">{error}</p>}
 
       <div className="mt-4">
-        <h3 className="mb-1 text-[13px] font-semibold text-fg">Command log</h3>
+        <h3 className="mb-1 text-[13px] font-medium text-fg">Command log</h3>
         {log.length === 0
           ? <p className="text-[13px] text-muted">Commands you send appear here with the producer's answer.</p>
           : <ul aria-label="Command log">{log.map((entry) => <LogRow key={entry.key} entry={entry} />)}</ul>}

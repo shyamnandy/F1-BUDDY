@@ -37,7 +37,7 @@ const MARGIN = { top: 6, right: 12, bottom: 0, left: 0 };
 const MARKER_MARGIN_TOP = 20;  // room above the first panel for the marker labels, clear of the top y tick
 const MIN_LABEL_GAP_PX = 56;
 const TICK = { fill: "var(--muted)", fontSize: 12 };
-const AXIS_LINE = { stroke: "var(--line)" };
+const AXIS_LINE = false;  // the hairline grid carries the scale (spec §7.6)
 
 const formatX = (v: number, unit: "m" | "s"): string => (unit === "m" ? `${(v / 1000).toFixed(1)} km` : `${v.toFixed(0)} s`);
 const formatValue = (v: number | null | undefined, unit: string): string =>
@@ -107,7 +107,7 @@ export function StackedChart({ label, x, xUnit, panels, markers = [], tableRows 
         <p className="mb-1 text-muted">{x[i] === null ? "—" : formatX(x[i] as number, xUnit)} into the lap</p>
         {panels.map((panel) => (
           <div key={panel.id} className="mt-1">
-            <p className="font-semibold">{panel.label}</p>
+            <p className="font-medium">{panel.label}</p>
             {panel.series.map((s) => (
               <p key={s.key} className="flex items-center gap-2">
                 <span aria-hidden="true" className="inline-block h-0.5 w-4" style={{ background: colourOf(s) }} />
@@ -136,7 +136,7 @@ export function StackedChart({ label, x, xUnit, panels, markers = [], tableRows 
         return (
           <div key={panel.id} onPointerEnter={() => setHovered(panel.id)} onPointerMove={() => setHovered(panel.id)}>
             <div className="flex flex-wrap items-center gap-x-3 px-1 pt-1 text-[12px] text-muted">
-              <span className="font-semibold text-fg">{panel.label}</span>
+              <span className="font-medium text-fg">{panel.label}</span>
               <span>{panel.unit}</span>
               {panel.series.map((s) => (
                 <span key={s.key} className="inline-flex items-center gap-1.5">

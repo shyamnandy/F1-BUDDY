@@ -27,7 +27,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-[12px] font-medium text-muted">{label}</dt>
-      <dd className="tabular mt-0.5 text-[15px] font-semibold">{children}</dd>
+      <dd className="tabular mt-0.5 text-[15px] font-medium">{children}</dd>
     </div>
   );
 }
@@ -82,7 +82,7 @@ function Zones({ a }: { a: LapAnalysis }) {
         <tbody>
           {a.zones.map((z) => (
             <tr key={z.number}>
-              <th scope="row" className={`${TD} font-semibold`}>{z.label}</th>
+              <th scope="row" className={`${TD} font-medium`}>{z.label}</th>
               <td className={TD}>{metres(z.onset_m)}</td>
               <td className={TD}>{metres(z.braking_distance_m)}</td>
               <td className={TD}>{z.min_speed_kmh == null ? "—" : `${kmh(z.min_speed_kmh)} at ${metres(z.min_speed_m)}`}</td>

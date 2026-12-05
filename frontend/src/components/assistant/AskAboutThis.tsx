@@ -7,8 +7,8 @@ import type { CardId } from "../../api/types";
 import { useOptionalAssistant } from "../../state/assistant";
 import { CARD_ASKS, CARD_TITLES } from "./cardAsks";
 
-const BUTTON = "inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 text-[13px] "
-  + "font-semibold text-accent-ink transition-colors hover:bg-bubble active:scale-[0.98] "
+const BUTTON = "inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 text-[13px] "
+  + "font-medium text-accent-ink transition-colors hover:bg-bubble active:scale-[0.98] "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 export const Sparkle = ({ className = "size-3.5" }: { className?: string }) => (

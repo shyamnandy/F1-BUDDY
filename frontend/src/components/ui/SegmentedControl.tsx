@@ -51,7 +51,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={`min-h-9 rounded-md px-3 text-[13px] text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-bg ${
-              checked ? "bg-seg-on font-semibold shadow" : "font-normal"
+              checked ? "bg-seg-on font-medium shadow" : "font-normal"
             }`}
           >
             {option.label}

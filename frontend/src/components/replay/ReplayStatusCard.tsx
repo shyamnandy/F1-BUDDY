@@ -24,7 +24,7 @@ const STATUS_WORD: Record<string, string> = {
 const MODE_WORD: Record<string, string> = { paced: "Paced", backfill: "Backfill" };
 
 const SECTION = "min-w-0 rounded-lg border border-line p-3";
-const HEADING = "mb-1 text-[13px] font-semibold text-fg";
+const HEADING = "mb-1 text-[13px] font-medium text-fg";
 
 const clock = (iso: string | null | undefined): string => {
   if (!iso) return "—";
@@ -123,7 +123,7 @@ function Body({ status }: { status: ReplayStatus }) {
   );
 }
 
-const START = "inline-flex min-h-10 items-center rounded-full bg-accent-fill px-4 text-[14px] font-semibold text-white "
+const START = "inline-flex min-h-10 items-center rounded-lg bg-accent-fill px-4 text-[14px] font-medium text-on-accent "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 "
   + "focus-visible:ring-offset-bg";
 const RESUMABLE = new Set(["STOPPED", "FAILED", "INTERRUPTED"]);

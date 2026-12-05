@@ -20,7 +20,7 @@ export function HeadToHeadCard({ a, b }: { a: Side; b: Side }) {
   else {
     body = (
       <div className="grid gap-1">
-        <p className="text-[22px] font-bold leading-tight">{h2h.headline}</p>
+        <p className="text-[22px] font-medium leading-tight">{h2h.headline}</p>
         <p className="tabular-nums text-[28px] font-black tracking-tight">
           <span style={{ color: a.colour }}>{h2h.score}</span>
         </p>

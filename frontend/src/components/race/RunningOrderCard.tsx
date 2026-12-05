@@ -7,6 +7,7 @@ import type { OrderEntry, RaceState } from "../../api/types";
 import { formatGap, formatLapTime, teamColour } from "../../utils/format";
 import { AskAboutThis } from "../assistant/AskAboutThis";
 import { Badge } from "../ui/Badge";
+import { DeltaChip } from "../ui/DeltaChip";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorState } from "../ui/ErrorState";
@@ -19,6 +20,8 @@ interface Props {
   error: unknown;
   selected: number[];
   onToggleDriver(driverNumber: number): void;
+  /** Places gained (positive) or lost since the end of lap 1, per car; a chip shows it when it isn't 0. */
+  gained?: (driverNumber: number) => number | null;
 }
 
 const stops = (n: number): string => (n === 0 ? "—" : n === 1 ? "1 stop" : `${n} stops`);
@@ -31,14 +34,15 @@ const TH = "pb-2 text-[12px] font-medium text-muted";
 const TD = "border-t border-line py-0.5";
 // Hover fills the button with --seg (dark: --seg-on, as --seg barely shows on the dark card); on a selected row,
 // which already wears that tint, hover lifts the button to the card colour instead, so it still visibly responds.
-const DRIVER_BUTTON = "-mx-1.5 min-h-10 rounded-md px-1.5 text-[15px] font-semibold hover:bg-seg "
+const DRIVER_BUTTON = "-mx-1.5 min-h-10 rounded-md px-1.5 text-[15px] font-medium hover:bg-seg "
   + "dark:hover:bg-seg-on group-data-selected:hover:bg-card "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 // The tint alone is about 1.2:1, so a selected row also gets a bar in --fg at its leading edge (well over 3:1 in
 // both themes). It sits on the row, not the button, so the button's focus ring stays its own.
 const SELECTED_MARK = "shadow-[inset_3px_0_0_var(--fg)]";
 
-function Row({ row, selected, onToggle }: { row: OrderEntry; selected: boolean; onToggle(): void }) {
+function Row({ row, selected, onToggle, gained }:
+  { row: OrderEntry; selected: boolean; onToggle(): void; gained?: number | null }) {
   // A retired car keeps its last tyre, but nothing on its row competes with the cars still running.
   const ink = row.retired ? "text-muted" : "text-fg";
   return (
@@ -58,6 +62,13 @@ function Row({ row, selected, onToggle }: { row: OrderEntry; selected: boolean; 
           {row.team_name && (
             <span className="hidden truncate text-[13px] text-muted sm:inline">{row.team_name}</span>
           )}
+          {!row.retired && gained !== undefined && gained !== null && gained !== 0 && (
+            <span className="ml-auto shrink-0">
+              <DeltaChip delta={`${gained > 0 ? "+" : "−"}${Math.abs(gained)}`} arrow={gained > 0 ? "up" : "down"}
+                trend={gained > 0 ? "better" : "worse"} />
+              <span className="sr-only">{` places since lap 1`}</span>
+            </span>
+          )}
         </div>
       </td>
       <td className={TD}>
@@ -74,7 +85,7 @@ function Row({ row, selected, onToggle }: { row: OrderEntry; selected: boolean; 
   );
 }
 
-function OrderTable({ state, selected, onToggleDriver }: Omit<Props, "loading" | "error"> & { state: RaceState }) {
+function OrderTable({ state, selected, onToggleDriver, gained }: Omit<Props, "loading" | "error"> & { state: RaceState }) {
   const fastest = state.fastest_lap;
   return (
     <>
@@ -92,7 +103,7 @@ function OrderTable({ state, selected, onToggleDriver }: Omit<Props, "loading" |
         <tbody>
           {state.order.map((row) => (
             <Row key={row.driver_number} row={row} selected={selected.includes(row.driver_number)}
-              onToggle={() => onToggleDriver(row.driver_number)} />
+              onToggle={() => onToggleDriver(row.driver_number)} gained={gained?.(row.driver_number)} />
           ))}
         </tbody>
       </table>
@@ -105,7 +116,7 @@ function OrderTable({ state, selected, onToggleDriver }: Omit<Props, "loading" |
   );
 }
 
-export function RunningOrderCard({ state, loading, error, selected, onToggleDriver }: Props) {
+export function RunningOrderCard({ state, loading, error, selected, onToggleDriver, gained }: Props) {
   const provenance = state && (
     <Badge tone="derived" title={state.provenance.order}>Derived from lap times</Badge>
   );
@@ -113,7 +124,7 @@ export function RunningOrderCard({ state, loading, error, selected, onToggleDriv
   if (loading) body = <Skeleton className="h-64" label="Loading the running order" />;
   else if (error && !state) body = <ErrorState error={error} />;
   else if (!state || state.order.length === 0) body = <EmptyState title="No completed laps yet at this moment." />;
-  else body = <OrderTable state={state} selected={selected} onToggleDriver={onToggleDriver} />;
+  else body = <OrderTable state={state} selected={selected} onToggleDriver={onToggleDriver} gained={gained} />;
 
   // Only an order at a lap is worth explaining; the assistant then answers at the same lap.
   const ask = state && state.lap > 0 && state.order.length > 0

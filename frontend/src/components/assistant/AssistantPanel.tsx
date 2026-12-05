@@ -18,6 +18,9 @@ import { Conversation } from "./Conversation";
 import { Framing } from "./Framing";
 import { ROUND_BUTTON } from "./styles";
 
+// The header band's buttons: light on espresso.
+const BAND_BUTTON = ROUND_BUTTON.replace("text-fg", "text-contrast-fg").replace("hover:bg-seg", "hover:bg-white/10");
+
 // One element in every layout, so the scroll position and focus survive a resize across xl.
 const PANEL = [
   // Phones: a full-screen sheet.
@@ -26,7 +29,7 @@ const PANEL = [
   "md:left-auto md:w-[420px] md:border-l md:border-card-line md:shadow-2xl",
   // xl: the shell's right-hand column, the window's full height and sticky while the cards scroll; the conversation
   // scrolls inside it and the question box stays at the bottom.
-  "xl:glass-panel xl:sticky xl:inset-auto xl:top-0 xl:z-auto xl:h-screen xl:w-auto xl:self-start xl:border-l xl:border-card-line",
+  "xl:sticky xl:inset-auto xl:top-16 xl:z-auto xl:h-[calc(100dvh-4rem)] xl:w-auto xl:self-start xl:border-l xl:border-line",
   // Opening slides it in: up from the bottom as a sheet, in from the right as a drawer.
   "max-xl:transition-[translate] max-xl:duration-300 max-xl:ease-out max-xl:starting:translate-y-full",
   "md:max-xl:starting:translate-x-full md:max-xl:starting:translate-y-0",
@@ -81,9 +84,10 @@ export function AssistantPanel() {
         // role="complementary" is what <aside> means; an <aside> can't take role="dialog", and swapping the tag
         // would remount the panel and lose its scroll position and focus.
         role={modal ? "dialog" : "complementary"} aria-modal={modal || undefined} aria-label="Assistant">
-        <div className="shrink-0 px-4 pb-1 pt-3">
-          <div className="flex min-h-10 items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2.5 text-[17px] font-semibold leading-snug tracking-tight">
+        <div className="shrink-0 pb-1">
+          {/* The espresso band: the chrome car was rendered for a dark surface, so it sits here as it is. */}
+          <div className="flex min-h-14 items-center justify-between gap-2 bg-linear-to-b from-contrast-bg to-contrast-bg-2 px-4 py-2 text-contrast-fg">
+            <h2 className="flex items-center gap-2.5 text-[16px] font-medium leading-snug tracking-tight">
               <F1Logo className="w-11" sizes="44px" />
               Race assistant
             </h2>
@@ -92,18 +96,18 @@ export function AssistantPanel() {
                   the strip (and its badge) stays beside it, and a second copy would only repeat it. */}
               {modal && <HistoricalReplayBadge />}
               <Link to={{ pathname: "/assistant", search }} aria-label="Open the assistant full page"
-                title="Open the full page" onClick={() => setOpen(false)} className={ROUND_BUTTON}>
+                title="Open the full page" onClick={() => setOpen(false)} className={BAND_BUTTON}>
                 <ExpandIcon />
               </Link>
               {!docked && (
                 <button type="button" aria-label="Close assistant" onClick={() => setOpen(false)}
-                  className={ROUND_BUTTON}>
+                  className={BAND_BUTTON}>
                   <CloseIcon />
                 </button>
               )}
             </div>
           </div>
-          <Framing />
+          <div className="px-4"><Framing /></div>
         </div>
         <Conversation />
         <Composer boxRef={box} />

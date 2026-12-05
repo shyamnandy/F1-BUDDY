@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -35,26 +35,18 @@ const pageTheme = () => document.documentElement.dataset.theme;
 const search = () => screen.getByTestId("location");
 
 describe("theme", () => {
-  it("follows the device until the user flips it, then remembers", async () => {
-    const device = stubDevice(true);
+  it("is light until the user flips it, even on a dark device, then remembers", async () => {
+    stubDevice(true);
     const { unmount } = renderAt();
-    expect(pageTheme()).toBe("dark");
-
-    act(() => device.change(false));
     expect(pageTheme()).toBe("light");
-    act(() => device.change(true));
-    expect(pageTheme()).toBe("dark");
 
     await userEvent.click(screen.getByRole("button", { name: "Switch theme" }));
-    expect(pageTheme()).toBe("light");
-    expect(localStorage.getItem("ti.theme")).toBe("light");
-    act(() => device.change(false));
-    act(() => device.change(true));
-    expect(pageTheme()).toBe("light");
+    expect(pageTheme()).toBe("dark");
+    expect(localStorage.getItem("ti.theme")).toBe("dark");
 
     unmount();
     renderAt();
-    expect(pageTheme()).toBe("light");
+    expect(pageTheme()).toBe("dark");
   });
 
   it("lets a link force a theme", () => {

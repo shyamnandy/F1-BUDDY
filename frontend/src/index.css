@@ -2,32 +2,46 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /*
- * Design tokens (spec §13): "Paddock" light and "Pit Wall" dark, values from the mockups.
- * --accent-ink is the accent for text and --accent-fill the accent behind white text: the light accent #E8452C
- * is only 3.95:1 on white, and white text on the dark accent is only 3.28:1, so both fall back to #C2361F.
+ * Design tokens (Motorq-inspired redesign, spec §7.1): "Paper" light (the default) and "Espresso" dark. Warm cream
+ * surfaces, one soft orange used sparingly, a dark-brown contrast panel. Ratios are WCAG contrast, pinned by
+ * tests/tokens.test.ts. --accent is a fill with dark text on it (7.5:1); orange text uses --accent-ink.
+ * Surfaces: --bg canvas < --panel section panel < --card inner surface (lightest in Paper, lifted in Espresso).
  */
 :root, [data-theme="light"] {
   color-scheme: light;
-  --bg: #F5F5F7; --fg: #1D1D1F; --muted: #6E6E73; --line: #E5E5EA; --card: #FFFFFF; --card-line: #ECECF0;
-  --seg: #E8E8ED; --seg-on: #FFFFFF; --strip: #FFFFFF; --dot: #C7C7CC; --bubble: #F2F2F7;
-  --field-line: #8E8E93;  /* input borders: 3.3:1 against the card (WCAG 1.4.11) */
-  --accent: #E8452C; --accent-ink: #C2361F; --accent-fill: #C2361F;
-  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.04);
-  --green: #248A3D; --amber: #B25000; --red: #D70015; --tyre-hard: #FFFFFF; --tyre-hard-ring: #C7C7CC;
-  /* Heat-map ramp end: 3.2:1 against the card, 5.2:1 for --fg text on it (sector heat map). */
-  --heat: #DE6F59;
-  /* "Behind this answer" timing bar, tool steps: 5.0:1 against the card. */
+  --bg: #F3EFEA; --panel: #E9E2D8; --card: #FBF9F6; --chip: #FFFFFF;
+  --fg: #1E1B18;      /* 15.0 on bg, 13.3 on panel, 16.3 on card */
+  --muted: #665E56;   /* 5.6 on bg, 5.0 on panel, 6.1 on card */
+  --line: #DDD4C9; --panel-line: #D6CCBF; --card-line: #E6DED4;
+  --seg: #E9E2D8; --seg-on: #FBF9F6; --strip: #F3EFEA; --dot: #C9BFB3; --bubble: #EFE9E1;
+  --field-line: #8A7F74;  /* input borders: 3.7 on card (WCAG 1.4.11) */
+  --accent: #F2955A; --accent-ink: #A3491A; --accent-fill: #F2955A;  /* ink: 5.2 on bg, 4.6 on panel, 5.7 on card */
+  --contrast-bg: #3A2A20; --contrast-bg-2: #271C16; --contrast-fg: #F3EFEA; --contrast-muted: #C9BBAE;  /* 12.0 / 7.3 */
+  --ring: #F2955A;
+  --shadow: 0 1px 2px rgba(58,42,32,.05), 0 8px 24px -12px rgba(58,42,32,.18);
+  --green: #2E7D3A; --amber: #A55A00; --red: #C4261D;  /* 4.9, 4.9, 5.5 on card */
+  --tyre-hard: #FFFFFF; --tyre-hard-ring: #C9BFB3;
+  /* Heat-map ramp end: about 3.2 against the card, and --fg text on it stays above 4.5 (sector heat map). */
+  --heat: #DA6C52;
+  /* "Behind this answer" timing bar, tool steps: 5.0 against the card. */
   --trace-tools: #2F6ECF;
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0C0E12; --fg: #ECEEF1; --muted: #8B93A1; --line: #252A33; --card: #151920; --card-line: #1F242D;
-  --seg: #1A1E25; --seg-on: #2C323D; --strip: #11141A; --dot: #3A414D; --bubble: #1C2129;
-  --field-line: #6B7280;  /* 3.6:1 against the card */
-  --accent: #FF4F2E; --accent-ink: #FF4F2E; --accent-fill: #C2361F; --shadow: none;
-  --green: #30D158; --amber: #FFD60A; --red: #FF453A; --tyre-hard: #ECEEF1; --tyre-hard-ring: #3A414D;
-  --heat: #A6503F;  /* 3.2:1 against the card, 4.7:1 for --fg text on it */
-  --trace-tools: #5E9BFF;  /* 6.4:1 against the card */
+  --bg: #17120F; --panel: #211A16; --card: #2A221C; --chip: #332A23;
+  --fg: #F1EBE4;      /* 15.7 on bg, 14.5 on panel, 13.2 on card */
+  --muted: #A89C90;   /* 6.9 on bg, 6.4 on panel, 5.8 on card */
+  --line: #3A3029; --panel-line: #352B24; --card-line: #3A3029;
+  --seg: #211A16; --seg-on: #3A3029; --strip: #17120F; --dot: #4A3F36; --bubble: #2F2620;
+  --field-line: #7D7064;  /* 3.3 on card */
+  --accent: #F2955A; --accent-ink: #F5A673; --accent-fill: #F2955A;  /* ink: 9.4 on bg, 7.9 on card */
+  --contrast-bg: #3F2E23; --contrast-bg-2: #2E2119; --contrast-fg: #F3EFEA; --contrast-muted: #CDBFB2;  /* 11.3 / 7.2 */
+  --ring: #F2955A;
+  --shadow: none;
+  --green: #4CC46A; --amber: #F0B43C; --red: #FF6B5E;  /* 7.0, 8.4, 5.6 on card */
+  --tyre-hard: #F1EBE4; --tyre-hard-ring: #4A3F36;
+  --heat: #A6503F;  /* about 3.2 against the card, --fg text on it above 4.5 */
+  --trace-tools: #5E9BFF;
 }
 :root { --tyre-soft: #FF3B3B; --tyre-medium: #FFD12E; --tyre-inter: #43B047; --tyre-wet: #2F6ECF; --sc: #F2C230; }
 @theme inline {
@@ -35,52 +49,44 @@
   --color-card: var(--card); --color-card-line: var(--card-line); --color-seg: var(--seg); --color-seg-on: var(--seg-on);
   --color-strip: var(--strip); --color-bubble: var(--bubble); --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink); --color-accent-fill: var(--accent-fill);
+  --color-panel: var(--panel); --color-panel-line: var(--panel-line); --color-chip: var(--chip); --color-ring: var(--ring);
+  --color-contrast-bg: var(--contrast-bg); --color-contrast-bg-2: var(--contrast-bg-2);
+  --color-contrast-fg: var(--contrast-fg); --color-contrast-muted: var(--contrast-muted);
+  /* Text on the orange fill: always the dark ink, in both themes. */
+  --color-on-accent: #1E1B18;
   --color-green: var(--green); --color-amber: var(--amber); --color-red: var(--red); --color-sc: var(--sc); --color-trace-tools: var(--trace-tools);
   --shadow-card: var(--shadow);
-  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --animate-ring: ring 2.4s ease-out infinite;
+  --animate-fade: fade .2s ease-out;
 }
+@keyframes ring { from { transform: scale(.6); opacity: .6; } to { transform: scale(1.6); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 body {
   background-color: var(--bg); color: var(--fg);
-  /* A faint ambient glow behind everything: it is what the glass sidebar and assistant panel blur. */
-  background-image:
-    radial-gradient(46rem 34rem at -4% -6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-    radial-gradient(40rem 30rem at 104% 106%, color-mix(in srgb, #38BDF8 11%, transparent), transparent 70%);
-  background-attachment: fixed;
+  font-feature-settings: "ss01" off;
 }
 /* Scrolling works everywhere; the bars themselves are hidden. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 
-/* The sidebar and the assistant panel: a see-through pane with a blurred glow behind it and a lit top edge. */
-@utility glass-panel {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fg) 5%, transparent), color-mix(in srgb, var(--fg) 1.5%, transparent)),
-    color-mix(in srgb, var(--strip) 62%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent);
-}
 .tabular { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
-/* Frosted glass for floating surfaces (dropdowns, sidebar tooltips, the suggestions popover). */
-.glass {
-  background: color-mix(in srgb, var(--card) 78%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
-  box-shadow: 0 12px 32px -8px rgba(0,0,0,.45), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
-}
 /* Number fields without the browser's spinner arrows. */
 .no-spin { appearance: textfield; -moz-appearance: textfield; }
 .no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
-/* Inside the glass panel: a message and the context card are lighter panes of the same glass, not solid boxes. */
-@utility glass-bubble {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fg) 7%, transparent), color-mix(in srgb, var(--fg) 3%, transparent));
-  border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
 @utility spark-orb {
-  background: radial-gradient(circle at 30% 25%, #ff8a6b, var(--accent-fill) 55%, #7a1f10);
+  background: radial-gradient(circle at 30% 25%, #ffc29b, var(--accent) 55%, #a3491a);
   box-shadow: 0 0 18px -2px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+}
+
+/* The empty chat's stage for the chrome car (LogoStage): a soft espresso pool on the cream card. A component layer, so
+   the dark theme's dark:bg-none utility can switch it off. */
+@layer components {
+  .logo-stage {
+    background-image: radial-gradient(closest-side, color-mix(in srgb, var(--contrast-bg) 92%, transparent) 0%,
+      color-mix(in srgb, var(--contrast-bg) 55%, transparent) 55%, transparent 100%);
+  }
 }

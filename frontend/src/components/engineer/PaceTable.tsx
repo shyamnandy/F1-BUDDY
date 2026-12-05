@@ -47,7 +47,7 @@ function leftOut(row: PaceRow): { short: string; full: string } {
 
 const TH = "pb-2 pr-3 text-[12px] font-medium text-muted";
 const TD = "border-t border-line py-1 pr-3 text-[14px]";
-const SORT_BUTTON = "min-h-10 rounded-full px-3 text-[13px] font-semibold focus-visible:outline-none "
+const SORT_BUTTON = "min-h-10 rounded-full px-3 text-[13px] font-medium focus-visible:outline-none "
   + "focus-visible:ring-2 focus-visible:ring-accent";
 
 function PaceRowView({ row, ranked, selected, onToggle }:
@@ -67,7 +67,7 @@ function PaceRowView({ row, ranked, selected, onToggle }:
               style={{ backgroundColor: teamColour(row.team_colour) }} />
           </button>
           <Link to={{ pathname: "/driver", search: `?${params.toString().replace(/%2C/gi, ",")}` }}
-            className="text-[15px] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            className="text-[15px] font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             {name}
           </Link>
         </div>

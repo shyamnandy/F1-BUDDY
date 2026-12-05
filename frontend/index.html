@@ -7,13 +7,13 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <title>F1 Buddy</title>
-    <!-- The display face for the race masthead (place, clock, lap). It falls back to a system condensed face. -->
+    <!-- Manrope: the one face for everything, light weights for headlines and numbers (spec §7.1). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap" />
     <script>
-      // Pick the theme before the first paint (same order as useTheme: link, remembered choice, device),
-      // so a dark-mode visitor never sees a flash of the light page. Storage may throw (Safari private mode).
+      // Pick the theme before the first paint (same order as useTheme: link, remembered choice, then light),
+      // so someone who chose dark never sees a flash of the light page. Storage may throw (Safari private mode).
       (function () {
         var valid = function (t) { return t === "light" || t === "dark"; };
         try {
@@ -21,7 +21,7 @@
           if (!valid(theme)) {
             try { theme = localStorage.getItem("ti.theme"); } catch (e) { theme = null; }
           }
-          if (!valid(theme)) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          if (!valid(theme)) theme = "light";
           document.documentElement.dataset.theme = theme;
         } catch (e) {
           // Leave data-theme unset: the stylesheet's default (light) applies until React sets it.

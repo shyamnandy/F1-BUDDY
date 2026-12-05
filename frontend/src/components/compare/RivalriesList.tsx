@@ -53,7 +53,7 @@ export function RivalriesList() {
                   <span className="size-3 rounded-full" style={{ backgroundColor: colourOf(r.b) }} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold">{r.title}</span>
+                  <span className="block text-[15px] font-medium">{r.title}</span>
                   <span className="block text-[13px] text-muted">{r.reason}</span>
                 </span>
                 <span aria-hidden="true" className="text-[18px] text-muted">›</span>

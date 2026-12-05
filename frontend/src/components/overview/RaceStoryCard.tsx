@@ -55,7 +55,7 @@ export function RaceStoryCard() {
             <button type="button" aria-current={i === current ? "step" : undefined}
               onClick={() => follow({ kind: "lap", lap: m.lap, drivers: m.drivers, anomaly_id: null })}
               className="flex min-h-11 w-full items-start gap-3 rounded-lg px-2 py-2 text-left hover:bg-seg aria-[current=step]:ring-2 aria-[current=step]:ring-inset aria-[current=step]:ring-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              <span aria-hidden className="mt-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-seg px-1 text-[11px] font-semibold text-muted dark:bg-seg-on">
+              <span aria-hidden className="mt-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-seg px-1 text-[11px] font-medium text-muted dark:bg-seg-on">
                 {ICON[m.kind]}
               </span>
               <span className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export function RaceStoryCard() {
                   <span className="rounded-full bg-seg px-2 py-0.5 text-[12px] font-medium tabular-nums text-fg dark:bg-seg-on">
                     Lap {m.lap}
                   </span>
-                  <span className="text-[15px] font-semibold text-fg">{m.title}</span>
+                  <span className="text-[15px] font-medium text-fg">{m.title}</span>
                 </span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-2">
                   <span className="text-[13px] text-fg">{m.detail}</span>

@@ -1,5 +1,5 @@
 /**
- * A dropdown in the app's own look: a button that opens a frosted-glass listbox (portalled and positioned from the
+ * A dropdown in the app's own look: a button that opens a solid listbox (portalled and positioned from the
  * button, so a card's overflow never clips it). Arrows, Home, End, Enter, Space, Escape and typing a letter work;
  * a click outside closes it. It stands in for the browser's <select>.
  */
@@ -25,11 +25,11 @@ interface Props {
 }
 
 const QUIET = "inline-flex min-h-10 items-center justify-between gap-2 rounded-full bg-seg px-3.5 text-left "
-  + "text-[14px] font-semibold text-fg transition-colors hover:bg-seg-on focus-visible:outline-none "
+  + "text-[14px] font-medium text-fg transition-colors hover:bg-seg-on focus-visible:outline-none "
   + "focus-visible:ring-2 focus-visible:ring-accent";
 
 const BUTTON = "inline-flex min-h-10 items-center justify-between gap-2 rounded-lg border border-field-line bg-card "
-  + "px-2.5 text-left text-[13px] font-semibold text-fg transition-colors hover:bg-seg "
+  + "px-2.5 text-left text-[13px] font-medium text-fg transition-colors hover:bg-seg "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 interface Place { left: number; width: number; top?: number; bottom?: number; maxHeight: number }
@@ -144,14 +144,14 @@ export function Select({ value, options, onChange, label, id, placeholder = "Sel
       {open && at && createPortal(
         <ul ref={list} id={listId} role="listbox" aria-label={label}
           style={{ left: at.left, width: at.width, top: at.top, bottom: at.bottom, maxHeight: at.maxHeight }}
-          className={`glass fixed z-[60] overflow-y-auto overscroll-contain rounded-xl p-1 text-fg transition duration-150 `
+          className={`fixed z-[60] border border-line bg-card shadow-[0_12px_32px_-12px_rgba(58,42,32,.35)] overflow-y-auto overscroll-contain rounded-xl p-1 text-fg transition duration-150 `
             + `ease-out starting:translate-y-1 starting:scale-[0.97] starting:opacity-0 `
             + `${at.top === undefined ? "origin-bottom" : "origin-top"}`}>
           {options.map((o, i) => (
             <li key={o.value} id={`${listId}-${i}`} role="option" aria-selected={i === selected}
               onPointerEnter={() => setActive(i)} onClick={() => choose(i)}
               className={`tabular flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 `
-                + `text-[13px] font-semibold ${i === active ? "bg-seg" : ""} ${i === selected ? "text-accent-ink" : ""}`}>
+                + `text-[13px] font-medium ${i === active ? "bg-seg" : ""} ${i === selected ? "text-accent-ink" : ""}`}>
               <span className="truncate">{o.label}</span>
               {i === selected && (
                 <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2}

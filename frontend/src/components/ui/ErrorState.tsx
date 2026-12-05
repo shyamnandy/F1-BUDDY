@@ -3,7 +3,7 @@ import { ApiError } from "../../api/client";
 export const CONNECTION_HINT = "Couldn't reach the API. Check your connection and try again.";
 
 /** The "Try again" button's look. */
-export const RETRY_BUTTON = "min-h-11 rounded-full bg-accent-fill px-4 text-[15px] font-semibold text-white "
+export const RETRY_BUTTON = "min-h-11 rounded-lg bg-accent-fill px-4 text-[15px] font-medium text-on-accent "
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 "
   + "focus-visible:ring-offset-bg";
 

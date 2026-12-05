@@ -72,7 +72,7 @@ function inline(text: string, key = "i"): ReactNode[] {
       nodes.push(
         <code key={id} className="rounded border border-line bg-card px-1 font-mono text-[13px]">{code}</code>);
     } else if (bold !== undefined) {
-      nodes.push(<strong key={id} className="font-semibold">{inline(bold, id)}</strong>);
+      nodes.push(<strong key={id} className="font-medium">{inline(bold, id)}</strong>);
     } else {
       nodes.push(<em key={id}>{inline(star ?? underscore, id)}</em>);
     }
@@ -86,7 +86,7 @@ function renderBlock(block: Block, index: number): ReactNode {
     // The panel's own title is the h2, so an answer's headings start one level below it.
     const Tag = block.level === 3 ? "h4" : "h3";
     const size = block.level === 3 ? "text-[15px]" : "text-[16px]";
-    return <Tag key={index} className={`${size} font-semibold leading-snug`}>{inline(block.text)}</Tag>;
+    return <Tag key={index} className={`${size} font-medium leading-snug`}>{inline(block.text)}</Tag>;
   }
   if (block.kind === "list") {
     const items = block.items.map((item, i) => <li key={i} className="pl-0.5">{inline(item)}</li>);

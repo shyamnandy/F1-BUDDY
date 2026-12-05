@@ -33,7 +33,7 @@ function Fact({ label, value, detail }: { label: string; value: string; detail?:
   return (
     <div className="min-w-0 rounded-lg border border-line p-3">
       <dt className="text-[13px] font-medium text-muted">{label}</dt>
-      <dd className="tabular mt-1 text-[17px] font-semibold leading-snug">{value}</dd>
+      <dd className="tabular mt-1 text-[17px] font-medium leading-snug">{value}</dd>
       {detail && <dd className="tabular mt-0.5 text-[13px] text-muted">{detail}</dd>}
     </div>
   );
@@ -62,7 +62,7 @@ export function DriverSummaryCard({ car, driver }: DriverProps) {
           <span aria-hidden="true" className="w-1.5 shrink-0 rounded-full"
             style={{ backgroundColor: teamColour(driver?.team_colour ?? row?.team_colour) }} />
           <div className="min-w-0">
-            <p className="text-[22px] font-semibold leading-tight">{driver?.full_name ?? acronym}</p>
+            <p className="text-[22px] font-medium leading-tight">{driver?.full_name ?? acronym}</p>
             <p className="text-[14px] text-muted">{driver?.team_name ?? "Team unknown"}</p>
           </div>
         </div>

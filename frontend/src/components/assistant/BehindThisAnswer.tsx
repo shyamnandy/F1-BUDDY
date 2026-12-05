@@ -101,13 +101,13 @@ function Stage({ number, title, expanded, last, children }: {
     <li className="relative flex gap-3">
       <div className="flex flex-col items-center">
         <span aria-hidden="true"
-          className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-line bg-card text-[12px] font-semibold text-fg">
+          className="tabular grid size-6 shrink-0 place-items-center rounded-lg border border-line bg-card text-[12px] font-medium text-fg">
           {number}
         </span>
         {!last && <span aria-hidden="true" className="mt-1 w-px flex-1 bg-line" />}
       </div>
       <div className={`min-w-0 flex-1 ${last ? "" : "pb-4"}`}>
-        <h4 className={`${expanded ? "text-[15px]" : "text-[13px]"} font-semibold leading-6 text-fg`}>{title}</h4>
+        <h4 className={`${expanded ? "text-[15px]" : "text-[13px]"} font-medium leading-6 text-fg`}>{title}</h4>
         <div className="space-y-1 text-[13px] leading-snug text-fg">{children}</div>
       </div>
     </li>

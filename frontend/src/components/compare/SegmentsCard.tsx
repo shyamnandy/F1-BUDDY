@@ -9,12 +9,12 @@ import { CompareBody, kmRange, lapsOf, type CompareProps } from "./shared";
 function SegmentList({ title, rows, a, b }: { title: string; rows: Segment[]; a: string; b: string }) {
   return (
     <div className="min-w-0">
-      <h3 className="mb-1 text-[14px] font-semibold">{title}</h3>
+      <h3 className="mb-1 text-[14px] font-medium">{title}</h3>
       {rows.length === 0 ? <p className="text-[14px] text-muted">None.</p> : (
         <ul className="grid gap-1">
           {rows.map((s) => (
             <li key={`${s.kind}-${s.start_m}`} className="tabular flex flex-wrap items-baseline gap-x-3 text-[14px]">
-              <span className="font-semibold">{s.label}</span>
+              <span className="font-medium">{s.label}</span>
               <span className="text-[13px] text-muted">{kmRange(s.start_m, s.end_m)}</span>
               <span className="ml-auto">{timeDelta(s.time_delta_s, a, b)}</span>
             </li>
@@ -54,7 +54,7 @@ export function SegmentsCard(props: CompareProps) {
                   <tbody>
                     {data.segments.map((s) => (
                       <tr key={`${s.kind}-${s.start_m}`}>
-                        <th scope="row" className={`${TD} font-semibold`}>{s.label}</th>
+                        <th scope="row" className={`${TD} font-medium`}>{s.label}</th>
                         <td className={TD}>{kmRange(s.start_m, s.end_m)}</td>
                         <td className={TD}>{timeDelta(s.time_delta_s, a.acronym, b.acronym)}</td>
                       </tr>

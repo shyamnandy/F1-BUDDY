@@ -37,7 +37,7 @@ export function CornersCard(props: CompareProps) {
               <tbody>
                 {data.zones.map((z) => (
                   <tr key={z.number}>
-                    <th scope="row" className={`${TD} font-semibold`}>{z.label}</th>
+                    <th scope="row" className={`${TD} font-medium`}>{z.label}</th>
                     <td className={cls(TD, 1)}>{metres(z.a.onset_m)}</td>
                     <td className={cls(TD, 2)}>{metres(z.b.onset_m)}</td>
                     <td className={TD}>{onsetDelta(z.deltas.onset_m, A, B)}</td>

@@ -15,7 +15,7 @@ import { FILTER_KEYS, SEVERITIES, useAnomalyFilters } from "./filters";
 // filled look); the severity dots only repeat the word.
 const CHIP = "inline-flex min-h-9 items-center gap-2 rounded-full bg-seg px-3.5 text-[13px] font-medium text-fg "
   + "transition-colors hover:bg-seg-on focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent "
-  + "aria-pressed:bg-accent-fill aria-pressed:text-white aria-pressed:hover:bg-accent-fill";
+  + "aria-pressed:bg-accent-fill aria-pressed:text-on-accent aria-pressed:hover:bg-accent-fill";
 const PILL = "flex min-h-10 items-center gap-2 rounded-full bg-seg px-3.5 text-[14px] transition-colors "
   + "focus-within:ring-2 focus-within:ring-accent";
 const FIELD_LABEL = "text-[13px] font-medium text-muted";
@@ -88,7 +88,7 @@ export function AnomalyFilters() {
           <label className={PILL}>
             <span className={FIELD_LABEL}>Lap</span>
             <input type="number" inputMode="numeric" min={1} value={lapText} placeholder="Any"
-              className="no-spin tabular w-14 bg-transparent font-semibold text-fg placeholder:font-normal placeholder:text-muted focus:outline-none"
+              className="no-spin tabular w-14 bg-transparent font-medium text-fg placeholder:font-normal placeholder:text-muted focus:outline-none"
               onChange={(e) => typeLap(e.target.value)} />
           </label>
           <div className="ml-auto">
@@ -117,7 +117,7 @@ export function AnomalyFilters() {
           </div>
           {(active || filters.order === "severity") && (
             <button type="button" onClick={() => change((p) => FILTER_KEYS.forEach((k) => p.delete(k)))}
-              className="ml-auto min-h-9 rounded-full px-3 text-[13px] font-semibold text-accent-ink hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              className="ml-auto min-h-9 rounded-full px-3 text-[13px] font-medium text-accent-ink hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               Clear filters
             </button>
           )}

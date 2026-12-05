@@ -7,10 +7,12 @@ import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useRaceProgress } from "../../hooks/queries";
-import { cutProgress } from "../../state/cut";
+import { cutPeriods, cutProgress } from "../../state/cut";
 import { useDashboard } from "../../state/dashboard";
 import { useCut } from "../../state/view";
 import { AskAboutThis } from "../assistant/AskAboutThis";
+import { chartCallouts } from "../../utils/callouts";
+import { ChartCallouts } from "../charts/ChartCallouts";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ChartTable } from "../ui/ChartTable";
@@ -20,11 +22,11 @@ import { Skeleton } from "../ui/Skeleton";
 import { DASH, Legend, isOut, label, lapTable, useEmphasised } from "./emphasis";
 
 const TICK = { fill: "var(--muted)", fontSize: 12 };
-const AXIS_LINE = { stroke: "var(--line)" };
+const AXIS_LINE = false;  // the hairline grid carries the scale (spec §7.6)
 const POSITION_TICKS = [1, 5, 10, 15, 20];
 
 export function PositionChart() {
-  const { state } = useDashboard();
+  const { state, session } = useDashboard();
   const { sessionKey, cutoff } = useCut();
   const query = useRaceProgress(sessionKey);
   // Live mode: drawn only to the lap on screen, cars in their order at that lap (spec §7.4).
@@ -52,7 +54,9 @@ export function PositionChart() {
     const table = lapTable(emphasised, (p) => (p.position !== null ? `P${p.position}` : null));
     body = (
       <>
-        <div role="img" aria-label="Positions lap by lap" className="tabular h-72 w-full">
+        <div role="img" aria-label="Positions lap by lap" className="tabular relative h-72 w-full">
+          <ChartCallouts callouts={chartCallouts(cutPeriods(session.data?.periods ?? [], cutoff), lap, total)}
+            totalLaps={total} plotLeft={32} plotRight={12} />
           <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 800, height: 288 }}>
             <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--line)" strokeWidth={1} vertical={false} />
@@ -61,7 +65,7 @@ export function PositionChart() {
                 tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v: number) => `P${v}`} />
               <Tooltip
                 cursor={{ stroke: "var(--muted)", strokeWidth: 1 }}
-                contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8,
+                contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12,
                   boxShadow: "var(--shadow)", fontSize: 13 }}
                 labelStyle={{ color: "var(--muted)" }}
                 itemStyle={{ color: "var(--fg)" }}

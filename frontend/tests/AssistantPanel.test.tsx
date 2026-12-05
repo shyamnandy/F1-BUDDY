@@ -402,7 +402,7 @@ data: ${JSON.stringify(data)}
     stubApi(routes);
     renderApp("/?drivers=3");
 
-    const button = await screen.findByRole("button", { name: "Assistant" });
+    const button = await screen.findByRole("button", { name: "Ask Buddy" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();  // hidden until opened
@@ -433,7 +433,7 @@ data: ${JSON.stringify(data)}
     stubApi(routes);
     renderApp("/?drivers=3");
 
-    await userEvent.click(await screen.findByRole("button", { name: "Assistant" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ask Buddy" }));
 
     const badge = within(screen.getByRole("dialog", { name: "Assistant" })).getByText("HISTORICAL REPLAY");
     expect(badge).toBeVisible();
@@ -443,7 +443,7 @@ data: ${JSON.stringify(data)}
   it("runs the full height of the window when docked, with its own scroll and the question box pinned", async () => {
     const { panel, box } = await dockedPanel();
 
-    expect(panel).toHaveClass("xl:sticky", "xl:top-0", "xl:h-screen");
+    expect(panel).toHaveClass("xl:sticky", "xl:top-16", "xl:h-[calc(100dvh-4rem)]");
     const scroller = panel.querySelector(".overflow-y-auto");
     expect(scroller).not.toBeNull();
     expect(scroller?.contains(box)).toBe(false);  // the composer stays outside the scrolling conversation
@@ -534,5 +534,15 @@ describe("the suggestions popover", () => {
     await openSuggestions(panel);
     await userEvent.keyboard("{Escape}");
     expect(within(panel).queryByRole("group", { name: "Suggested questions" })).toBeNull();
+  });
+});
+
+describe("the car in the chat", () => {
+  it("sits in the espresso header and on a stage in the empty chat, a stage the dark theme switches off", async () => {
+    const { panel } = await dockedPanel();
+    expect(within(panel).getAllByRole("img", { name: "F1 Buddy" }).length).toBeGreaterThanOrEqual(2);
+    const stage = within(panel).getByTestId("logo-stage");
+    expect(stage.className).toContain("logo-stage");
+    expect(stage.className).toContain("dark:bg-none");
   });
 });

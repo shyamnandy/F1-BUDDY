@@ -66,7 +66,7 @@ export function AnswerView({ turn, onInspect }: { turn: Turn; onInspect?: () => 
   }
 
   return (
-    <div className="glass-bubble rounded-2xl rounded-bl-md px-3.5 py-3 text-[15px] leading-relaxed text-fg">
+    <div className="border-t border-line pt-3 text-[15px] leading-relaxed text-fg">
       {markdown !== null
         ? <Markdown text={markdown} />
         : <p>{answer?.message ?? "No answer came back for this question."}</p>}

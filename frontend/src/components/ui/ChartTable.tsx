@@ -32,7 +32,7 @@ export function ChartTable({ caption, columns, rows }: Props) {
             {rows.map((row, i) => (
               <tr key={i}>
                 {row.map((cell, j) => j === 0
-                  ? <th key={j} scope="row" className="border-t border-line py-1.5 pr-3 text-left font-semibold">{cell}</th>
+                  ? <th key={j} scope="row" className="border-t border-line py-1.5 pr-3 text-left font-medium">{cell}</th>
                   : <td key={j} className="border-t border-line py-1.5 pr-3">{cell}</td>)}
               </tr>
             ))}

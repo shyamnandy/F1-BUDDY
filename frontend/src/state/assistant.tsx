@@ -64,6 +64,8 @@ const HISTORY_ANSWER_CHARS = 4000;
 /** The panel, and the header button that opens it below xl (it gets focus back when the drawer closes). */
 export const ASSISTANT_PANEL_ID = "assistant-panel";
 export const ASSISTANT_TOGGLE_ID = "assistant-toggle";
+/** The question box: Ask Buddy focuses it where the panel is docked and always in view. */
+export const ASSISTANT_BOX_ID = "assistant-box";
 
 /** The page a question is asked from, as the API names it; undefined for any other path. */
 export function pageOf(pathname: string): Page | undefined {
@@ -257,4 +259,17 @@ export function useAssistantModal(): boolean {
   const docked = useDocked();
   const assistant = useOptionalAssistant();
   return (assistant?.open ?? false) && !docked && !assistant?.fullPage;
+}
+
+/**
+ * What "Ask Buddy" does: where the panel is docked (xl), focus its question box; elsewhere open the drawer or sheet,
+ * which focuses the box itself.
+ */
+export function useSummonAssistant(): () => void {
+  const { setOpen } = useAssistant();
+  const docked = useDocked();
+  return useCallback(() => {
+    if (docked) document.getElementById(ASSISTANT_BOX_ID)?.focus();
+    else setOpen(true);
+  }, [docked, setOpen]);
 }

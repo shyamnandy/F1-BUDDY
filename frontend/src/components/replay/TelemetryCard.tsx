@@ -78,7 +78,7 @@ export function TelemetryCard() {
       <EmptyState title={<>
         Choose a driver on the{" "}
         <Link to={{ pathname: "/driver", search }}
-          className="font-semibold text-accent-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          className="font-medium text-accent-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           Driver page
         </Link>
         {" "}to see their telemetry.

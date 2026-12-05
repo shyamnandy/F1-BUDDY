@@ -26,7 +26,7 @@ const TITLES = ["Key takeaways", "Result", "Race story", "Running order", "Posit
   "Highlights", "Tyre strategy", "Teammate battles", "Sector times"];
 
 describe("FanOverview", () => {
-  it("renders every fan card in order", async () => {
+  it("tells the race in numbered sections, closing with Buddy's read", async () => {
     stubApi({
       "/api/sessions": fx.sessions,
       "/api/sessions/11377": fx.sessionDetail,
@@ -42,32 +42,38 @@ describe("FanOverview", () => {
     });
     renderApp("/?persona=fan");
 
-    await screen.findByRole("region", { name: "Key takeaways" });
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
-    const wanted = ["Key takeaways", "Result", "Race story", "Running order", "Gap", "Positions",
-      "Tyre strategy", "Highlights", "Teammate battles", "Sector times"];
+    await screen.findByRole("region", { name: "Where everyone stands" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
+      .toEqual(["Where everyone stands", "The race, lap by lap", "Tyres, teammates and sectors", "What the data says"]);
+    const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent ?? "");
+    const wanted = ["Running order", "Gap", "Positions", "Race story", "Highlights", "Result",
+      "Tyre strategy", "Teammate battles", "Sector times", "Key takeaways"];
     const order = wanted.map((w) => headings.findIndex((h) => h.startsWith(w)));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("lays the cards out as a bento grid: rows that mix sizes", async () => {
-    stubApi(routes);
+  it("opens with the race in figures, and Buddy's read brings up the assistant", async () => {
+    stubApi({
+      "/api/sessions": fx.sessions,
+      "/api/sessions/11377": fx.sessionDetail,
+      "/api/sessions/11377/state": fx.raceState30,
+      "/api/sessions/11377/drivers": fx.drivers,
+      "/api/sessions/11377/story": fx.story,
+      "/api/sessions/11377/sectors": fx.sectors,
+      "/api/sessions/11377/takeaways": fx.takeawaysFan,
+      "/api/sessions/11377/results": fx.results,
+      "/api/sessions/11377/race-progress": fx.raceProgress,
+      "/health": fx.health,
+      "/api/replay/status": fx.replayStatus,
+    });
     renderApp("/?persona=fan");
-    await screen.findByRole("region", { name: "Key takeaways" });
 
-    const span = (title: string) => screen.getByRole("region", { name: title }).closest("main > div");
-    // [card, wide tier (from 64rem of room), narrow tier (42–64rem, e.g. a 1440 px laptop with the assistant)].
-    // Every row sums to 12 in both tiers: no holes.
-    const spans: [string, string, string][] = [
-      ["Key takeaways", "@5xl:col-span-8", "@2xl:col-span-6"], ["Result", "@5xl:col-span-4", "@2xl:col-span-6"],
-      ["Race story", "@5xl:col-span-4", "@2xl:col-span-5"], ["Running order", "@5xl:col-span-4", "@2xl:col-span-7"],
-      ["Gap to the leader", "@5xl:col-span-4", "@2xl:col-span-12"],
-      ["Positions", "col-span-full", "col-span-full"],
-      ["Tyre strategy", "@5xl:col-span-8", "@2xl:col-span-12"], ["Highlights", "@5xl:col-span-4", "@2xl:col-span-6"],
-      ["Teammate battles", "@5xl:col-span-6", "@2xl:col-span-6"], ["Sector times", "@5xl:col-span-6", "@2xl:col-span-12"],
-    ];
-    for (const [title, wide, narrow] of spans) expect(span(title), title).toHaveClass(wide, narrow);
+    const now = await screen.findByRole("region", { name: "Where everyone stands" });
+    expect(await within(now).findByText("Gap, first to second")).toBeInTheDocument();
+    expect(now).toHaveTextContent("11.5 s");
+    await userEvent.click(screen.getByRole("button", { name: "Ask Buddy about this race" }));
+    expect(screen.getByRole("dialog", { name: "Assistant" })).toBeInTheDocument();
   });
 
   it("names the highlighted drivers above the charts and clears them", async () => {

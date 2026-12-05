@@ -20,7 +20,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { DASH, Legend, label, lapTable, useEmphasised } from "./emphasis";
 
 const TICK = { fill: "var(--muted)", fontSize: 12 };
-const AXIS_LINE = { stroke: "var(--line)" };
+const AXIS_LINE = false;  // the hairline grid carries the scale (spec §7.6)
 
 export function GapChart() {
   const { state } = useDashboard();
@@ -61,7 +61,7 @@ export function GapChart() {
                   fontSize: 12, dx: 4 }} />
               <Tooltip
                 cursor={{ stroke: "var(--muted)", strokeWidth: 1 }}
-                contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8,
+                contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12,
                   boxShadow: "var(--shadow)", fontSize: 13 }}
                 labelStyle={{ color: "var(--muted)" }}
                 itemStyle={{ color: "var(--fg)" }}

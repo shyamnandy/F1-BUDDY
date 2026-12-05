@@ -15,21 +15,23 @@ const routes: Routes = {
   "/api/replay/status": fx.replayStatus,
 };
 
-const PAGES = ["Overview", "Driver", "Compare", "Anomalies", "Assistant", "Replay", "Admin"];
+const PAGES = ["Overview", "Driver", "Compare", "Anomalies", "Replay", "Admin", "Assistant"];
 
-describe("the sidebar", () => {
-  it("lists every page, keeps the query string and marks the current page", async () => {
+describe("the menu sheet", () => {
+  it("lists every page by group, keeps the query string and marks the current page", async () => {
     stubApi(routes);
     renderApp("/?session=11377&lap=9&drivers=3,63");
 
-    const nav = await screen.findByRole("navigation", { name: "Pages" });
-    const links = within(nav).getAllByRole("link");
+    await userEvent.click(await screen.findByRole("button", { name: "Open menu" }));
+    const sheet = screen.getByRole("dialog", { name: "Menu" });
+    const links = within(sheet).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(PAGES);
     for (const link of links) {
       expect(link.getAttribute("href")).toContain("?session=11377&lap=9&drivers=3,63");
     }
-    expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Driver" })).not.toHaveAttribute("aria-current");
+    expect(within(sheet).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    expect(within(sheet).getByText("Analysis")).toBeInTheDocument();
+    expect(within(sheet).getByText("Pipeline")).toBeInTheDocument();
     expect(screen.getAllByRole("img", { name: "F1 Buddy" }).length).toBeGreaterThan(0);
   });
 

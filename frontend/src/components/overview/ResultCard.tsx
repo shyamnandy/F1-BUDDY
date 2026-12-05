@@ -34,7 +34,7 @@ function Podium({ rows }: { rows: SessionResult[] }) {
           <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ backgroundColor: teamColour(r.team_colour) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[12px] font-medium text-muted">P{r.position}</p>
-            <p className="text-[17px] font-semibold leading-tight">{acronym(r)}</p>
+            <p className="text-[17px] font-medium leading-tight">{acronym(r)}</p>
             <p className="truncate text-[13px] text-muted">{r.full_name}</p>
             <span className="mt-1 inline-flex rounded-full bg-seg px-2 py-0.5 text-[13px] font-medium tabular-nums">
               {gapText(r)}
@@ -69,7 +69,7 @@ function Classification({ rows }: { rows: SessionResult[] }) {
           {rows.map((r) => (
             <tr key={r.driver_number}>
               <td className={TD}>{r.position ?? "—"}</td>
-              <th scope="row" className={`${TD} text-left font-semibold`}>
+              <th scope="row" className={`${TD} text-left font-medium`}>
                 <span aria-hidden className="mr-2 inline-block h-3 w-1 rounded-full align-middle"
                   style={{ backgroundColor: teamColour(r.team_colour) }} />
                 {acronym(r)}
@@ -111,7 +111,7 @@ function ResultBody() {
       <div className="grid gap-3">
         <Podium rows={podium} />
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-          className="min-h-11 self-start rounded-full bg-seg px-4 text-[15px] font-semibold text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          className="min-h-11 self-start rounded-full bg-seg px-4 text-[15px] font-medium text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           Full classification
         </button>
         {open && <Classification rows={results.data} />}

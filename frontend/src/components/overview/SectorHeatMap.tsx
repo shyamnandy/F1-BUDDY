@@ -69,7 +69,7 @@ function Table({ data, medians }: { data: Sectors; medians: boolean }) {
           {data.drivers.flatMap((d) => {
             const rows = [
               <tr key={d.driver_number}>
-                <th scope="row" className={`${TD} text-left font-semibold`}>{who(d)}</th>
+                <th scope="row" className={`${TD} text-left font-medium`}>{who(d)}</th>
                 {[0, 1, 2].map((i) => {
                   const t = d.best[i] ?? null;
                   const gap = t !== null && best[i] !== null ? t - (best[i] as number) : 0;
@@ -118,7 +118,7 @@ export function SectorHeatMap() {
     body = (
       <div className="grid gap-3">
         <button type="button" aria-pressed={medians} onClick={() => setMedians(!medians)}
-          className="min-h-11 self-start rounded-full bg-seg px-4 text-[15px] font-semibold text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          className="min-h-11 self-start rounded-full bg-seg px-4 text-[15px] font-medium text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           Show medians
         </button>
         <Table data={sectors.data} medians={medians} />

@@ -26,7 +26,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-[12px] font-medium text-muted">{label}</dt>
-      <dd className="tabular mt-0.5 text-[15px] font-semibold">{children}</dd>
+      <dd className="tabular mt-0.5 text-[15px] font-medium">{children}</dd>
     </div>
   );
 }
@@ -72,7 +72,7 @@ function Detail({ a }: { a: Anomaly }) {
         </Fact>
       </dl>
       <Link to={{ pathname: "/driver", search: `?${drive.toString().replace(/%2C/gi, ",")}` }}
-        className="inline-flex min-h-10 items-center justify-self-start text-[14px] font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        className="inline-flex min-h-10 items-center justify-self-start text-[14px] font-medium text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         {a.lap_number === null ? "Open the Driver page" : `Open lap ${a.lap_number} on the Driver page`}
       </Link>
     </div>

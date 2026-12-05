@@ -41,7 +41,7 @@ export function CompareButton({ label, reason, onPress }: { label: string; reaso
   return (
     <div className="grid gap-1.5">
       <button type="button" disabled={disabled} onClick={onPress}
-        className="min-h-12 w-full rounded-xl bg-accent-fill px-4 text-[16px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+        className="min-h-12 w-full rounded-xl bg-accent-fill px-4 text-[16px] font-medium text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
         {label}
       </button>
       {reason && <p className="text-center text-[13px] text-muted">{reason}</p>}

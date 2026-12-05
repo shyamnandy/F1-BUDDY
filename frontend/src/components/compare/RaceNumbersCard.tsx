@@ -47,7 +47,7 @@ export function RaceNumbersCard({ a, b }: { a: Side; b: Side }) {
   else {
     body = (
       <div className="grid gap-3">
-        <div className="flex justify-between text-[13px] font-bold">
+        <div className="flex justify-between text-[13px] font-medium">
           <span style={{ color: a.colour }}>{a.name}</span><span style={{ color: b.colour }}>{b.name}</span>
         </div>
         <ul className="grid gap-3">
@@ -59,10 +59,10 @@ export function RaceNumbersCard({ a, b }: { a: Side; b: Side }) {
               <li key={row.label} className="grid gap-1">
                 <p className="text-center text-[13px] text-muted">{row.label}</p>
                 <div className="grid grid-cols-[minmax(4.5rem,auto)_1fr_1fr_minmax(4.5rem,auto)] items-center gap-2">
-                  <span className={`tabular-nums text-[15px] ${row.better === "a" ? "font-bold" : ""}`}>{row.display[0]}</span>
+                  <span className={`tabular-nums text-[15px] ${row.better === "a" ? "font-medium" : ""}`}>{row.display[0]}</span>
                   <Bar fraction={la} colour={a.colour} strong={strongA} side="a" />
                   <Bar fraction={lb} colour={b.colour} strong={strongB} side="b" />
-                  <span className={`tabular-nums text-right text-[15px] ${row.better === "b" ? "font-bold" : ""}`}>{row.display[1]}</span>
+                  <span className={`tabular-nums text-right text-[15px] ${row.better === "b" ? "font-medium" : ""}`}>{row.display[1]}</span>
                 </div>
               </li>
             );

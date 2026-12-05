@@ -86,7 +86,7 @@ function Controls({ mode: current, laps, dashLap, totalLaps, onApply }: Settings
         </>
       )}
       <button type="submit"
-        className="min-h-10 rounded-full bg-accent-fill px-4 text-[14px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
+        className="min-h-10 rounded-lg bg-accent-fill px-4 text-[14px] font-medium text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
         Apply
       </button>
       {problem && <p role="alert" className="w-full text-[13px] text-muted">{problem}</p>}
@@ -98,12 +98,12 @@ function LapChip({ lap, colour }: { lap: ComparedLap; colour: string }) {
   const clean = lap.clean === true && lap.reasons.length === 0;
   return (
     <div className="min-w-0 rounded-lg border border-line p-3">
-      <p className="flex items-center gap-2 text-[15px] font-semibold">
+      <p className="flex items-center gap-2 text-[15px] font-medium">
         <span aria-hidden="true" className="h-4 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: colour }} />
         {lap.acronym ?? lap.driver_number}
         <span className="tabular font-medium text-muted">Lap {lap.lap_number}</span>
       </p>
-      <p className="tabular mt-1 text-[20px] font-semibold leading-tight">{formatLapTime(lap.lap_duration)}</p>
+      <p className="tabular mt-1 text-[20px] font-medium leading-tight">{formatLapTime(lap.lap_duration)}</p>
       <p className="mt-0.5 text-[13px] text-muted">
         {clean ? "Clean" : lap.reasons.length ? lap.reasons.map(reasonLabel).join(" · ") : "Left out"}
       </p>
@@ -149,7 +149,7 @@ export function LapsComparedCard({ props, settings }: { props: CompareProps; set
           <LapChip lap={data.laps.b} colour={b.colour} />
         </div>
         <p className="text-[14px] text-muted">{data.laps.selection.charAt(0).toUpperCase() + data.laps.selection.slice(1)}</p>
-        <p className="tabular text-[18px] font-semibold">Over the lap: {timeDelta(delta, a.acronym, b.acronym)}</p>
+        <p className="tabular text-[18px] font-medium">Over the lap: {timeDelta(delta, a.acronym, b.acronym)}</p>
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <div>
             <dt className="text-[12px] font-medium text-muted">Sectors</dt>

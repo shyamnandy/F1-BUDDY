@@ -6,7 +6,7 @@ import { useDrivers } from "../../hooks/queries";
 import { useDashboard } from "../../state/dashboard";
 import { useUpdateSearch, useUrlState } from "../../state/urlState";
 
-const CLEAR = "min-h-8 rounded-full border border-line px-3 text-[13px] font-semibold text-accent-ink "
+const CLEAR = "min-h-8 rounded-lg border border-line px-3 text-[13px] font-medium text-accent-ink "
   + "hover:bg-bubble focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 export function HighlightedDrivers() {

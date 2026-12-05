@@ -8,6 +8,7 @@ import { ApiError } from "../api/client";
 import { AnomalyDetailCard } from "../components/anomalies/AnomalyDetailCard";
 import { AnomalySegmentCard } from "../components/anomalies/AnomalySegmentCard";
 import { Cell } from "../components/ui/Cell";
+import { Section } from "../components/ui/Section";
 import { LockedCard } from "../components/ui/LockedCard";
 import { useAnomaly } from "../hooks/queries";
 import { useCut } from "../state/view";
@@ -25,15 +26,18 @@ export function AnomalyPage() {
     <>
       <p className="col-span-full">
         <Link to={{ pathname: "/anomalies", search }}
-          className="inline-flex min-h-10 items-center text-[14px] font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          className="inline-flex min-h-10 items-center text-[14px] font-medium text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           All anomalies
         </Link>
       </p>
-      {later ? <Cell wide><LockedCard title="Anomaly" /></Cell> : (
-        <>
-          <Cell wide><AnomalyDetailCard id={id} /></Cell>
-          {!gone && <Cell wide><AnomalySegmentCard id={id} /></Cell>}
-        </>
+      <Section index="01" eyebrow="Detection" title="The anomaly" compact>
+        {later ? <Cell wide><LockedCard title="Anomaly" /></Cell> : <Cell wide><AnomalyDetailCard id={id} /></Cell>}
+      </Section>
+      {!later && !gone && (
+        <Section index="02" eyebrow="Telemetry" title="The segment"
+          lede="The stretch of the lap where it happened, against the car's usual trace.">
+          <Cell wide><AnomalySegmentCard id={id} /></Cell>
+        </Section>
       )}
     </>
   );

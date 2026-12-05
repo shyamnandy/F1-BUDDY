@@ -5,7 +5,7 @@
  */
 import { useId, useRef, type KeyboardEvent, type Ref } from "react";
 
-import { useAssistant, useAssistantDraft } from "../../state/assistant";
+import { ASSISTANT_BOX_ID, useAssistant, useAssistantDraft } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { Suggestions } from "./Suggestions";
 import { RING, TEXT_BUTTON } from "./styles";
@@ -14,7 +14,7 @@ const MAX_CHARS = 500;
 const COUNT_ABOVE = 400;
 const BOX = "block max-h-40 min-h-11 w-full resize-none bg-transparent px-3.5 pt-2.5 text-[15px] leading-snug "
   + "text-fg field-sizing-content placeholder:text-muted focus:outline-none";
-const SEND = "grid size-9 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-fill text-white "
+const SEND = "grid size-9 place-items-center rounded-full bg-accent text-on-accent "
   + "shadow-[0_6px_16px_-6px_var(--accent)] transition active:scale-[0.95] disabled:cursor-not-allowed "
   + `disabled:opacity-35 disabled:shadow-none disabled:active:scale-100 ${RING}`;
 
@@ -29,7 +29,7 @@ export function Composer({ boxRef, className = "shrink-0 px-4 pb-4 pt-2" }: Comp
   const { draft, setDraft } = useAssistantDraft();
   const { sessionKey } = useDashboard();
   const own = useRef<HTMLTextAreaElement | null>(null);
-  const boxId = useId();
+  const boxId = ASSISTANT_BOX_ID;
   const countId = useId();
 
   const setBox = (element: HTMLTextAreaElement | null) => {
@@ -60,7 +60,7 @@ export function Composer({ boxRef, className = "shrink-0 px-4 pb-4 pt-2" }: Comp
         </p>
       )}
       <label htmlFor={boxId} className="sr-only">Ask about this race</label>
-      <div className="glass-bubble rounded-3xl transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]">
+      <div className="rounded-2xl border border-line bg-card transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]">
         <textarea ref={setBox} id={boxId} rows={2} maxLength={MAX_CHARS} value={draft}
           placeholder="Ask about this race…" aria-describedby={near ? countId : undefined}
           onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} className={BOX} />

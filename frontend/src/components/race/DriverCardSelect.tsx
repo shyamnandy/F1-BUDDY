@@ -90,9 +90,9 @@ export function DriverCardSelect({ roster, value, onChange, label, align = "left
         {driver ? (
           <>
             {name.first && <p className="text-[15px] text-muted">{name.first}</p>}
-            <p className="text-[30px] font-bold leading-tight tracking-tight">{name.last}</p>
+            <p className="text-[30px] font-medium leading-tight tracking-tight">{name.last}</p>
             {driver.team_name && (
-              <p className={`mt-1 flex items-center gap-2 text-[13px] font-semibold ${right ? "justify-end" : ""}`}>
+              <p className={`mt-1 flex items-center gap-2 text-[13px] font-medium ${right ? "justify-end" : ""}`}>
                 <span aria-hidden="true" className={`h-3.5 w-[3px] rounded-full ${TEAM_FILL}`} />
                 {driver.team_name}
               </p>

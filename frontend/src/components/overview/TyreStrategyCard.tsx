@@ -41,14 +41,14 @@ function Track({ driver, total, lap }: { driver: ProgressDriver; total: number; 
   const pct = (n: number) => `${(n / total) * 100}%`;
   return (
     <div role="img" aria-label={stintsLabel(driver)} className="grid grid-cols-[3rem_1fr_2.5rem] items-center gap-2">
-      <span aria-hidden className="text-[13px] font-semibold">{label(driver)}</span>
+      <span aria-hidden className="text-[13px] font-medium">{label(driver)}</span>
       <div aria-hidden className="relative h-6 rounded-md bg-seg">
         {drawn(driver).map((s) => {
           const known = compoundOf(s);
           const end = endOf(s, driver);
           return (
             <span key={`${s.lap_start}-${s.compound}`}
-              className="absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-md text-[11px] font-bold leading-none"
+              className="absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-md text-[11px] font-medium leading-none"
               style={{ left: pct(s.lap_start - 1), width: pct(Math.max(end - s.lap_start + 1, 0)),
                 background: known?.colour ?? "var(--seg)", color: "#111",
                 boxShadow: "inset 0 0 0 1px var(--muted)" }}>

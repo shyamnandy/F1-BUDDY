@@ -20,7 +20,7 @@ import { RunStatusLine } from "./RunStatusLine";
 
 const TH = "sticky top-0 bg-card pb-2 pr-3 text-left text-[12px] font-medium text-muted";
 const TD = "border-t border-line py-2 pr-3 align-top text-[14px]";
-const LINK = "rounded font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+const LINK = "rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 function Rows({ list }: { list: AnomalyList }) {
   const { sessionKey } = useDashboard();
@@ -84,7 +84,7 @@ export function AnomalyListCard() {
     body = (
       <EmptyState title="Anomaly detection hasn't run for this session yet.">
         An admin can start it on the{" "}
-        <Link to={{ pathname: "/admin", search }} className="font-semibold text-accent-ink hover:underline">Admin page</Link>.
+        <Link to={{ pathname: "/admin", search }} className="font-medium text-accent-ink hover:underline">Admin page</Link>.
       </EmptyState>
     );
   } else {
@@ -105,7 +105,7 @@ export function AnomalyListCard() {
                 {[{ label: "Previous", disabled: page <= 1, to: page - 1 },
                   { label: "Next", disabled: last >= list.total, to: page + 1 }].map((b) => (
                   <button key={b.label} type="button" disabled={b.disabled} onClick={() => goTo(b.to)}
-                    className="min-h-10 rounded-full border border-line px-4 font-semibold hover:bg-seg disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                    className="min-h-10 rounded-lg border border-line px-4 font-medium hover:bg-seg disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                     {b.label}
                   </button>
                 ))}
@@ -114,7 +114,7 @@ export function AnomalyListCard() {
           </>
         ) : list.offset > 0 && list.total > 0 ? (
           <EmptyState title="There are no results on this page.">
-            <button type="button" onClick={() => goTo(1)} className="min-h-10 font-semibold text-accent-ink hover:underline">
+            <button type="button" onClick={() => goTo(1)} className="min-h-10 font-medium text-accent-ink hover:underline">
               Back to the first page
             </button>
           </EmptyState>

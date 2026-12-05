@@ -57,11 +57,11 @@ export function DriverLapsCard({ car, driver, lap, onPick }: DriverProps & { lap
                   <td className={TD}>
                     {onPick ? (
                       <button type="button" aria-label={`Lap ${l.lap_number}`} onClick={(e) => { e.stopPropagation(); onPick(l.lap_number); }}
-                        className="-ml-1.5 min-h-10 min-w-10 rounded-md px-1.5 text-left text-[15px] font-semibold text-fg hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                        className="-ml-1.5 min-h-10 min-w-10 rounded-md px-1.5 text-left text-[15px] font-medium text-fg hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                         {l.lap_number}
                       </button>
                     ) : (
-                      <span className="inline-flex min-h-10 items-center text-[15px] font-semibold text-fg">{l.lap_number}</span>
+                      <span className="inline-flex min-h-10 items-center text-[15px] font-medium text-fg">{l.lap_number}</span>
                     )}
                   </td>
                   <td className={`${TD} whitespace-nowrap ${l.clean ? "text-fg" : ""}`}>{formatLapTime(l.lap_duration)}</td>

@@ -6,7 +6,7 @@
  */
 
 /** The --card surfaces from index.css, which every chart sits on. */
-export const CARD_SURFACE = { light: "#FFFFFF", dark: "#151920" } as const;
+export const CARD_SURFACE = { light: "#FBF9F6", dark: "#2A221C" } as const;
 
 type Rgb = [number, number, number];
 

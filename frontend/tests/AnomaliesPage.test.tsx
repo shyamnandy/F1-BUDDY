@@ -20,7 +20,7 @@ const baseRoutes: Routes = {
 const routes: Routes = { ...baseRoutes, "/api/anomalies": fx.anomalyList };
 
 const run = fx.anomalyList.latest_run!;
-const card = async (name: string) => within((await screen.findByRole("heading", { level: 2, name })).closest("section")!);
+const card = async (name: string) => within((await screen.findByRole("heading", { level: 3, name })).closest("section")!);
 
 describe("Anomalies page", () => {
   afterEach(() => { vi.useRealTimers(); });

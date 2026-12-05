@@ -18,6 +18,7 @@ import { RivalriesList } from "../components/compare/RivalriesList";
 import { CompareButton, VsCards, surnameOf } from "../components/compare/VsCards";
 import { Card } from "../components/ui/Card";
 import { Cell } from "../components/ui/Cell";
+import { Section } from "../components/ui/Section";
 import { ErrorState, retryFor } from "../components/ui/ErrorState";
 import { useComparison, useDrivers } from "../hooks/queries";
 import { useDashboard } from "../state/dashboard";
@@ -64,11 +65,13 @@ export function ComparePage() {
   const rosterFailed = roster.errorUpdatedAt > 0 && !roster.data;
   if (rosterFailed) {
     return (
-      <Cell wide>
-        <Card title="Choose two drivers to compare" subtitle="The driver list didn't load.">
-          <ErrorState error={roster.error} onRetry={retryFor(roster)} />
-        </Card>
-      </Cell>
+      <Section index="01" eyebrow="Head to head" title="Two drivers, side by side" compact>
+        <Cell wide>
+          <Card title="Choose two drivers to compare" subtitle="The driver list didn't load.">
+            <ErrorState error={roster.error} onRetry={retryFor(roster)} />
+          </Card>
+        </Cell>
+      </Section>
     );
   }
 
@@ -87,7 +90,9 @@ export function ComparePage() {
     : undefined;
   const nameOf = (car: number) => surnameOf(roster.data?.find((r) => r.driver_number === car), car);
   const header = (
-    <>
+    <Section index="01" eyebrow="Head to head"
+      title={shownA !== undefined && shownB !== undefined ? `${nameOf(shownA)} vs ${nameOf(shownB)}` : "Two drivers, side by side"}
+      compact>
       <Cell wide>
         <VsCards roster={roster.data ?? []} a={shownA} b={shownB} onPick={pick} />
       </Cell>
@@ -96,10 +101,15 @@ export function ComparePage() {
           reason={reason}
           onPress={() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
       </Cell>
-    </>
+    </Section>
   );
 
-  const rivalriesRow = <Cell wide><RivalriesList /></Cell>;
+  const rivalriesRow = (
+    <Section index="02" eyebrow="Rivalries" title="Battles in this race"
+      lede="The pairs that fought for the same piece of track, and how often the order changed.">
+      <Cell wide><RivalriesList /></Cell>
+    </Section>
+  );
   if (reason !== undefined || !both) return <>{header}{rivalriesRow}</>;
 
   const side = (car: number) => {
@@ -121,7 +131,9 @@ export function ComparePage() {
     <>
       {header}
       {rivalriesRow}
-      <div id="compare-results" ref={resultsRef} className="col-span-full grid scroll-mt-4 grid-cols-subgrid gap-y-4">
+      <Section index="03" eyebrow="On track" title="Lap against lap"
+        lede="Who finished ahead, the race in numbers, then the two cars' laps laid over each other.">
+      <div id="compare-results" ref={resultsRef} className="col-span-full grid scroll-mt-24 grid-cols-subgrid gap-y-4">
         <Cell wide><HeadToHeadCard a={props.a} b={props.b} /></Cell>
         <Cell wide><RaceNumbersCard a={props.a} b={props.b} /></Cell>
         <Cell wide><LapsComparedCard props={props} settings={settings} /></Cell>
@@ -130,6 +142,7 @@ export function ComparePage() {
         <Cell wide><SegmentsCard {...props} /></Cell>
         <Cell wide><CornersCard {...props} /></Cell>
       </div>
+      </Section>
     </>
   );
 }

@@ -80,9 +80,12 @@ describe("Admin page: signing in", () => {
     renderApp("/admin");
     await signIn();
 
-    await userEvent.click(screen.getAllByRole("link", { name: "Replay" })[0]);
+    // Replay and Admin sit in the top bar's Pipeline menu.
+    await userEvent.click(screen.getByRole("button", { name: "Pipeline" }));
+    await userEvent.click(screen.getByRole("link", { name: "Replay" }));
     await screen.findByRole("heading", { name: "Replay status" });
-    await userEvent.click(screen.getAllByRole("link", { name: "Admin" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Pipeline" }));
+    await userEvent.click(screen.getByRole("link", { name: "Admin" }));
 
     expect(await screen.findByRole("heading", { name: "Admin sign-in" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Replay control" })).toBeNull();

@@ -18,7 +18,7 @@ export function TyreIcon({ compound, age }: { compound: string | null | undefine
     <span
       role="img"
       aria-label={label}
-      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold leading-none"
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium leading-none"
       style={{
         background: known?.colour ?? "var(--seg)",
         color: "#111",

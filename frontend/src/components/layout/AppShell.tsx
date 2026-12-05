@@ -1,24 +1,28 @@
 /**
- * The frame every page sits in (spec §7.1): three full-height columns from xl — the sidebar, the middle column and
- * the docked assistant — with the sidebar and the assistant staying put while the middle scrolls. At lg the sidebar
- * is a 72 px rail and the assistant a drawer; below lg the sidebar is a drawer too. The middle column holds the top
- * bar with the race masthead, the waking banner and the lap slider, then the page's cards on a 12-column
- * grid sized by the column's own width (see Cell). While the assistant is open as a drawer or sheet (or the menu drawer is open), the rest of the frame is inert.
+ * The frame every page sits in (spec §7.3): the top bar across the full width; under it the middle column (the live
+ * hero band, the waking banner, the lap slider, then the page's sections) and, from xl, the docked assistant as the
+ * right-hand column, sticky under the top bar while the middle scrolls. Below xl the assistant is a drawer or sheet;
+ * below lg the links move into the menu sheet. While either is open, the rest of the frame is inert.
  */
 import { useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
 
-import { useRaceState, useReplayStatus, useSessions } from "../../hooks/queries";
+import { useDrivers, useRaceState, useReplayStatus, useSessions } from "../../hooks/queries";
 import { useSlow } from "../../hooks/useSlow";
 import { useAssistantModal } from "../../state/assistant";
 import { useDashboard } from "../../state/dashboard";
 import { cutPeriods } from "../../state/cut";
 import { useView, useViewAutoSwitch } from "../../state/view";
 import { LapSlider } from "../race/LapSlider";
-import { RaceStrip } from "../race/RaceStrip";
 import { ErrorState, retryFor } from "../ui/ErrorState";
 import { WakingBanner } from "../ui/WakingBanner";
-import { Header } from "./Header";
-import { Sidebar } from "./Sidebar";
+
+import { HeroBand } from "./HeroBand";
+import { MenuSheet } from "./MenuSheet";
+import { pageMeta } from "./nav";
+import { StatusChip } from "./StatusChip";
+import { TopNav } from "./TopNav";
+import { ViewSwitch } from "./ViewSwitch";
 
 export function AppShell({ children, assistant }: { children: ReactNode; assistant?: ReactNode }) {
   const sessions = useSessions();
@@ -34,7 +38,8 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
   const modal = useAssistantModal();
   // The clock ticks while the replay plays and the dashboard follows it. It stops at the race's final time: the
   // state at the last lap (asked for once, only during a run; after the flag the followed race time keeps growing).
-  const run = useReplayStatus().data?.run;
+  const status = useReplayStatus().data;
+  const run = status?.run;
   const race = state.data;
   const finalLap = useRaceState(moment.runActive && totalLaps > 0 ? sessionKey : undefined, { lap: totalLaps });
   const end = finalLap.data?.session_key === sessionKey ? finalLap.data?.race_time_s ?? undefined : undefined;
@@ -49,21 +54,23 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
   };
   // At the chequered flag Live mode turns to Full race; Live mode's slider only shows the stream's lap.
   useViewAutoSwitch();
-  const { cutoff, pending } = useView();
+  const { cutoff, pending, view } = useView();
+  const drivers = useDrivers(sessionKey);
+  const page = pageMeta(useLocation().pathname);
   const [menuOpen, setMenuOpen] = useState(false);
-  const columns = assistant
-    ? "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[72px_minmax(0,1fr)_400px]"
-    : "lg:grid-cols-[72px_minmax(0,1fr)] xl:grid-cols-[72px_minmax(0,1fr)]";
+  const columns = assistant ? "xl:grid-cols-[minmax(0,1fr)_400px]" : "";
 
   return (
-    <div data-shell className={`min-h-screen text-fg lg:grid ${columns}`}>
-      <div inert={modal} className="min-w-0">
-        <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+    <div data-shell className={`min-h-screen text-fg xl:grid xl:grid-rows-[auto_1fr] ${columns}`}>
+      <div inert={modal} className="sticky top-0 z-40 xl:col-span-full">
+        <TopNav onMenu={() => setMenuOpen(true)} />
+        <MenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} />
       </div>
-      <div inert={modal || menuOpen} className="@container min-w-0 px-4 pb-6 sm:px-6">
-        <Header onMenu={() => setMenuOpen(true)}>
-          <RaceStrip session={session.data} state={state.data} loading={loading} clock={clock} />
-        </Header>
+      <div inert={modal || menuOpen} className="@container mx-auto w-full min-w-0 max-w-[1440px] overflow-x-clip px-4 pb-10 sm:px-6">
+        <h1 className="sr-only">{page.title}</h1>
+        <HeroBand session={session.data} state={state.data} drivers={drivers.data} loading={loading} clock={clock}
+          live={view === "live"}
+          corner={<><ViewSwitch /><StatusChip status={status} state={state.data} session={session.data} /></>} />
         <div className="pt-2 empty:hidden">
           <WakingBanner show={waking} />
         </div>
@@ -86,7 +93,7 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
             <ErrorState error={failed.error} onRetry={retryFor(failed)} />
           </div>
         )}
-        <main className="grid min-w-0 content-start gap-4 pt-4 @2xl:grid-cols-12">{children}</main>
+        <main className="grid min-w-0 content-start gap-4 pt-6 @2xl:grid-cols-12 [&>section]:col-span-full [&>section+section]:mt-2">{children}</main>
       </div>
       {/* The panel places itself: the third column from xl, fixed (out of the grid) as a drawer or sheet below. */}
       {assistant}

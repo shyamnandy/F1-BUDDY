@@ -60,7 +60,7 @@ export function pairTeammates(results: SessionResult[], running = false): Pair[]
 
 function Car({ r, bold }: { r: SessionResult; bold: boolean }) {
   return (
-    <span className={`tabular-nums ${bold ? "font-bold text-fg" : "font-normal text-muted"}`}>
+    <span className={`tabular-nums ${bold ? "font-medium text-fg" : "font-normal text-muted"}`}>
       {acronym(r)} <span className="text-[13px]">{r.position !== null ? `P${r.position}` : "OUT"}</span>
     </span>
   );

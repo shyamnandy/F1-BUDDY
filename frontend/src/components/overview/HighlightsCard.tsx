@@ -69,7 +69,7 @@ function HighlightsBody() {
         {tiles.map((t) => (
           <div key={t.label} className="rounded-lg border border-line p-3">
             <dt className="text-[12px] font-medium text-muted">{t.label}</dt>
-            <dd className="whitespace-nowrap text-[19px] font-semibold leading-tight tabular-nums">{t.value}</dd>
+            <dd className="whitespace-nowrap text-[19px] font-medium leading-tight tabular-nums">{t.value}</dd>
             <dd className="text-[13px] text-muted">{t.note}</dd>
             <dd className="mt-1 text-[12px] text-muted">{t.source}</dd>
           </div>

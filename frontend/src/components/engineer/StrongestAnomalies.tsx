@@ -54,7 +54,7 @@ export function StrongestAnomalies() {
               className="grid min-h-11 gap-0.5 rounded-lg px-2 py-2 hover:bg-seg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px]">
                 <SeverityBadge severity={a.severity} />
-                <span className="text-[15px] font-semibold">{a.acronym ?? a.driver_number}</span>
+                <span className="text-[15px] font-medium">{a.acronym ?? a.driver_number}</span>
                 {a.lap_number !== null && <span className="tabular text-muted">Lap {a.lap_number}</span>}
                 <span className="text-muted">{anomalyTypeLabel(a.anomaly_type)}</span>
               </span>
@@ -75,7 +75,7 @@ export function StrongestAnomalies() {
         <p className="mt-2 text-[13px] text-muted">The latest detection run failed; showing the last completed run.</p>
       )}
       <Link to={{ pathname: "/anomalies", search }}
-        className="mt-3 inline-flex min-h-10 items-center text-[14px] font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        className="mt-3 inline-flex min-h-10 items-center text-[14px] font-medium text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         All anomalies
       </Link>
     </Card>

@@ -49,7 +49,7 @@ export function Legend({ items }: { items: Emphasised[] }) {
             <line x1="0" x2="22" y1="3" y2="3" stroke={colour} strokeWidth="2.5" strokeLinecap="round"
               strokeDasharray={dashed ? DASH : undefined} />
           </svg>
-          <span className="font-semibold">{label(driver)}</span>
+          <span className="font-medium">{label(driver)}</span>
           {isOut(driver) && <span className="text-[12px] font-medium text-muted"> OUT</span>}
         </li>
       ))}
