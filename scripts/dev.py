@@ -14,10 +14,10 @@
                                       run anomaly detection for a session and print what it found
     python scripts/dev.py hash-password
                                       print an Argon2id hash of the admin password, for ADMIN_PASSWORD_HASH
-    python scripts/dev.py ai-eval --model gemini-3.8-flash --questions 1-6
-                                      run golden questions against the Gemini free tier (uses quota; key from .env)
+    python scripts/dev.py ai-eval --model gemini-3.5-flash-lite --questions q101:q110   (or --set event --limit 15)
+                                      run golden questions against the Gemini free tier (uses quota; GEMINI_EVAL_API_KEY from .env, else GEMINI_API_KEY)
     python scripts/dev.py ai-examples --session 11377 [--persona fan|engineer]
-                                      save an answer for each example question on the fallback model (uses quota; key from .env)
+                                      save an answer for each example question on the fallback model (uses quota; GEMINI_EVAL_API_KEY from .env, else GEMINI_API_KEY)
     python scripts/dev.py fixtures    re-record the MVP session's OpenF1 fixtures
     python scripts/dev.py contracts   regenerate contracts/events/*.json from the fixtures
 
@@ -160,17 +160,26 @@ def env_file_value(name: str) -> str:
     return ""
 
 
-def ai_module(module: str, extra: list[str], keyless: tuple[str, ...], env: dict[str, str] | None = None) -> int:
+def gemini_key(*names: str) -> str:
+    """The first of these variables that is set, from the environment or .env."""
+    return next((v for n in names if (v := os.environ.get(n) or env_file_value(n))), "")
+
+
+def ai_module(module: str, extra: list[str], keyless: tuple[str, ...], env: dict[str, str] | None = None,
+              key_names: tuple[str, ...] = ("GEMINI_API_KEY",)) -> int:
     """Run an AI module in backend-dev with the Gemini key from .env; the `keyless` options need no key."""
-    key = os.environ.get("GEMINI_API_KEY") or env_file_value("GEMINI_API_KEY")
+    key = gemini_key(*key_names)
     if not key and not any(flag in extra for flag in keyless):
-        print("Set GEMINI_API_KEY in .env first (see .env.example).", file=sys.stderr)
+        print(f"Set {key_names[0]} in .env first (see .env.example).", file=sys.stderr)
         return 2
     return tool("backend-dev", ["python", "-m", module] + extra, {**(env or {}), "GEMINI_API_KEY": key})
 
 
 def ai_eval(extra: list[str]) -> int:
-    return ai_module("app.ai.eval", extra, ("--list", "--help", "-h"))
+    """The eval prefers its own key (a separate AI Studio project, so its quota never touches the app's) and falls
+    back to the app's key."""
+    return ai_module("app.ai.eval", extra, ("--list", "--help", "-h"),
+                     key_names=("GEMINI_EVAL_API_KEY", "GEMINI_API_KEY"))
 
 
 def ai_examples(extra: list[str], env: dict[str, str] | None = None) -> int:
@@ -205,7 +214,7 @@ def main() -> int:
     p_anomalies = sub.add_parser("anomalies")
     p_anomalies.add_argument("--session", required=True)
     sub.add_parser("hash-password")
-    sub.add_parser("ai-eval", help="options pass through: --model ..., --questions ..., --list")
+    sub.add_parser("ai-eval", help="options pass through: --model, --questions, --set, --status, --limit, --list")
     # add_help=False so `ai-examples --help` reaches the module and prints its own usage.
     p_examples = sub.add_parser("ai-examples", add_help=False,
                                 help="options pass through: --session ..., --persona ..., --model ...")
