@@ -1,7 +1,7 @@
 /**
- * The assistant on its own page (spec §13): the conversation centred in a card, with "Behind this answer" for the
- * chosen answer beside it from xl, and what the assistant can use below. The docked panel is gone here; the
- * conversation is the same one (it lives in the assistant state), so moving between the two loses nothing.
+ * The assistant on its own page (spec §13): the conversation in a card with "Behind this answer" for the chosen answer
+ * right beside it from xl, the pair centred together, and what the assistant can use below. The docked panel is gone
+ * here; the conversation is the same one (it lives in the assistant state), so moving between the two loses nothing.
  */
 import { useState } from "react";
 
@@ -27,7 +27,7 @@ export function AssistantPage() {
   const view = selected ? traceView(selected) : null;
 
   return (
-    <div className="grid min-w-0 content-start gap-4 col-span-full xl:grid-cols-[minmax(0,1fr)_420px]">
+    <div className="grid min-w-0 content-start gap-4 col-span-full xl:grid-cols-[minmax(0,48rem)_420px] xl:justify-center">
       <div className="min-w-0 space-y-4">
         <Card title="Race assistant" className="mx-auto w-full max-w-3xl">
           <div className="-mt-2 mb-3 border-b border-line pb-3">

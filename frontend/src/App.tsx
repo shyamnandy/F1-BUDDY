@@ -12,6 +12,7 @@ import { Overview } from "./pages/Overview";
 import { ReplayPage } from "./pages/ReplayPage";
 import { AssistantProvider, useAssistant } from "./state/assistant";
 import { AdminProvider } from "./state/admin";
+import { PageDriversProvider } from "./state/pageDrivers";
 import { PreferencesProvider } from "./state/preferences";
 
 /** The shell with the docked panel, except on the assistant's own page, which holds the conversation itself. */
@@ -38,7 +39,9 @@ export default function App() {
     <PreferencesProvider>
       <AdminProvider>
         <AssistantProvider>
-          <Frame />
+          <PageDriversProvider>
+            <Frame />
+          </PageDriversProvider>
         </AssistantProvider>
       </AdminProvider>
     </PreferencesProvider>

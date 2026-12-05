@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { pageMeta } from "../src/components/layout/nav";
 import * as fx from "./api-fixtures";
-import { renderApp, stubApi, type Routes } from "./helpers";
+import { DriverToggle, LocationProbe, renderApp, stubApi, type Routes } from "./helpers";
 
 const routes: Routes = {
   "/api/sessions": fx.sessions,
@@ -18,7 +18,7 @@ const routes: Routes = {
 const PAGES = ["Overview", "Driver", "Compare", "Anomalies", "Assistant", "Replay", "Admin"];
 
 describe("the sidebar", () => {
-  it("lists every page, keeps the query string and marks the current page", async () => {
+  it("lists every page, keeps the race and lap, and marks the current page", async () => {
     stubApi(routes);
     renderApp("/?session=11377&lap=9&drivers=3,63");
 
@@ -26,11 +26,33 @@ describe("the sidebar", () => {
     const links = within(nav).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(PAGES);
     for (const link of links) {
-      expect(link.getAttribute("href")).toContain("?session=11377&lap=9&drivers=3,63");
+      expect(link.getAttribute("href")).toContain("?session=11377&lap=9");
     }
+    // The drivers picked here belong to this page: only its own link keeps them.
+    expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("href")).toBe("/?session=11377&lap=9&drivers=3,63");
+    expect(within(nav).getByRole("link", { name: "Driver" }).getAttribute("href")).toBe("/driver?session=11377&lap=9");
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Driver" })).not.toHaveAttribute("aria-current");
     expect(screen.getAllByRole("img", { name: "F1 Buddy" }).length).toBeGreaterThan(0);
+  });
+
+  it("gives each page its own drivers: a pick on one page stays there and is back when you return", async () => {
+    stubApi(routes);
+    renderApp("/driver?session=11377&drivers=63", <><LocationProbe /><DriverToggle driver={3} /></>);
+    const nav = await screen.findByRole("navigation", { name: "Pages" });
+    const location = screen.getByTestId("location");
+
+    await userEvent.click(within(nav).getByRole("link", { name: "Overview" }));
+    expect(location.textContent).toBe("?session=11377");
+    await userEvent.click(screen.getByRole("button", { name: "Toggle driver 3" }));
+    expect(location.textContent).toBe("?session=11377&drivers=3");
+
+    await userEvent.click(within(nav).getByRole("link", { name: "Driver" }));
+    expect(location.textContent).toBe("?session=11377&drivers=63");
+    await userEvent.click(within(nav).getByRole("link", { name: "Compare" }));
+    expect(location.textContent).toBe("?session=11377");
+    await userEvent.click(within(nav).getByRole("link", { name: "Overview" }));
+    expect(location.textContent).toBe("?session=11377&drivers=3");
   });
 
   it("opens as a drawer from the menu button and closes with Escape, focus going back", async () => {

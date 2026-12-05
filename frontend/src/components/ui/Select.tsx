@@ -80,13 +80,19 @@ export function Select({ value, options, onChange, label, id, placeholder = "Sel
       if (!button.current?.contains(target) && !list.current?.contains(target)) close(false);
     };
     const away = () => close(false);
+    // The page moving leaves the list floating in the wrong place, so it closes; the list's own scroll (to the chosen
+    // option when it opens, or with the wheel) must not, or a long list scrolled to its pick closes as it opens.
+    const scrolled = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Node && list.current?.contains(target))) close(false);
+    };
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", away);
-    window.addEventListener("scroll", away, true);
+    window.addEventListener("scroll", scrolled, true);
     return () => {
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", away);
-      window.removeEventListener("scroll", away, true);
+      window.removeEventListener("scroll", scrolled, true);
     };
   }, [open]);
 

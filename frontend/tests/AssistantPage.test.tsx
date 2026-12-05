@@ -151,7 +151,7 @@ describe("the full-page assistant", () => {
     expect(within(card).getByRole("textbox", { name: "Ask about this race" })).toHaveValue("");
   });
 
-  it("keeps the race, persona, lap and drivers in the navigation links", async () => {
+  it("keeps the race, persona and lap in the navigation links, and the drivers on the page they were picked on", async () => {
     stubWidth(true);
     stubApi(routes());
     renderApp("/?session=11377&lap=12&drivers=3&persona=engineer");
@@ -161,9 +161,10 @@ describe("the full-page assistant", () => {
       const href = within(nav).getByRole("link", { name }).getAttribute("href") ?? "";
       expect(href).toContain("session=11377");
       expect(href).toContain("lap=12");
-      expect(href).toContain("drivers=3");
       expect(href).toContain("persona=engineer");
     }
+    expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("href")).toContain("drivers=3");
+    expect(within(nav).getByRole("link", { name: "Assistant" }).getAttribute("href")).not.toContain("drivers");
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Assistant" })).not.toHaveAttribute("aria-current");
   });

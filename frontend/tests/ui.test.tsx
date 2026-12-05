@@ -186,4 +186,15 @@ describe("Select", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(onChange).toHaveBeenCalledTimes(1);
   });
+
+  it("stays open while its own list scrolls (to the chosen car, or with the wheel); a page scroll still closes it", async () => {
+    render(<Select label="Car" value="c" onChange={vi.fn()}
+      options={[{ value: "a", label: "A" }, { value: "b", label: "B" }, { value: "c", label: "C" }]} />);
+    await userEvent.click(screen.getByRole("combobox", { name: "Car" }));
+    fireEvent.scroll(screen.getByRole("listbox"));
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+
+    fireEvent.scroll(window);
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
 });

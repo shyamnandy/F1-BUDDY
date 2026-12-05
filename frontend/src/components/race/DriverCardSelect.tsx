@@ -34,7 +34,7 @@ export function splitName(fullName: string | null): { first: string; last: strin
 const optionLabel = (d: Driver): string => `${d.driver_number} ${d.name_acronym ?? ""}`.trim();
 
 /** How strongly the team colour tints the card where the acronym sits (the gradient's start). */
-const TINT = 0.22;
+export const TINT = 0.34;  // deep enough to read as the team's card on the warm cream, text still checked against it
 
 /**
  * The team colour for text and stripes in each theme: at least 3:1 (large text) against the card as tinted by the
@@ -68,7 +68,7 @@ export function DriverCardSelect({ roster, value, onChange, label, align = "left
       style={driver ? {
         ...tones,
         backgroundImage: `linear-gradient(${right ? "225deg" : "135deg"}, `
-          + `color-mix(in srgb, ${hex} ${TINT * 100}%, transparent), transparent 70%)`,
+          + `color-mix(in srgb, ${hex} ${TINT * 100}%, transparent), transparent 85%)`,
       } : undefined}>
       {driver && (
         <span aria-hidden="true"

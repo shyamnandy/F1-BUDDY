@@ -1,11 +1,13 @@
 /**
  * The sidebar (spec §7.1): the logo, the page links and Admin at the bottom. From lg it is a 72 px icon rail: the
  * labels are hidden visually (they stay the links' names) and a frosted tooltip names the icon on hover or focus.
- * Below lg a drawer opened from the top bar's menu button shows icons with labels. Links keep the query string; the
+ * Below lg a drawer opened from the top bar's menu button shows icons with labels. Links keep the race, persona and lap, and each page its own drivers; the
  * filled pill and aria-current mark the page you're on.
  */
 import { useEffect, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router";
+import { NavLink } from "react-router";
+
+import { usePageSearch } from "../../state/pageDrivers";
 
 import { F1Logo } from "./F1Logo";
 import { NavIcon } from "./icons";
@@ -20,6 +22,7 @@ const LINK = "flex items-center rounded-xl text-[14px] font-medium transition-co
 
 function PageLink({ item, search, rail, onNavigate }:
   { item: NavItem; search: string; rail: boolean; onNavigate?(): void }) {
+  // `search` is this page's link query: the race, persona and lap, with the target page's own drivers.
   const link = (
     <NavLink to={{ pathname: item.to, search }} end={item.end} aria-label={item.label} onClick={onNavigate}
       className={({ isActive }) =>
@@ -33,15 +36,15 @@ function PageLink({ item, search, rail, onNavigate }:
 }
 
 function PageLinks({ rail, onNavigate }: { rail: boolean; onNavigate?(): void }) {
-  const { search } = useLocation();  // the links keep the race, persona, lap and drivers
+  const searchFor = usePageSearch();  // the race, persona and lap travel; each page keeps its own drivers
   return (
     <nav aria-label="Pages" className={`flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pb-4 ${rail ? "px-3" : "px-3"}`}>
       {NAV.filter((item) => !item.bottom).map((item) => (
-        <PageLink key={item.to} item={item} search={search} rail={rail} onNavigate={onNavigate} />
+        <PageLink key={item.to} item={item} search={searchFor(item.to)} rail={rail} onNavigate={onNavigate} />
       ))}
       <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
         {NAV.filter((item) => item.bottom).map((item) => (
-          <PageLink key={item.to} item={item} search={search} rail={rail} onNavigate={onNavigate} />
+          <PageLink key={item.to} item={item} search={searchFor(item.to)} rail={rail} onNavigate={onNavigate} />
         ))}
       </div>
     </nav>

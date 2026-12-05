@@ -3,9 +3,10 @@
  * this session plays, "Replay paused", "Race finished" at the last lap, and otherwise
  * "Historical replay". It is the site's honesty line: the race is a recording, never called live without "replay".
  */
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 
 import type { RaceState, ReplayStatus, SessionSummary } from "../../api/types";
+import { usePageSearch } from "../../state/pageDrivers";
 
 const PLAYING = new Set(["STARTING", "RUNNING", "STOPPING"]);
 
@@ -31,9 +32,9 @@ const CHIP = "inline-flex max-w-[18rem] items-center gap-1.5 rounded-full px-1 p
 export function StatusChip({ status, state, session }:
   { status?: ReplayStatus; state?: RaceState; session?: SessionSummary }) {
   const { label, live } = chipText(status, state, session);
-  const { search } = useLocation();
+  const searchFor = usePageSearch();  // the Replay page's own drivers, not this page's
   return (
-    <Link to={{ pathname: "/replay", search }} data-testid="status-chip" className={`${CHIP} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
+    <Link to={{ pathname: "/replay", search: searchFor("/replay") }} data-testid="status-chip" className={`${CHIP} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
       title={live ? "A recorded race, streamed through the pipeline as if live." : "Recorded race data from OpenF1."}>
       {/* The dot repeats the words (red and pulsing while live); it never carries the state alone. */}
       <span aria-hidden="true"
