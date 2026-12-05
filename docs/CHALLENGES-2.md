@@ -1,6 +1,6 @@
 # Challenges 2: interview guide
 
-Every real problem met while building the F1 telemetry platform, written so you can explain it in an interview and answer the follow-up questions. The numbers come from `docs/verification-notes.md`. The shorter list is in `CHALLENGES.md`.
+Every real problem met while building the F1 telemetry platform, written so you can explain it in an interview and answer the follow-up questions. The numbers come from `docs/verification-notes.md`. The shorter list is in `docs/CHALLENGES.md`.
 
 **How to tell any of these stories:** what went wrong (with a number), how you found it, what you changed, and how you checked that the fix worked. Interviewers trust the last part most.
 

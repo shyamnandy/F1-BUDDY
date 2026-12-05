@@ -356,7 +356,7 @@ Both replays were started through `producer_commands` and cover the full 22-car 
 - **Overload:** `gemini-3.8-flash` and `gemini-4-hydrogen` answered 503 "currently experiencing high demand" around 05:30 UTC, and Hydrogen once timed out at 60 s. The adapter classified this as overloaded, with no retry loop.
   - **Rule added:** an overloaded primary hands that one question to the fallback, at most one switch, without counting the primary as used up.
 
-**Golden eval** ([backend/app/ai/golden.py](../backend/app/ai/golden.py); raw rows in [ai-eval/results.jsonl](ai-eval/results.jsonl)):
+**Golden eval** ([backend/app/ai/golden.py](../backend/app/ai/golden.py); raw rows in [evals/results/results.jsonl](../evals/results/results.jsonl); the question bank moved to [evals/golden/](../evals/golden/) on 2026-12-05):
 - 13 questions on the full race, with `thinking_level` low.
 - **What is scored:** the expected tools were called; the answer contains the expected facts; grounding is verified; no fault is asserted.
 - **Same criteria for every model:** checks were frozen before the first run.

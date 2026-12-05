@@ -4,7 +4,7 @@ Replays a historical Formula 1 race from OpenF1 through Kafka into Postgres, the
 
 > **Status:** under construction. Phases 0–3 are done (sources verified; repo, local Kafka and Postgres, schema, event contracts, CI; the producer; the consumer, `/health` and the combined Render image). Phase 4 (read API and a first dashboard page) is built. The full README arrives with Phase 10.
 
-The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](F1_Telemetry_Intelligence_Master_Prompt_v2.md), and what was verified against real data is in [docs/verification-notes.md](docs/verification-notes.md).
+The design is in [F1_Telemetry_Intelligence_Master_Prompt_v2.md](docs/F1_Telemetry_Intelligence_Master_Prompt_v2.md), and what was verified against real data is in [docs/verification-notes.md](docs/verification-notes.md).
 
 ## The AI assistant
 

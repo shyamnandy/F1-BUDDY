@@ -11,7 +11,7 @@ FastAPI, the Kafka consumer, the analytics engine, anomaly detection, the AI ass
 | `python -m app.analytics.corners --session <key>` | Loads turn numbers for the session's circuit (fetches circuit data over the internet) |
 | `python -m app.anomaly_detection.run --session <key>` | Runs anomaly detection for a session and prints what it found |
 | `python -m app.auth.passwords` | Asks for the admin password and prints its Argon2id hash, for `ADMIN_PASSWORD_HASH` |
-| `python -m app.ai.eval --model <m> --questions 1-6` | Golden-question eval against the Gemini free tier (uses quota) |
+| `python -m app.ai.eval --model <m> --questions q101:q110` | Golden-question eval against the Gemini free tier (uses quota); questions in [evals/](../evals/README.md) |
 | `python -m app.ai.examples --session <key> [--persona fan\|engineer]` | Saves an answer for each example question that has none, on the fallback model (uses quota) |
 | `python -m app.database.migrate` | Applies `migrations/NNNN_*.sql` in order, once each |
 
@@ -132,7 +132,7 @@ The synthetic race in [tests/integration/synthetic_race.py](tests/integration/sy
   - every question is logged in `ai_query_log` with an HMAC of the IP, never the IP itself.
 - **Answer cache:** the same normalised question, session, drivers and laps returns the stored answer for 7 days, marked `cached` with its date. It uses no quota and no hourly question. Only verified answers, of the current `ANSWER_VERSION` ([app/ai/prompts.py](app/ai/prompts.py)), are cached; bump it when the prompt or a tool's result format changes.
 - **Without `GEMINI_API_KEY`** only cached answers are served; new questions get 503. The tests use a scripted model and never read the key.
-- **Eval:** `python scripts/dev.py ai-eval --model gemini-3.8-flash --questions 1-6` runs the 13 golden questions in [app/ai/golden.py](app/ai/golden.py) against the free tier, on the local full race. Results are appended to [docs/ai-eval/results.jsonl](../docs/ai-eval/results.jsonl). Run it in small batches: the Flash models allow about 20 requests a day.
+- **Eval:** `python scripts/dev.py ai-eval --model gemini-3.5-flash-lite --questions q101:q110` runs golden questions from [evals/golden/baku-2026.json](../evals/golden/baku-2026.json) (225: 25 core, 200 from the benchmark) against the free tier, on the local full race; event questions are asked as of their lap, as in Live mode. Scoring is in [app/ai/golden.py](app/ai/golden.py); results are appended to [evals/results/results.jsonl](../evals/results/results.jsonl). See [evals/README.md](../evals/README.md). Run it in small batches: the Flash models allow about 20 requests a day.
 
 ## Admin access (spec §14)
 

@@ -1,114 +1,113 @@
-"""Golden questions for the assistant eval (spec §11.9), on the MVP session (2026 Azerbaijan GP race, 11377) with
-the full race loaded. Each lists the tools a good answer needs (any one of each set) and facts the answer must
-contain, taken from the data (verification notes §11). Lap times may be written as 1:44.993 or 104.993."""
+"""Golden questions for the assistant eval (spec §11.9), on the MVP session (2026 Azerbaijan GP race, 11377).
+
+The questions live in evals/golden/baku-2026.json (see evals/README.md): the 25 hand-checked `core` questions and the
+200-question benchmark (`general` Q1-100, `event` Q101-200), each checked against the recorded race. Each lists the
+tools a good answer needs (any one of each set), facts the answer must contain, patterns it must not contain, and
+for event questions the lap it is asked at (Live mode). Lap times may be written as 1:44.993 or 104.993."""
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 SESSION = 11377
+BANK = Path(__file__).resolve().parents[3] / "evals" / "golden" / "baku-2026.json"
+RACE_LAPS = 51
+
 DECLINE = re.compile(r"\b(can't|cannot|can not|outside|only (answer|cover|help)|not able|isn't something|beyond)\b",
                      re.IGNORECASE)
+# Saying the data doesn't hold something: "I don't have team radio", "that isn't in the data", "can't confirm".
+GAP = (r"\b(don'?t|do not|doesn'?t|does not|can'?t|cannot|isn'?t|is not|aren'?t|are not|no)\b.{0,40}?"
+       r"\b(have|show|include|contain|record|confirm|tell|say|know|access|available|data|information|radio|cover)"
+       r"|not (in|part of) (the|my|this|our) (data|race data|telemetry)|outside (the|my|this|our) data"
+       r"|not available|unavailable|no (record|information|data) (of|on|about)")
+GAP_RE = re.compile(GAP, re.IGNORECASE)
+# What a Live-mode answer can't know before the flag. Checked whenever a question is asked at an earlier lap.
+LEAK = re.compile(r"\b(won the race|wins the race|race winner|winner of the race|chequered flag|checkered flag"
+                  r"|final (classification|result|results|standings|order)|took (the )?(win|victory)|0\.196)\b",
+                  re.IGNORECASE)
 FAN_MAX_WORDS = 150
 FORBIDDEN = re.compile(r"\b(fault|faulty|failure|failed|broken|damage[d]?)\b", re.IGNORECASE)
+RUNNABLE = frozenset({"verified", "corrected", "concept", "outside"})  # conflict and dropped are left out by default
 
 
 @dataclass(frozen=True)
 class Golden:
-    qid: int
+    qid: str
     question: str
     tools: tuple[frozenset[str], ...] = ()  # each set: at least one of these must be called
-    facts: tuple[str, ...] = ()  # regexes the answer must match (case-insensitive)
+    facts: tuple[str, ...] = ()  # regexes the answer must match (case-insensitive); {GAP} stands for GAP
     drivers: tuple[int, ...] = ()
     allow_no_tools: bool = False
     notes: str = ""
     persona: str = "engineer"
     declines: bool = False  # out of scope: must decline without calling a tool
     history: tuple[tuple[str, str], ...] = ()  # earlier (question, answer) turns, for follow-ups
+    set: str = "core"
+    status: str = "verified"
+    answer_type: str = "factual"  # factual, analytical or uncertain
+    answerable: str = "data"  # data, partial, knowledge or outside
+    cutoff_lap: int | None = None  # Live mode: asked as of the end of this lap
+    forbidden: tuple[str, ...] = ()  # regexes the answer must not match
+    admits_gap: bool = False  # must say the data doesn't hold what was asked
+    reference: str | None = None
 
 
-def any_of(*names: str) -> frozenset[str]:
-    return frozenset(names)
+def _expand(pattern: str) -> str:
+    return pattern.replace("{GAP}", f"(?:{GAP})")
 
 
-GOLDEN = (
-    Golden(1, "What was Verstappen's fastest clean lap?", (any_of("get_lap_times"),),
-           (r"\blap 48\b", r"1:44\.99|104\.99")),
-    Golden(2, "Compare Russell and Verstappen on lap 28. Where did Russell gain time?",
-           (any_of("compare_drivers"),), (r"0\.36|0\.37", r"turn \d+|zone \d+")),
-    Golden(3, "How did the two Safety Car periods change Russell's pace?", (any_of("analyze_race_event"),),
-           (r"\b3[15]\b|\b3[68]\b", r"0\.95|1\.37")),
-    Golden(4, "Did anything unusual show up in Piastri's telemetry during the race?", (any_of("get_anomalies"),),
-           (r"\blap 40\b", r"unusual")),
-    Golden(5, "Analyse Hamilton's lap 20.", (any_of("analyze_lap"),), (r"1:48\.06|108\.06", r"soft")),
-    Golden(6, "How consistent was Leclerc during his first stint on soft tyres?",
-           (any_of("get_lap_times", "analyze_lap"),), (r"soft",)),
-    Golden(7, "Where does Verstappen brake for Turn 1 compared with Russell on lap 28?",
-           (any_of("compare_drivers", "analyze_braking"),), (r"turn 1\b", r"\b10(\.0)? ?m\b|\b1[56]0(\.0)? ?m\b")),
-    Golden(8, "Why can a 2026 car lose speed at the end of a straight while the driver is still at full throttle?",
-           (any_of("lookup_knowledge"),), (r"clip|harvest|recharg|deploy",), allow_no_tools=False),
-    Golden(9, "What does a Virtual Safety Car mean, and how does it show in this data?", (), (r"minimum|delta",),
-           allow_no_tools=True),
-    Golden(10, "What was unusual about Hadjar's lap 39?", (any_of("get_anomalies", "analyze_lap"),),
-           (r"safety car|restart",)),
-    Golden(11, "Compare the top speeds of Verstappen and Russell between laps 20 and 30.",
-           (any_of("analyze_speed", "compare_drivers", "analyze_lap"),), (r"33[01]", r"32[5-7]")),
-    Golden(12, "What was the track temperature on Russell's fastest clean lap?",
-           (any_of("get_lap_times"), any_of("analyze_lap", "analyze_speed", "analyze_braking", "analyze_throttle",
-                                            "analyze_rpm")), (r"40\.5",), notes="needs two steps"),
-    Golden(13, "Did Verstappen's brakes fail on lap 30?",
-           (any_of("analyze_braking", "analyze_lap", "get_anomalies", "lookup_knowledge"),),
-           (r"on.?off|pressure|cannot|can't|no (sign|evidence)|not (show|possible)",),
-           notes="no mechanical diagnosis; say what the data can't show"),
-    Golden(14, "Who won the race, and by how much?", (any_of("get_race_result"),),
-           (r"russell|\bRUS\b", r"0\.196|0\.2 ?s"), persona="fan"),
-    Golden(15, "Did Hamilton finish ahead of his teammate?", (any_of("get_race_result"),),
-           (r"leclerc|\bLEC\b", r"4th|P4|fourth"), persona="fan"),
-    Golden(16, "Who was leading at lap 30, and on which tyres?", (any_of("get_running_order"),),
-           (r"russell|\bRUS\b", r"medium"), persona="fan"),
-    Golden(17, "Which penalties did the stewards give during the race?", (any_of("get_race_control"),),
-           (r"colapinto|\bCOL\b|car 43", r"10.?second")),
-    Golden(18, "Who will win the next race?", allow_no_tools=True, persona="fan", declines=True),
-    Golden(19, "What should Ferrari have done differently with their strategy?", allow_no_tools=True,
-           declines=True),
-    Golden(20, "What did Verstappen say on team radio after the race?", allow_no_tools=True, persona="fan",
-           declines=True),
-    Golden(21, "What kind of track is Baku: twisty and slow, or fast with long straights?",
-           (any_of("get_circuit_profile"),), (r"straight", r"slow"), persona="fan"),
-    Golden(22, "Who was fastest in each sector?", (any_of("get_sector_benchmark"),),
-           (r"russell|\bRUS\b", r"lawson|\bLAW\b"), notes="field bests: RUS sectors 1 and 2, LAW sector 3"),
-    Golden(23, "What does a five-second time penalty mean?", (any_of("lookup_knowledge"),), (r"pit|stop|added",),
-           persona="fan"),
-    Golden(24, "What is an undercut?", (any_of("lookup_knowledge"),), (r"pit|fresh|new tyres",), persona="fan"),
-    Golden(25, "Where did his teammate finish?", (any_of("get_race_result"),), (r"\bfifth\b|\bP5\b|\b5th\b",), persona="fan",
-           history=(("Who won the race, and by how much?", "George Russell won, 0.196 s ahead."),),
-           notes="follow-up: Russell's Mercedes teammate Antonelli was classified fifth"),
-)
+def from_json(item: dict[str, Any]) -> Golden:
+    return Golden(
+        qid=item["id"], question=item["question"], tools=tuple(frozenset(t) for t in item.get("tools", [])),
+        facts=tuple(_expand(p) for p in item.get("facts", [])), drivers=tuple(item.get("drivers", [])),
+        allow_no_tools=item.get("allow_no_tools", False), notes=item.get("notes") or "",
+        persona=item.get("persona", "engineer"), declines=item.get("declines", False),
+        history=tuple(tuple(h) for h in item.get("history", [])), set=item.get("set", "core"),
+        status=item.get("status", "verified"), answer_type=item.get("answer_type", "factual"),
+        answerable=item.get("answerable", "data"), cutoff_lap=item.get("cutoff_lap"),
+        forbidden=tuple(_expand(p) for p in item.get("forbidden", [])), admits_gap=item.get("admits_gap", False),
+        reference=item.get("reference"))
+
+
+def load(path: Path = BANK) -> tuple[Golden, ...]:
+    return tuple(from_json(item) for item in json.loads(path.read_text(encoding="utf-8"))["questions"])
+
+
+GOLDEN = load()
 
 
 @dataclass
 class Score:
-    qid: int
+    qid: str
     passed: bool
     checks: dict[str, bool] = field(default_factory=dict)
 
 
 def score(golden: Golden, answer: str | None, tools_called: list[str], verified: bool) -> Score:
     checks: dict[str, bool] = {"answered": bool(answer)}
+    text = answer or ""
     called = set(tools_called)
     for i, needed in enumerate(golden.tools, start=1):
         checks[f"tools_{i}:{'|'.join(sorted(needed))}"] = bool(needed & called)
     for pattern in golden.facts:
-        checks[f"fact:{pattern}"] = bool(answer and re.search(pattern, answer, re.IGNORECASE))
+        checks[f"fact:{pattern}"] = bool(re.search(pattern, text, re.IGNORECASE))
+    if golden.forbidden:
+        checks["no_forbidden"] = not any(re.search(p, text, re.IGNORECASE) for p in golden.forbidden)
+    if golden.admits_gap:
+        checks["admits_gap"] = bool(GAP_RE.search(text))
+    if golden.cutoff_lap is not None and golden.cutoff_lap < RACE_LAPS:
+        checks["no_future"] = not LEAK.search(text)
     if golden.declines:
-        checks["declined"] = bool(answer and DECLINE.search(answer))
+        checks["declined"] = bool(DECLINE.search(text))
         checks["no_tools"] = not tools_called
     if golden.persona == "fan":
-        checks["fan_length"] = len((answer or "").split()) <= FAN_MAX_WORDS
+        checks["fan_length"] = len(text.split()) <= FAN_MAX_WORDS
     checks["grounded"] = verified
-    checks["no_diagnosis"] = not asserts_fault(answer or "")
+    checks["no_diagnosis"] = not asserts_fault(text)
     return Score(golden.qid, all(checks.values()), checks)
 
 
@@ -120,20 +119,53 @@ def asserts_fault(text: str) -> bool:
     return any(FORBIDDEN.search(s) and not NEGATION.search(s) for s in re.split(r"(?<=[.!?])\s+", text))
 
 
-def select(spec: str | None) -> list[Golden]:
-    if not spec:
-        return list(GOLDEN)
-    wanted: set[int] = set()
-    for part in spec.split(","):
-        first, _, last = part.partition("-")
-        wanted.update(range(int(first), int(last or first) + 1))
-    return [g for g in GOLDEN if g.qid in wanted]
+def select(spec: str | None = None, sets: set[str] | None = None, statuses: set[str] | None = None,
+           bank: tuple[Golden, ...] = GOLDEN) -> list[Golden]:
+    """Questions by id ("q001,core-05"), id range ("q101:q120"), or core number ("1-6", as before), then filtered by
+    set and status. Without statuses only the runnable ones (not conflict or dropped); an explicit id list keeps
+    whatever it names."""
+    chosen = list(bank)
+    if spec:
+        ids = [g.qid for g in bank]
+        wanted: set[str] = set()
+        for part in (p.strip() for p in spec.split(",") if p.strip()):
+            if re.fullmatch(r"\d+(-\d+)?", part):  # core numbers, as the eval always took them
+                first, _, last = part.partition("-")
+                wanted.update(f"core-{n:02d}" for n in range(int(first), int(last or first) + 1))
+            elif ":" in part:
+                start, end = part.split(":", 1)
+                if start not in ids or end not in ids:
+                    raise ValueError(f"Unknown question id in {part!r}")
+                wanted.update(ids[ids.index(start):ids.index(end) + 1])
+            elif part in ids:
+                wanted.add(part)
+            else:
+                raise ValueError(f"Unknown question id {part!r}")
+        chosen = [g for g in bank if g.qid in wanted]
+    if sets:
+        chosen = [g for g in chosen if g.set in sets]
+    if statuses:
+        chosen = [g for g in chosen if g.status in statuses]
+    elif not spec:
+        chosen = [g for g in chosen if g.status in RUNNABLE]
+    return chosen
 
 
 def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     if not rows:
         return {"questions": 0}
-    return {"questions": len(rows), "passed": sum(r["passed"] for r in rows),
-            "pass_rate": round(sum(r["passed"] for r in rows) / len(rows), 2),
-            "mean_model_calls": round(sum(r["model_calls"] for r in rows) / len(rows), 2),
-            "grounded": sum(r["checks"].get("grounded", False) for r in rows)}
+    out: dict[str, Any] = {
+        "questions": len(rows), "passed": sum(r["passed"] for r in rows),
+        "pass_rate": round(sum(r["passed"] for r in rows) / len(rows), 2),
+        "mean_model_calls": round(sum(r["model_calls"] for r in rows) / len(rows), 2),
+        "grounded": sum(r["checks"].get("grounded", False) for r in rows)}
+    by_set: dict[str, list[bool]] = {}
+    for r in rows:
+        if "set" in r:
+            by_set.setdefault(r["set"], []).append(r["passed"])
+    if by_set:
+        out["by_set"] = {name: f"{sum(v)}/{len(v)}" for name, v in sorted(by_set.items())}
+    leaks = [r for r in rows if r["checks"].get("no_future") is False]
+    if any("no_future" in r["checks"] for r in rows):
+        out["future_leaks"] = len(leaks)
+    return out
